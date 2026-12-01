@@ -1,7 +1,7 @@
 # prettynb
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/wispsy/prettynb/main/docs/_static/prettynb.jpg" alt="prettynb" width="320">
+  <img src="https://raw.githubusercontent.com/wispsy/prettynb/v0.13.0/docs/_static/prettynb.jpg" alt="prettynb" width="320">
 </p>
 
 A pretty notebook engine for interconnected Markdown notes, with a Python
@@ -11,7 +11,7 @@ The distribution, Python package and executable share one name: `prettynb`.
 Python 3.14 or newer is required.
 
 ```sh
-python -m pip install prettynb
+python -m pip install prettynb==0.13.0
 prettynb --help
 ```
 
@@ -32,14 +32,14 @@ explicitly with `prettynb init PATH`; configuration and private state live under
 `.prettynb/`. `NOTE_PATH` selects the notebook for environment-based use.
 
 This is a breaking rename with no legacy import, executable or configuration
-aliases. See the [namespace guide](https://github.com/wispsy/prettynb/blob/main/docs/package-migration.md)
+aliases. See the [namespace guide](https://github.com/wispsy/prettynb/blob/v0.13.0/docs/package-migration.md)
 before switching existing installations.
 
-- [Workflow tutorial](https://github.com/wispsy/prettynb/blob/main/docs/tutorials.md)
-- [Settings and profiles](https://github.com/wispsy/prettynb/blob/main/docs/settings.md)
-- [API and CLI reference](https://github.com/wispsy/prettynb/blob/main/docs/reference.md)
-- [Checked publishing](https://github.com/wispsy/prettynb/blob/main/docs/checked-publishing.md)
-- [Web deployment](https://github.com/wispsy/prettynb/blob/main/docs/web.md)
+- [Workflow tutorial](https://github.com/wispsy/prettynb/blob/v0.13.0/docs/tutorials.md)
+- [Settings and profiles](https://github.com/wispsy/prettynb/blob/v0.13.0/docs/settings.md)
+- [API and CLI reference](https://github.com/wispsy/prettynb/blob/v0.13.0/docs/reference.md)
+- [Checked publishing](https://github.com/wispsy/prettynb/blob/v0.13.0/docs/checked-publishing.md)
+- [Web deployment](https://github.com/wispsy/prettynb/blob/v0.13.0/docs/web.md)
 - [Source and issue queue](https://github.com/wispsy/prettynb)
 
 The web publisher runs from a checkout and is separate from the core wheel.

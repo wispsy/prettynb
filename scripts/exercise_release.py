@@ -1,7 +1,8 @@
 """Exercise an installed release with fresh synthetic notebook data."""
 
 import argparse
-from importlib.metadata import version
+from importlib.metadata import distribution, version
+from importlib.util import find_spec
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +13,8 @@ from prettynb.settings import initialize_notebook
 
 def exercise(root, expected_version):
     assert version("prettynb") == expected_version
+    assert all(find_spec(name) is None for name in ("pnbp", "pretty_notebook"))
+    assert [(entry.name, entry.value) for entry in distribution("prettynb").entry_points] == [("prettynb", "prettynb.cli:cli")]
     if not (root / "first.md").exists():
         (root / "first.md").write_text("# Overview\n\nA café idea. #public #work\n", encoding="utf-8")
         (root / "index.md").write_text("# Index\n\n[[first#overview]] #public #work\n", encoding="utf-8")
