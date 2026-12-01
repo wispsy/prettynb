@@ -73,16 +73,22 @@ def route_for(note, config):
 def plan_routes(notebook, notes):
 	"""Preview canonical routes and omit ambiguous legacy aliases without writes."""
 	routes = [route_for(note, notebook.config) for note in notes]
-	owners, legacy = {}, defaultdict(list)
+	owners, legacy, legacy_by_path = {}, defaultdict(list), {}
+	by_path = {entry.source_path: entry for entry in routes}
 	for note, entry in zip(notes, routes):
 		if entry.route in owners:
 			raise ValueError(f"Notes {owners[entry.route]!r} and {note.name!r} share duplicate publication slug/route {entry.route!r}.")
 		owners[entry.route] = note.name
 		if note.slugname and SEGMENT.fullmatch(note.slugname) and note.slugname not in RESERVED:
-			legacy["/" + note.slugname].append(entry.source_path)
-	ambiguous = {alias: paths for alias, paths in legacy.items() if len(paths) > 1 or (alias in owners and any(entry.route != alias for entry in routes if entry.source_path in paths))}
+			alias = "/" + note.slugname
+			legacy[alias].append(entry.source_path)
+			legacy_by_path[entry.source_path] = alias
+	ambiguous = {alias: paths for alias, paths in legacy.items()
+		if len(paths) > 1 or (alias in owners and by_path[paths[0]].route != alias)}
 	result = []
 	for entry in routes:
-		aliases = tuple(alias for alias, paths in legacy.items() if notebook.config.get("SERVER_NOTEBOOK", "default") == "default" and paths == [entry.source_path] and alias != entry.route and alias not in ambiguous)
+		alias = legacy_by_path.get(entry.source_path)
+		aliases = (alias,) if (notebook.config.get("SERVER_NOTEBOOK", "default") == "default"
+			and alias is not None and alias != entry.route and alias not in ambiguous) else ()
 		result.append(PublicationRoute(entry.source_path, entry.note_id, entry.title, entry.route, aliases))
 	return {"routes": [asdict(entry) for entry in result], "legacy_collisions": ambiguous}

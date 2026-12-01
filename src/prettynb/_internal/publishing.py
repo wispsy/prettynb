@@ -7,7 +7,7 @@ from prettynb._internal import http
 from prettynb.helpers import _convert_datetime
 from prettynb.models.components import Link
 from prettynb.settings import save_api_token
-from prettynb._internal import routes as _routes
+from prettynb._internal import routes as _routes, rendering as _rendering
 
 
 def _remote_route_preview(notebook):
@@ -64,6 +64,7 @@ def _legacy_publication_plan(notebook, *, prune=False, refresh_images=False, lim
 	}
 
 
+@_rendering.render_batch
 def write_local_html(notebook):
 	""" a local debugging mtd
 		-> notebook.HTML_PATH/.html ...
@@ -234,6 +235,7 @@ def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=Fals
 	return result
 
 
+@_rendering.render_batch
 def _legacy_post_commits(
 	notebook,
 	stage_only=False,

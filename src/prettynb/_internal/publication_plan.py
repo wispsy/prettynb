@@ -230,6 +230,7 @@ def _image_bytes(path):
     return data
 
 
+@_rendering.render_batch
 def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_remote=False):
     from prettynb._internal import publication_state as state
     if any(type(flag) is not bool for flag in (prune, refresh_images, accept_remote)):

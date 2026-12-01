@@ -133,6 +133,21 @@ def test_checked_execution_persists_private_receipts_and_retries_skip_matching_c
     assert len(remote.writes) == count
 
 
+def test_execution_validation_shares_graph_for_linked_pages(local, remote, monkeypatch):
+    root = Path(local.NOTE_PATH)
+    (root / "note.md").write_text("#public\n[[second]]")
+    (root / "second.md").write_text("#public\n[[note]]")
+    plan = local.prepare_publication()
+    original = local.graph_index
+    calls = []
+    def graph_index():
+        calls.append(True)
+        return original()
+    monkeypatch.setattr(local, "graph_index", graph_index)
+    local.execute_publication(plan)
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize("change", ["source", "target", "settings", "image", "content"])
 def test_snapshot_binding_changes_stop_before_remote_mutation(local, remote, change):
     if change == "image":

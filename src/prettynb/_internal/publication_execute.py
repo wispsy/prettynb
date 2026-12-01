@@ -4,9 +4,10 @@ from pathlib import Path
 
 from prettynb._internal import http
 
-from prettynb._internal import publication_plan as plans, publication_state as state
+from prettynb._internal import publication_plan as plans, publication_state as state, rendering
 
 
+@rendering.render_batch
 def _validate_local(notebook, plan):
     notebook._require_clean_notes("execute a publication plan")
     notebook.open_md()
@@ -20,13 +21,14 @@ def _validate_local(notebook, plan):
     if {page.source_path for page in local_pages} != {note.source_path for note in notes} or len(local_pages) != len(notes):
         raise ValueError("Publication plan has an incomplete local page set.")
     by_path = {note.source_path: note for note in notes}
+    source_hashes = dict(plan.sources)
     for page in local_pages:
         entry = entries[page.source_path]
         content = notebook.convert_to_html(by_path[page.source_path])
         if (page.name != entry["route"][1:] + ".html" or page.title != entry["title"]
             or not set(entry["aliases"]) <= set(page.aliases) or page.content != content
             or page.rendered_hash != plans.digest(content.encode())
-            or page.source_hash != dict(plan.sources)[page.source_path] or page.renderer_fingerprint != plan.fingerprint):
+            or page.source_hash != source_hashes[page.source_path] or page.renderer_fingerprint != plan.fingerprint):
             raise ValueError("Publication plan no longer matches the rendered pages.")
     if {image.name for image in plan.images} != set(images) or len(plan.images) != len(images):
         raise ValueError("Publication plan has an incomplete image set.")

@@ -233,3 +233,51 @@ def test_json_preview_is_bounded(local, remote):
     (Path(local.NOTE_PATH) / "second.md").write_text("#public\nSecond")
     preview = local.publication_plan(limit=1)
     assert len(preview["pages"]) == 1 and preview["page_count"] == 2 and preview["truncated"]
+
+
+@pytest.mark.parametrize("backend", ["typed", "python-markdown"])
+def test_linked_publications_share_one_graph_and_later_batches_refresh(local, remote, monkeypatch, backend):
+    local.config["MARKDOWN_BACKEND"] = backend
+    root = Path(local.NOTE_PATH)
+    for name in ("first", "second", "third"):
+        (root / f"{name}.md").write_text("#public\n[[target]]")
+    original = local.graph_index
+    graphs = []
+    def graph_index():
+        result = original()
+        graphs.append(result)
+        return result
+    monkeypatch.setattr(local, "graph_index", graph_index)
+    before = local.prepare_publication()
+    assert len(graphs) == 1
+    assert all("href=" not in page.content for page in before.pages)
+    (root / "target.md").write_text("#public\nTarget")
+    after = local.prepare_publication()
+    assert len(graphs) == 2
+    assert all("href='/target'" in page.content for page in after.pages if page.name in {"first.html", "second.html", "third.html"})
+    assert graphs[0] is not graphs[1]
+    assert all(note.md_out is None for note in local.notes.values())
+
+
+def test_failed_batch_does_not_leak_a_stale_graph(local, remote, monkeypatch):
+    root = Path(local.NOTE_PATH)
+    (root / "note.md").write_text("#public\n[[target]]")
+    convert = local.convert_to_html
+    def fail_after_render(note):
+        convert(note)
+        raise ValueError("render failed")
+    monkeypatch.setattr(local, "convert_to_html", fail_after_render)
+    with pytest.raises(ValueError, match="render failed"):
+        local.prepare_publication()
+    monkeypatch.setattr(local, "convert_to_html", convert)
+    (root / "target.md").write_text("#public\nTarget")
+    local.reload()
+    assert "href='/target'" in local.convert_to_html(local.notes["note"])
+
+
+def test_typed_batch_without_cross_note_links_does_not_build_graph(local, remote, monkeypatch):
+    def unexpected():
+        raise AssertionError("No graph needed for plain text or local headings")
+    monkeypatch.setattr(local, "graph_index", unexpected)
+    (Path(local.NOTE_PATH) / "note.md").write_text("#public\n# Heading\n[[#Heading]]")
+    assert "href='#heading'" in local.prepare_publication().pages[0].content

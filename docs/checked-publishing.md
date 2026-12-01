@@ -64,6 +64,12 @@ preserved unless `prune=True`; missing checked revisions and route collisions
 produce explicit conflicts. `refresh_images=True` explicitly resends matching
 images. Image signatures and size limits are validated before mutation.
 
+Each planning, execution-validation, local-export, or legacy-upload batch lazily
+shares one read-only notebook graph and source-path lookup across its renderers.
+A later batch builds a fresh snapshot; standalone rendering also sees current
+notebook state. Route aliases use indexed ownership checks rather than comparing
+every route with every other route.
+
 Planning reads capabilities, inventory, and the non-mutating route preview. It
 does not create identities, sync receipts, output directories, or remote content.
 The legacy preview retains its timestamp limits and cannot promise checked writes.
