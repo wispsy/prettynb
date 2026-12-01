@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from prettynb._internal import publication_plan as plans, routes as _routes
+from prettynb._internal import publication_plan as plans, routes as _routes, discovery
 
 MAX_STATE_BYTES = 8 * 1024 * 1024
 
@@ -35,10 +35,15 @@ def _validate(data):
                     _routes.validate_route("/" + name[:-5], allow_namespace=True)
                 elif Path(name).name != name or Path(name).suffix.lower() not in {".png", ".jpg", ".jpeg", ".gif", ".webp"}:
                     raise ValueError("Invalid sync receipt image name.")
-                if (not isinstance(receipt, dict) or set(receipt) != keys
+                if (not isinstance(receipt, dict) or not keys <= set(receipt)
+                    or set(receipt) - keys - ({"source_path"} if kind == "pages" else set())
                     or not isinstance(receipt["etag"], str) or not plans.ETAG.fullmatch(receipt["etag"])
                     or any(not isinstance(receipt[key], str) or not plans.DIGEST.fullmatch(receipt[key]) for key in keys - {"etag"})):
                     raise ValueError("Invalid sync receipt hashes or ETag.")
+                if "source_path" in receipt:
+                    discovery.relative_path(receipt["source_path"])
+                    if not receipt["source_path"].lower().endswith(".md"):
+                        raise ValueError("Invalid sync receipt source path.")
     return data
 
 
@@ -89,7 +94,8 @@ def record(plan, kind, action, etag=None):
             saved["pages"].pop(action.name, None)
         elif kind == "pages":
             saved["pages"][action.name] = {"etag": etag, "source_hash": action.source_hash,
-                "rendered_hash": action.rendered_hash, "renderer_fingerprint": action.renderer_fingerprint}
+                "rendered_hash": action.rendered_hash, "renderer_fingerprint": action.renderer_fingerprint,
+                "source_path": action.source_path}
         elif kind == "images":
             saved["images"][action.name] = {"etag": etag, "source_hash": action.source_hash}
         else:

@@ -148,6 +148,42 @@ def test_execution_validation_shares_graph_for_linked_pages(local, remote, monke
     assert len(calls) == 1
 
 
+def test_execution_reuses_clean_parsed_sources(local, remote, monkeypatch):
+    plan = local.prepare_publication()
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Execution should not reparse unchanged sources")
+    monkeypatch.setattr(local, "open_md", unexpected)
+    local.execute_publication(plan)
+    assert remote.writes
+
+
+def test_successful_execution_persists_cache_for_the_next_process(local, remote, monkeypatch):
+    local.post_commits_to_web_api()
+    cache_path = Path(local.NOTE_PATH) / ".prettynb/render-cache.json"
+    assert cache_path.exists() and S_IMODE(cache_path.stat().st_mode) == 0o600
+    reopened = Notebook(local.NOTE_PATH, settings={"API_BASE": local.API_BASE}, settings_file="off")
+    def unexpected(note):
+        raise AssertionError("A verified cached page should not render during preview")
+    monkeypatch.setattr(reopened, "convert_to_html", unexpected)
+    assert reopened.prepare_publication().pages[0].action == "unchanged"
+
+
+def test_cached_html_cannot_bypass_execution_render_validation(local, remote):
+    local.post_commits_to_web_api()
+    cache_path = Path(local.NOTE_PATH) / ".prettynb/render-cache.json"
+    data = json.loads(cache_path.read_text())
+    data["entries"][0][1] = "Forged cached HTML"
+    data["entries"][0][2] = plans.digest(b"Forged cached HTML")
+    cache_path.write_text(json.dumps(data))
+    reopened = Notebook(local.NOTE_PATH, settings={"API_BASE": local.API_BASE}, settings_file="off")
+    plan = reopened.prepare_publication()
+    assert plan.pages[0].content == "Forged cached HTML"
+    before = list(remote.writes)
+    with pytest.raises(ValueError, match="rendered pages"):
+        reopened.execute_publication(plan)
+    assert remote.writes == before
+
+
 @pytest.mark.parametrize("change", ["source", "target", "settings", "image", "content"])
 def test_snapshot_binding_changes_stop_before_remote_mutation(local, remote, change):
     if change == "image":
@@ -288,7 +324,9 @@ def test_checked_cli_preview_and_execution_report_conflicts_with_nonzero_exit(lo
     monkeypatch.setenv("API_BASE", local.API_BASE)
     monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
     preview = CliRunner().invoke(cli, ["commit-stage", "--json", "--mode", "checked", "--prune"])
-    assert preview.exit_code == 0 and json.loads(preview.output)["mode"] == "revision-1"
+    assert preview.exit_code == 0 and json.loads(preview.stdout)["mode"] == "revision-1"
+    assert "Rendering publications... 1 / 1" in preview.stderr
+    assert "Publication plan ready" in preview.stderr
     assert not receipt_path(local).exists()
     assert CliRunner().invoke(cli, ["commit-remote", "--mode", "checked"]).exit_code == 0
     remote.seed("note.html")
@@ -319,3 +357,144 @@ def test_invalid_success_receipt_stops_before_prune_and_inventory_recovers(local
             local.post_commits_to_web_api(prune=True)
     assert "stale.html" in remote.pages and not receipt_path(local).exists()
     assert local.prepare_publication().pages[0].action == "unchanged"
+
+
+def test_directory_plan_keeps_full_link_context_and_only_selected_images(local, remote):
+    root = Path(local.NOTE_PATH)
+    (root / "section").mkdir()
+    (root / "section/one.md").write_text("#public\n[[note]]")
+    (root / "note.md").write_text("#public\n![[missing.png]]")
+    local.config.update(NOTE_NESTED="all", ROUTE_MODE="hierarchical")
+    remote.seed("note.html")
+    plan = local.prepare_publication(directory="section")
+    assert plan.directory == "section" and plan.images == ()
+    assert [(page.name, page.action) for page in plan.pages] == [("section/one.html", "create"), ("note.html", "preserve")]
+    assert "href='/note'" in plan.pages[0].content
+    local.execute_publication(plan)
+    assert [(kind, name) for kind, name, _ in remote.writes] == [("page", "section/one.html")]
+
+
+@pytest.mark.parametrize("custom_route", [False, True])
+def test_directory_prune_uses_acknowledged_source_ownership(local, remote, custom_route):
+    root = Path(local.NOTE_PATH)
+    (root / "section").mkdir()
+    (root / "section/one.md").write_text("#public\nSelected")
+    local.config.update(NOTE_NESTED="all", ROUTE_MODE="hierarchical")
+    if custom_route:
+        local.config["PUBLICATION_ROUTES"] = {"section/one.md": "/custom"}
+    local.post_commits_to_web_api()
+    selected = "custom.html" if custom_route else "section/one.html"
+    remote.seed("section/unknown.html")
+    (root / "section/one.md").unlink()
+    plan = local.prepare_publication(directory="section", prune=True)
+    actions = {page.name: page.action for page in plan.pages}
+    assert actions == {selected: "delete", "note.html": "preserve", "section/unknown.html": "preserve"}
+    local.execute_publication(plan)
+    assert set(remote.pages) == {"note.html", "section/unknown.html"}
+
+
+def test_directory_prune_preserves_routes_now_claimed_by_unselected_sources(local, remote):
+    root = Path(local.NOTE_PATH)
+    (root / "section").mkdir()
+    (root / "section/one.md").write_text("#public\nSelected")
+    local.config.update(NOTE_NESTED="all", PUBLICATION_ROUTES={"section/one.md": "/shared"})
+    local.post_commits_to_web_api()
+    (root / "section/one.md").unlink()
+    local.config["PUBLICATION_ROUTES"] = {"note.md": "/shared"}
+    plan = local.prepare_publication(directory="section", prune=True)
+    assert all(page.action == "preserve" for page in plan.pages)
+    forged = replace(plan, pages=tuple(replace(page, action="delete") if page.name == "shared.html" else page for page in plan.pages))
+    before = list(remote.writes)
+    with pytest.raises(ValueError, match="outside its acknowledged"):
+        local.execute_publication(forged)
+    assert remote.writes == before
+
+
+def test_excluded_sources_are_preserved_and_unscoped_pruning_is_refused(local, remote):
+    root = Path(local.NOTE_PATH)
+    (root / "section").mkdir()
+    for name in ("keep", "excluded"):
+        (root / f"section/{name}.md").write_text("#public\nBody")
+    local.config.update(NOTE_NESTED="all", ROUTE_MODE="hierarchical")
+    local.post_commits_to_web_api()
+    local.config["NOTE_EXCLUDE"] = ["section/excluded.md"]
+    (root / "section/keep.md").unlink()
+    before = list(remote.writes)
+    with pytest.raises(ValueError, match="discovery exclusions"):
+        local.prepare_publication(prune=True)
+    assert remote.writes == before
+    plan = local.prepare_publication(directory="section", prune=True)
+    assert {page.name: page.action for page in plan.pages} == {
+        "section/keep.html": "delete", "section/excluded.html": "preserve", "note.html": "preserve"}
+    local.execute_publication(plan)
+    assert set(remote.pages) == {"section/excluded.html", "note.html"}
+
+
+def test_old_receipts_without_source_paths_do_not_authorize_scoped_deletion(local, remote):
+    root = Path(local.NOTE_PATH)
+    (root / "section").mkdir()
+    (root / "section/one.md").write_text("#public\nBody")
+    local.config.update(NOTE_NESTED="all", ROUTE_MODE="hierarchical")
+    local.post_commits_to_web_api()
+    path = receipt_path(local)
+    data = json.loads(path.read_text())
+    for page in data["targets"][local.API_BASE]["pages"].values():
+        page.pop("source_path")
+    path.write_text(json.dumps(data))
+    (root / "section/one.md").unlink()
+    plan = local.prepare_publication(directory="section", prune=True)
+    assert all(page.action == "preserve" for page in plan.pages)
+
+
+def test_forged_directory_prune_cannot_delete_unrelated_pages(local, remote):
+    root = Path(local.NOTE_PATH)
+    (root / "section").mkdir()
+    local.post_commits_to_web_api()
+    plan = local.prepare_publication(directory="section", prune=True)
+    forged = replace(plan, pages=tuple(replace(page, action="delete") for page in plan.pages))
+    before = list(remote.writes)
+    with pytest.raises(ValueError, match="outside its acknowledged"):
+        local.execute_publication(forged)
+    assert remote.writes == before
+
+
+def test_discovery_changes_after_planning_stop_execution(local, remote):
+    plan = local.prepare_publication()
+    local.config["NOTE_EXCLUDE"] = ["absent"]
+    with pytest.raises(ValueError, match="discovery settings"):
+        local.execute_publication(plan)
+    assert remote.writes == []
+
+
+@pytest.mark.parametrize("directory", ["../outside", "/absolute", ".", "a//b", "missing", "a\\b", ""])
+def test_invalid_publication_directories_fail_early(local, remote, directory):
+    with pytest.raises(ValueError):
+        local.prepare_publication(directory=directory)
+    assert remote.writes == []
+
+
+def test_symlinked_outside_directory_and_legacy_selection_are_refused(local, remote, tmp_path):
+    root = Path(local.NOTE_PATH)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (root / "escape").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match="inside the notebook"):
+        local.prepare_publication(directory="escape")
+    (root / "section").mkdir()
+    with pytest.raises(ValueError, match="requires checked"):
+        local.prepare_publication(directory="section", mode="legacy")
+
+
+def test_cli_directory_preview_reports_selected_scope(local, remote, monkeypatch):
+    root = Path(local.NOTE_PATH)
+    (root / "section").mkdir()
+    (root / "section/one.md").write_text("#public\nBody")
+    monkeypatch.setenv("NOTE_PATH", str(root))
+    monkeypatch.setenv("API_BASE", local.API_BASE)
+    monkeypatch.setenv("NOTE_NESTED", "all")
+    monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
+    result = CliRunner().invoke(cli, ["commit-stage", "--json", "--directory", "section", "--mode", "checked"])
+    assert result.exit_code == 0, result.output
+    preview = json.loads(result.stdout)
+    assert preview["directory"] == "section"
+    assert [page["source_path"] for page in preview["pages"]] == ["section/one.md"]
