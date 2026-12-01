@@ -102,6 +102,10 @@ def _plan(root, source, destination, rename):
 				value = _target(wanted)
 				if target.target.startswith("/"):
 					value = "/" + value
+				else:
+					replacement = post_graph.resolve(value, source=output_path)
+					if replacement.state != "resolved" or replacement.path != wanted:
+						value = "/" + value
 			if target.target.lower().endswith(".md"):
 				value += PurePosixPath(wanted).suffix
 			if value == target.target:

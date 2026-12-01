@@ -63,7 +63,7 @@ def backend_identity(notebook):
     backend = notebook.config.get('MARKDOWN_BACKEND', 'typed')
     directory = Path(markdown.__file__).parent
     files = [Path(__file__), *(Path(__file__).with_name(name) for name in (
-        'links.py', 'routes.py', 'publication_cache.py',
+        'links.py', 'routes.py', 'publication_cache.py', 'wiki.py',
     )), *sorted(directory.glob('*.py'))]
     identity = {'backend': backend, 'dialect': 'notebook-1', 'engine': engine_identity()}
     if backend == 'python-markdown':

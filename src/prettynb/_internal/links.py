@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
 from prettynb.markdown.dialect import slugify
+from .wiki import unescape_wiki_pipes
 
 from prettynb._internal import identities as _identities, storage as _storage, discovery
 
@@ -74,12 +75,14 @@ def wiki_targets(text):
 			continue
 		inside = text[match.start(1):match.end(1)]
 		address, separator, label = inside.partition("|")
+		if separator:
+			address = unescape_wiki_pipes(address + "|")[:-1]
 		name, fragment_separator, fragment = address.partition("#")
 		left = match.start(1) + len(name) - len(name.lstrip())
 		right = match.start(1) + len(name.rstrip())
 		yield WikiTarget(match.start(), match.end(), left, right, name.strip(),
 			fragment.strip() if fragment_separator else None,
-			label if separator else None, text.count("\n", 0, match.start()) + 1)
+			unescape_wiki_pipes(label) if separator else None, text.count("\n", 0, match.start()) + 1)
 
 
 @dataclass(frozen=True)
@@ -150,6 +153,7 @@ class GraphIndex:
 		target = str(target).strip()
 		if target.startswith("[[") and target.endswith("]]"):
 			target = target[2:-2].strip()
+		target = unescape_wiki_pipes(target)
 		address = target.split("|", 1)[0]
 		if "#" in address:
 			address, inline_fragment = address.split("#", 1)

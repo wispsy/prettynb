@@ -11,6 +11,7 @@ from parse_md import RendererContext, TypedRenderer
 from parse_md.nodes import ImageEmbed, WikiLink
 
 from prettynb.helpers import pass_nb
+from prettynb._internal.wiki import unescape_wiki_pipes
 from prettynb.markdown import parse_notebook
 from prettynb.markdown.dialect import slugify
 from prettynb.models import Note
@@ -46,7 +47,7 @@ def _terminal_html(source, note, nb):
 
     def wiki(node, context):
         nonlocal graph
-        address, _, label = node.target.partition('|')
+        address, _, label = unescape_wiki_pipes(node.target).partition('|')
         label = label.strip() or address.strip().replace('#', ' > ')
         if graph is None:
             graph = nb.graph_index()

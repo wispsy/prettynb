@@ -58,6 +58,23 @@ Indented lines are conservatively opaque, including indented list content.
 This boundary is intended for safe source editing; it is not a replacement
 Markdown engine.
 
+## Wiki aliases in Markdown tables
+
+Escape an alias separator inside a table cell:
+
+```markdown
+| Function | Description |
+| --- | --- |
+| [[__builtins__/zip\|zip]] | Combine iterables. |
+```
+
+The escaped pipe still separates the note address from its display alias; it
+does not start a table column. Escape literal pipes in the alias too, for example
+`[[target\|Name\|with pipe]]`. Unescaped pipes remain ordinary table column
+separators. The notebook decodes these wiki escapes for lookup and display while
+retaining the original Markdown, source spans and escaped spelling during moves.
+Code spans and fenced code remain literal.
+
 ## Rename and move
 
 Initialize identities explicitly before moving notes. Renaming takes a filename
@@ -85,7 +102,8 @@ this local command does not change a published server.
 Matching incoming wiki references, including metadata alias references, point
 to the new path. Stable `id:UUID` references keep their target. Outgoing relative
 links inside a moved note are repaired when their directory context changes.
-Labels, fragments, literal code, prose, whitespace, exact newline bytes, and
+Repairs use an explicit root path when a source-local note would otherwise
+shadow the intended target. Labels, fragments, literal code, prose, whitespace, exact newline bytes, and
 file permissions are retained. Ambiguous or broken references remain visible
 in diagnostics rather than being assigned an arbitrary target. Existing files,
 case-colliding destinations, symlink paths, and unresolved external identity

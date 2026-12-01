@@ -2,6 +2,7 @@ import re
 import platform
 
 from .component import Component
+from prettynb._internal.wiki import unescape_wiki_pipes
 
 
 
@@ -143,36 +144,16 @@ class Link(Component):
 
 	@property
 	def label(self):
-		""" """
-		_label = None
-
-		if '|' in self.link:
-			try:
-				note, _label = self.link.split('|')
-				_label = _label.strip()
-
-			except ValueError:
-				# incorrect num vals to unpack
-				# no label or [[a | broken | link]]
-				pass
-
-		return _label
+		"""Return the literal alias after the first wiki separator."""
+		_, separator, label = unescape_wiki_pipes(self.link).partition('|')
+		return label.strip() if separator else None
 
 	@property
 	def subheader(self):
-		""" """
-		_subheader = None
-
-		if '#' in self.link:
-			try:
-				note, _subheader = self.link.split('#')
-				_subheader = _subheader.strip()
-
-			except ValueError:
-				# ... 
-				pass
-
-		return _subheader
+		"""Return the heading fragment without the display alias."""
+		address = unescape_wiki_pipes(self.link).partition('|')[0]
+		_, separator, heading = address.partition('#')
+		return heading.strip() if separator else None
 
 	@property
 	def subdirs(self):
@@ -190,15 +171,11 @@ class Link(Component):
 
 	@property
 	def note(self):
-		""" 
-		"""
-		if self.subheader:
-			return self.link.split('#')[0].strip()
-
-		elif self.label:
-			return self.link.split('|')[0].strip()
-
-		return self.link
+		"""Return the note address, decoding escaped alias separators."""
+		value = unescape_wiki_pipes(self.link)
+		if '#' in value or '|' in value:
+			return value.partition('|')[0].partition('#')[0].strip()
+		return value
 
 	@property
 	def slugname(self):
@@ -221,7 +198,7 @@ class Link(Component):
 		if _sub:
 			_name = _name + _sub
 
-		_name = _name.lower().replace(' ', '-').replace('_', '-')
+		_name = _name.lower().replace(' ', '-')
 		slugname = "-".join([w for w in _name.split('-') if w])
 
 		if self.label:

@@ -9,6 +9,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from . import rendering, routes
+from .wiki import unescape_wiki_pipes
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_ENTRIES = 10_000
@@ -25,7 +26,7 @@ def dependency_key(notebook, note, source_hash, fingerprint):
     # Include potential references even in opaque source. Extra invalidations
     # are harmless; omitted dependencies could leave old publication links.
     for target in sorted(set(re.findall(r'(?<!!)\[\[([^]]+)\]\]', note.md))):
-        address = target.split('|', 1)[0].split('#', 1)[0].strip()
+        address = unescape_wiki_pipes(target).split('|', 1)[0].split('#', 1)[0].strip()
         if not address:
             continue
         graph, by_path = rendering.link_index(notebook)
@@ -37,10 +38,6 @@ def dependency_key(notebook, note, source_hash, fingerprint):
             route = routes.route_for(linked, notebook.config).route if public or not notebook.PUB_LNK_ONLY else None
             resolved = route, public
         dependencies.append((target, result.state, result.path, result.candidates, resolved))
-    if notebook.config.get('MARKDOWN_BACKEND') == 'python-markdown' and notebook.PUB_LNK_ONLY:
-        # The compatibility backend also removes direct-name private links.
-        dependencies.extend((link.note, notebook.is_publishable(notebook.notes[link.note])
-                             if link.note in notebook.notes else None) for link in note.current_links)
     return _digest(json.dumps([1, note.source_path, source_hash, fingerprint, dependencies], ensure_ascii=False))
 
 

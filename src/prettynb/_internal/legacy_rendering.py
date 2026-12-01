@@ -6,6 +6,7 @@ from urllib.parse import quote
 from prettynb.markdown.dialect import slugify
 from prettynb._internal import routes as _routes
 from prettynb.models.components import Link, Tag, Url
+from .wiki import unescape_wiki_pipes
 
 _FENCED_LITERAL = re.compile(
 	r"^(?P<indent>[ ]{0,3})(?P<fence>`{3,}|~{3,})(?P<info>[^\n]*)\n"
@@ -105,9 +106,6 @@ def render_note(notebook, note):
 	try:
 		note.md_out, markdown_literals, code_bodies = _stash_markdown_literals(note.current_md)
 
-		if notebook.PUB_LNK_ONLY:
-			note = notebook.remove_nonpub_links(note)
-
 		if notebook.config.get('HIDE_COMMIT_TAG') == True:
 			note = notebook.hide_commit_tag(note)
 
@@ -119,20 +117,21 @@ def render_note(notebook, note):
 			return f"<img class=\"img-fluid\" src='{escape(url, quote=True)}'>"
 
 		def link(match):
-			address, _, label = match.group(1).partition("|")
+			address, _, label = unescape_wiki_pipes(match.group(1)).partition("|")
 			target, separator, heading = address.partition("#")
 			label = label.strip() or address.strip().replace("#", " > ")
+			label_html = escape(label).replace("|", "&#124;")
 			if not target.strip() and separator:
 				url = ""
 			else:
 				resolved = graph.resolve(address, source=note.source_path)
 				linked = notes_by_path.get(resolved.path)
-				if resolved.state != "resolved" or linked is None:
-					return escape(label)
+				if resolved.state != "resolved" or linked is None or (notebook.PUB_LNK_ONLY and not notebook.is_publishable(linked)):
+					return label_html
 				url = _routes.public_url(prefix, _routes.route_for(linked, notebook.config).route)
 			if separator:
 				url += "#" + quote(slugify(heading.strip(), "-"))
-			return f"<a href='{escape(url, quote=True)}'>{escape(label)}</a>"
+			return f"<a href='{escape(url, quote=True)}'>{label_html}</a>"
 
 		note.md_out = re.sub(Link.MDS_IMG_LNK, image, note.md_out)
 		note.md_out = re.sub(Link.MDS_INT_LNK, link, note.md_out)
