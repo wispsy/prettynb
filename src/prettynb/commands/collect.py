@@ -39,18 +39,18 @@ COLLECTORS = (
 def _collect_all_stats(nb=None):
 	""" ... stats (incl [[links]] to nb-collect-all "all *" entries)
 	"""
-	pnbp_generated = [n.linkname for n in nb.notes.values() if n.is_tagged("#pnbp")]
+	prettynb_generated = [n.linkname for n in nb.notes.values() if n.is_tagged("#prettynb")]
 
-	num_notes = len(nb) - len(pnbp_generated)
+	num_notes = len(nb) - len(prettynb_generated)
 	cont = f'\nnum_notes = {num_notes}'
 
-	num_chars = sum([len(n.md) for n in nb.notes.values() if not n.is_tagged("#pnbp")])
+	num_chars = sum([len(n.md) for n in nb.notes.values() if not n.is_tagged("#prettynb")])
 	cont += f'\nnum_chars = {num_chars}'
 
-	cont += f'\n\n--- \n\nall pnbp generated notes:\n'
-	cont += "\n".join(pnbp_generated)
+	cont += f'\n\n--- \n\nall prettynb generated notes:\n'
+	cont += "\n".join(prettynb_generated)
 
-	nb.generate_note('all stats', cont, overwrite=True, pnbp=True)
+	nb.generate_note('all stats', cont, overwrite=True, prettynb=True)
 
 
 @pass_nb
@@ -63,7 +63,7 @@ def _collect_all_notes(nb=None):
 		'all notes',
 		"".join([f"[[{n.name}]] {n.mtime}\n" for n in ns]),
 		overwrite=True,
-		pnbp=True
+		prettynb=True
 		)
 
 
@@ -81,7 +81,7 @@ def _collect_all_urls(nb=None):
 		'all urls', 
 		'\n'.join(str(l) for l in all_urls), 
 		overwrite=True,
-		pnbp=True
+		prettynb=True
 		)
 
 
@@ -92,7 +92,7 @@ def _collect_all_public(nb=None):
 	ns = "".join([f"[[{n.name}]]\n" for n in nb.notes.values() if n.is_tagged(nb.COMMIT_TAG)])
 	ns = "\n#public posts:\n\n --- \n\n" + ns
 
-	nb.generate_note('all public', ns, overwrite=True, pnbp=True)
+	nb.generate_note('all public', ns, overwrite=True, prettynb=True)
 
 
 @pass_nb
@@ -107,7 +107,7 @@ def _collect_terms(nb=None):
 	ns = "".join([f"[[{n.name}]]\n" for n in nb.notes.values() if n.is_linked(TERMS_NOTE)])
 	ns = f"\nall [[{TERMS_NOTE}]] :\n\n --- \n\n" + ns
 
-	nb.generate_note(TERMS_NOTE, ns, overwrite=True, pnbp=True)
+	nb.generate_note(TERMS_NOTE, ns, overwrite=True, prettynb=True)
 
 
 @pass_nb
@@ -118,7 +118,7 @@ def _collect_all_unlinked(nb=None):
 	ns = "".join([f"[[{n.name}]]\n" for n in nb.notes.values() if not n.links])
 	ns = "\nall unlinked :\n\n --- \n\n" + ns
 
-	nb.generate_note('all unlinked', ns, overwrite=True, pnbp=True)
+	nb.generate_note('all unlinked', ns, overwrite=True, prettynb=True)
 
 
 @pass_nb
@@ -129,7 +129,7 @@ def _collect_all_empty(nb=None):
 	ns = "".join([f"[[{n.name}]]\n" for n in nb.notes.values() if len(n.md) < 4])
 	ns = "\nall empty :\n\n --- \n\n" + ns
 
-	nb.generate_note('all empty', ns, overwrite=True, pnbp=True)
+	nb.generate_note('all empty', ns, overwrite=True, prettynb=True)
 
 
 @pass_nb
@@ -140,7 +140,7 @@ def _collect_all_unheadered(nb=None):
 	ns = "".join([f"[[{n.name}]]\n" for n in nb.notes.values() if not n.header])
 	ns = "\nall unheadered :\n\n --- \n\n" + ns
 
-	nb.generate_note('all unheadered', ns, overwrite=True, pnbp=True)
+	nb.generate_note('all unheadered', ns, overwrite=True, prettynb=True)
 
 
 @pass_nb
@@ -161,7 +161,7 @@ def _collect_all_moc(nb=None):
 	ns = "".join([f"[[{n.name}]]\n" for n in ns])
 	ns = "\nall MOC :\n\n --- \n\n" + ns
 
-	nb.generate_note('all MOC', ns, overwrite=True, pnbp=True)
+	nb.generate_note('all MOC', ns, overwrite=True, prettynb=True)
 
 
 @pass_nb
@@ -199,7 +199,7 @@ def _collect_all_tags(nb=None):
 		'all tags', 
 		'\n'.join(str(ft) for ft in ns),
 		overwrite=True,
-		pnbp=True
+		prettynb=True
 		)
 
 
@@ -223,7 +223,7 @@ def _collect_nonexistant_links(nb=None):
 				ns += f'{ol}, '
 			ns += '\n'
 
-	nb.generate_note('all nonexistant links', ns, overwrite=True, pnbp=True)
+	nb.generate_note('all nonexistant links', ns, overwrite=True, prettynb=True)
 
 
 

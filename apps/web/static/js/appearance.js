@@ -16,7 +16,7 @@
     const apply = () => {
       document.documentElement.dataset.theme = media.matches ? "dark" : "light";
       syncToggle(document);
-      if (document.dispatchEvent) document.dispatchEvent(new CustomEvent("pnbp:appearance"));
+      if (document.dispatchEvent) document.dispatchEvent(new CustomEvent("prettynb:appearance"));
     };
     apply();
     if (media.addEventListener) media.addEventListener("change", apply);

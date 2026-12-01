@@ -7,7 +7,7 @@ The supported web profile is one Gunicorn instance with up to four workers, one 
 SQLite database, and explicitly owned public notebooks. Starting the application now runs ordered schema migrations before
 accepting requests. It no longer generates the current ORM schema on every
 start. Migration version 1 establishes the supported account and contact inbox
-tables and records the baseline in `pnbp_schema_migrations`.
+tables and records the baseline in `prettynb_schema_migrations`.
 Version 2 creates the publication catalog and its revision/head constraints.
 Version 3 adds explicit roles, notebook grants and hashed script credentials,
 while preserving account-token revocation state. The original owner remains

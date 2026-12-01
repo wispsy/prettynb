@@ -100,7 +100,7 @@ test("copy preserves tabs, indentation, Unicode, syntax, and trailing newlines a
   const source = '  first\t☃\n\t[[note]] #tag <b>& text\n\n';
   const pre = block(source);
   const page = browser([pre], { mutate: true });
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   await page.buttons()[0].click();
   assert.deepEqual(page.copied, [source]);
   assert.equal(pre.children[0].textContent, source);
@@ -119,7 +119,7 @@ test("plain pages, inline code, and Mermaid never request highlighting", async (
   const diagram = block("graph TD; A-->B", "mermaid");
   const pre = new Element("pre", "graph TD", ["mermaid"]);
   const page = browser([new Element("p", "Plain"), new Element("code", "Inline"), diagram, pre]);
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   assert.equal(page.assets.length, 0);
   assert.equal(page.buttons().length, 0);
 });
@@ -127,21 +127,21 @@ test("plain pages, inline code, and Mermaid never request highlighting", async (
 test("unlabelled, empty, opt-out, and oversized code stay copyable without loading Highlight.js", async () => {
   const sources = ["plain\ttext\n", "", "opt-out\n", "x".repeat(100001) + "\n"];
   const page = browser([block(sources[0], ""), block(sources[1]), block(sources[2], "python", ["nohighlight"]), block(sources[3])]);
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   for (const button of page.buttons()) await button.click();
   assert.equal(page.assets.length, 0);
   assert.deepEqual(page.copied, sources);
   const parentOptOut = block("parent opt-out\n");
   parentOptOut.classList.add("no-highlight");
   const parentPage = browser([parentOptOut]);
-  await parentPage.window.pnbpCodeTools.render();
+  await parentPage.window.prettynbCodeTools.render();
   assert.equal(parentPage.assets.length, 0);
 });
 
 test("site-wide highlighting opt-out keeps controls and exact source", async () => {
   const source = "print(1)\n";
   const page = browser([block(source)], { highlighting: "off" });
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   await page.buttons()[0].click();
   assert.equal(page.assets.length, 0);
   assert.deepEqual(page.copied, [source]);
@@ -151,7 +151,7 @@ test("unknown language labels remain literal text and source is not guessed", as
   const name = '<img/src=x/onerror=alert(1)>';
   const pre = block("unknown\n", name);
   const page = browser([pre]);
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   const label = descendants(page.root).find(node => node.classList.contains("code-label"));
   assert.equal(label.textContent, name);
   assert.equal(label.children.length, 0);
@@ -165,7 +165,7 @@ for (const failure of ["blocked", "highlightFailure"]) {
     const source = "print('☃')\n";
     const pre = block(source);
     const page = browser([pre], { [failure]: true });
-    await page.window.pnbpCodeTools.render();
+    await page.window.prettynbCodeTools.render();
     assert.equal(pre.children[0].textContent, source);
     await page.buttons()[0].click();
     assert.deepEqual(page.copied, [source]);
@@ -175,7 +175,7 @@ for (const failure of ["blocked", "highlightFailure"]) {
 for (const clipboard of ["missing", "failed"]) {
   test(`${clipboard} clipboard announces a manual-copy fallback and re-enables the button`, async () => {
     const page = browser([block("code\n")], { clipboard });
-    await page.window.pnbpCodeTools.render();
+    await page.window.prettynbCodeTools.render();
     await page.buttons()[0].click();
     assert.equal(page.statuses()[0].textContent, "Copy unavailable. Select the code and copy it.");
     assert.equal(page.statuses()[0].className, "code-status");
@@ -187,15 +187,15 @@ for (const clipboard of ["missing", "failed"]) {
 test("navigation reuses controls and refreshes the snapshot after an actual edit", async () => {
   const pre = block("first\n");
   const page = browser([pre]);
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   page.events.pageshow();
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   assert.equal(page.buttons().length, 1);
   assert.equal(page.assets.length, 2);
   assert.equal(page.highlighted.length, 1);
   pre.children[0].textContent = "second\t☃\n";
-  page.events["pnbp:content"]();
-  await page.window.pnbpCodeTools.render();
+  page.events["prettynb:content"]();
+  await page.window.prettynbCodeTools.render();
   await page.buttons()[0].click();
   assert.deepEqual(page.copied, ["second\t☃\n"]);
   assert.equal(page.buttons().length, 1);
@@ -206,7 +206,7 @@ test("content changed during runtime loading becomes the new copy snapshot", asy
   const page = browser([pre], { delayed: true });
   pre.children[0].textContent = "changed\t☃\n";
   page.finishLoad();
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   await page.buttons()[0].click();
   assert.deepEqual(page.copied, ["changed\t☃\n"]);
   assert.equal(pre.children[0].textContent, "changed\t☃\n");
@@ -215,10 +215,10 @@ test("content changed during runtime loading becomes the new copy snapshot", asy
 test("enhancement is bounded and leaves excess code readable", async () => {
   const nodes = Array.from({ length: 101 }, () => block("code\n"));
   const page = browser(nodes, { highlighting: "off" });
-  await page.window.pnbpCodeTools.render();
+  await page.window.prettynbCodeTools.render();
   assert.equal(page.buttons().length, 100);
   assert.equal(nodes[100].children[0].textContent, "code\n");
   const far = browser([...Array.from({ length: 10001 }, () => new Element("p")), block("code\n")]);
-  await far.window.pnbpCodeTools.render();
+  await far.window.prettynbCodeTools.render();
   assert.equal(far.buttons().length, 0);
 });

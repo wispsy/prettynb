@@ -35,12 +35,12 @@ def create_state(root):
             for statement in constant(ROOT / 'apps/web/api' / source, name):
                 connection.execute(statement)
         connection.execute(constant(ROOT / 'apps/web/api/schema.py', 'HISTORY_SCHEMA'))
-        connection.executemany('INSERT INTO pnbp_schema_migrations (version,name,applied_at) VALUES (?, ?, ?)', [(number, name, '2026-01-01') for number, name in MIGRATION_NAMES.items()])
+        connection.executemany('INSERT INTO prettynb_schema_migrations (version,name,applied_at) VALUES (?, ?, ?)', [(number, name, '2026-01-01') for number, name in MIGRATION_NAMES.items()])
         connection.execute("INSERT INTO user VALUES (1, 'owner', 'synthetic-password-hash', 'synthetic-revocation-uuid')")
         connection.execute("INSERT INTO formsubmission (form_name,payload) VALUES ('contact', '{\"email_message\":\"Synthetic message\"}')")
-        connection.execute("INSERT INTO pnbp_notebooks VALUES ('default', 'notebook-id', 1)")
-        connection.execute("INSERT INTO pnbp_notes VALUES ('note-id','notebook-id','/fixture','[]','Fixture','public',1)")
-        connection.execute("INSERT INTO pnbp_revisions VALUES ('note-id',1,?,NULL,?,NULL,'[]','2026-01-01')", (digest, digest))
+        connection.execute("INSERT INTO prettynb_notebooks VALUES ('default', 'notebook-id', 1)")
+        connection.execute("INSERT INTO prettynb_notes VALUES ('note-id','notebook-id','/fixture','[]','Fixture','public',1)")
+        connection.execute("INSERT INTO prettynb_revisions VALUES ('note-id',1,?,NULL,?,NULL,'[]','2026-01-01')", (digest, digest))
         connection.commit()
     for path in root.rglob('*'):
         path.chmod(0o700 if path.is_dir() else 0o600)

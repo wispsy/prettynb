@@ -1,6 +1,6 @@
 # Verified stopped-site backups
 
-`pnbp deploy backup` and `pnbp deploy restore` preview by default. `--apply`
+`prettynb deploy backup` and `prettynb deploy restore` preview by default. `--apply`
 performs the operation after verifying that the managed systemd service or
 matching container is stopped. The commands never stop, switch or start a live
 service. Use the planned account or root where private state requires it.
@@ -20,8 +20,8 @@ parent directory must already exist. Output must be a new location separate
 from source state and the environment file.
 
 ```bash
-pnbp deploy backup --domain notes.example.com --revision FULL_COMMIT_SHA \
-  --output /var/backups/pretty-notebook/checkpoint-01
+prettynb deploy backup --domain notes.example.com --revision FULL_COMMIT_SHA \
+  --output /var/backups/prettynb/checkpoint-01
 ```
 
 Review the report. For VPS application, independently stop the planned systemd
@@ -31,8 +31,8 @@ process state can be verified. A missing service/container is insufficient
 stopped-state evidence.
 
 ```bash
-pnbp deploy backup --domain notes.example.com --revision FULL_COMMIT_SHA \
-  --output /var/backups/pretty-notebook/checkpoint-01 --apply
+prettynb deploy backup --domain notes.example.com --revision FULL_COMMIT_SHA \
+  --output /var/backups/prettynb/checkpoint-01 --apply
 ```
 
 The VPS checkout must be clean and match the full SHA. Container recovery checks
@@ -52,9 +52,9 @@ Preview verifies the checkpoint, all recorded files, SQLite state and matching
 code before proposing a new restore directory:
 
 ```bash
-pnbp deploy restore --domain notes.example.com --revision FULL_COMMIT_SHA \
-  --backup /var/backups/pretty-notebook/checkpoint-01 \
-  --output /var/lib/pretty-notebook-restored-01
+prettynb deploy restore --domain notes.example.com --revision FULL_COMMIT_SHA \
+  --backup /var/backups/prettynb/checkpoint-01 \
+  --output /var/lib/prettynb-restored-01
 ```
 
 Repeat with `--apply` while the managed service remains stopped. Apply as root
@@ -84,8 +84,8 @@ and retry into another new location after resolving the cause. File writes and
 receipts are synced before completion. A successful restore prepares files;
 it does not approve or perform hosted activation.
 
-```{pnbp-cli-help} deploy backup
+```{prettynb-cli-help} deploy backup
 ```
 
-```{pnbp-cli-help} deploy restore
+```{prettynb-cli-help} deploy restore
 ```

@@ -41,7 +41,7 @@ def diagnose_notebook(selection):
             record('identities', status, 'Identity index checked; use identity status for repair details.' if state != 'missing' else 'Optional identity index is absent; initialize it explicitly when needed.')
         except (ValueError, OSError, RuntimeError):
             record('identities', 'error', 'Identity metadata could not be verified.')
-        if (root / '.pnbp/metadata.lock').exists():
+        if (root / '.prettynb/metadata.lock').exists():
             record('identity-operation', 'warning', 'An identity operation lock exists; inspect it before changing identities.')
         backend = notebook.settings.markdown_backend
         available = backend != 'python-markdown' or util.find_spec('markdown') is not None

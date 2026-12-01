@@ -33,7 +33,7 @@ def test_nested_help_never_executes_setup(monkeypatch):
 
 
 def test_repeated_invocations_have_independent_notebook_state(monkeypatch, tmp_path):
-    monkeypatch.setenv("PNBP_SETTINGS", "off")
+    monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
     runner = CliRunner()
     for name in ("first", "second"):
         root = tmp_path / name
@@ -46,7 +46,7 @@ def test_repeated_invocations_have_independent_notebook_state(monkeypatch, tmp_p
 
 def test_file_input_and_stdin_edits(monkeypatch, tmp_path):
     monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-    monkeypatch.setenv("PNBP_SETTINGS", "off")
+    monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
     source = tmp_path / "input.txt"
     source.write_text("café\n", encoding="utf-8")
     runner = CliRunner()
@@ -88,7 +88,7 @@ def test_clone_diagnostics_preserve_subprocess_text(monkeypatch, tmp_path):
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(subprocess, 'run', diagnostic)
-    result = CliRunner().invoke(cli, ['git-clone-pnbp-web'])
+    result = CliRunner().invoke(cli, ['git-clone-prettynb-web'])
     assert result.exit_code == 0, result.exception
     assert result.output.count('Cloné ✓') == 2
     assert "b'" not in result.output and '\\xc3' not in result.output

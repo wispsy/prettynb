@@ -14,11 +14,11 @@ def check():
     assert all(find_spec(name) is None for name in ('fastapi', 'starlette'))
     assert version('expose-api') == '0.2.0'
     assert version('backpack-store') == '0.2.0'
-    with tempfile.TemporaryDirectory(prefix='pnbp-native-runtime-') as directory:
+    with tempfile.TemporaryDirectory(prefix='prettynb-native-runtime-') as directory:
         os.environ.update(JWT_SECRET='synthetic-runtime-jwt-secret-32-bytes', JWT_ALGO='HS256',
-            PNBP_BOOTSTRAP_TOKEN='synthetic-runtime-bootstrap-32-bytes', PNBP_DATA_DIR=directory,
-            PNBP_DATABASE_URL='sqlite://' + str(Path(directory) / 'runtime.sqlite3'),
-            PNBP_ALLOWED_HOSTS='testserver,localhost', PNBP_WEB_FRAMEWORK='expose-api', PNBP_ASSET_MODE='local')
+            PRETTYNB_BOOTSTRAP_TOKEN='synthetic-runtime-bootstrap-32-bytes', PRETTYNB_DATA_DIR=directory,
+            PRETTYNB_DATABASE_URL='sqlite://' + str(Path(directory) / 'runtime.sqlite3'),
+            PRETTYNB_ALLOWED_HOSTS='testserver,localhost', PRETTYNB_WEB_FRAMEWORK='expose-api', PRETTYNB_ASSET_MODE='local')
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'apps/web'))
         from main import create_app
         from expose_api import TestClient
@@ -28,7 +28,7 @@ def check():
                 assert (await client.get('/notes/healthz')).json == {'status': 'ok'}
                 credentials = {'username': 'runtime-owner', 'password_hash': 'synthetic runtime password'}
                 assert (await client.post('/notes/api/users', json=credentials,
-                    headers={'X-PNBP-Bootstrap-Token': os.environ['PNBP_BOOTSTRAP_TOKEN']})).status == 200
+                    headers={'X-PRETTYNB-Bootstrap-Token': os.environ['PRETTYNB_BOOTSTRAP_TOKEN']})).status == 200
                 token = (await client.post('/notes/api/token', data={'username': credentials['username'],
                     'password': credentials['password_hash']})).json['access_token']
                 headers = {'Authorization': 'Bearer ' + token}

@@ -103,19 +103,18 @@ def _source_text(content, source, *, default=""):
 
 @app.program(name="init")
 @argument('path', required=False)
-@flag('--migrate', help='Migrate legacy settings and retain a private original backup.')
 @flag('--dry-run', help='Validate and show the plan without creating or changing files.')
 @option('--profile', help='Register a named local notebook profile.')
 @_command_errors
-def init_notebook(context: Context, *, path: Path | None = None, migrate: bool = False, dry_run: bool = False, profile = None):
+def init_notebook(context: Context, *, path: Path | None = None, dry_run: bool = False, profile = None):
 	"""Explicitly initialize settings and identities; never initialize Git."""
 	try:
 		if path is None:
 			selection = context.obj["selection"]
 			path = resolve_notebook_path(**selection) if selection else Path(".")
-		initialize_notebook(path, migrate=migrate, dry_run=True, profile=profile)
+		initialize_notebook(path, dry_run=True, profile=profile)
 		identity_plan = _identities.initialize_identities(path, dry_run=True)
-		plan = initialize_notebook(path, migrate=migrate, dry_run=dry_run, profile=profile)
+		plan = initialize_notebook(path, dry_run=dry_run, profile=profile)
 		if not dry_run:
 			identity_plan = _identities.initialize_identities(path)
 	except (SettingsError, ImportError, OSError) as error:
@@ -303,7 +302,7 @@ def doctor(context: Context, *, output_json: bool = False):
 
 
 
-""" Pretty-Notebook/apps/web api connection commands:
+""" prettynb/apps/web api connection commands:
 """
 def _publish_notebook(notebook, **kwargs):
 	"""Run publication with concise CLI reporting for transport failures."""
@@ -405,15 +404,15 @@ def favicon(context: Context, path, *, local: bool = False):
 
 
 @app.program
-def git_clone_pnbp_web():
-	""" command to clone from github to ./pnbp_web/
+def git_clone_prettynb_web():
+	""" command to clone from github to ./prettynb_web/
 	"""
 	cmd = ["git", "clone", "--filter=blob:none", 
 			"--sparse", "--depth", "1", "--single-branch", 
 			"--branch", "main", "https://github.com/wispsy/prettynb.git",
-			"pnbp-web"]
+			"prettynb-web"]
 
-	cmd2 = ["git", "-C", "pnbp-web", "sparse-checkout", "set", "apps/web"]
+	cmd2 = ["git", "-C", "prettynb-web", "sparse-checkout", "set", "apps/web"]
 		
 	op = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
 		
@@ -488,7 +487,7 @@ BUILTIN_COMMANDS = (
 	correct._strip_links_spacing, correct._expand_links_spacing, correct._prepend_leading_newline,
 	correct._remove_leading_newline, correct._remove_leading_and_trailing_newlines,
 	correct._link_unlinked_mentions, correct._collect_unlinked_mentions,
-	correct._remove_nonexistant_links, correct._delete_all_pnbp, correct._delete_all_empty,
+	correct._remove_nonexistant_links, correct._delete_all_prettynb, correct._delete_all_empty,
 	correct._touch_all_public,
 	code._extract_code_blocks, code._extract_all_code_blocks,
 	graph._create_link_graph, graph._create_tag_graph, graph._delete_all_graph_dash_name,

@@ -54,7 +54,7 @@ def endpoint():
 
 def test_real_json_forms_queries_headers_and_checked_errors(endpoint, tmp_path, monkeypatch):
     base, calls = endpoint
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     nb = Notebook(tmp_path, {'API_BASE': base})
     response = nb._api_request(http.post, '/echo', json={'aliases': ('café', 'two')},
                                headers={'Authorization': 'Bearer synthetic'})

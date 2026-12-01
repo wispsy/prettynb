@@ -38,7 +38,7 @@ def publication_root(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(note_path))
 	monkeypatch.setenv("IMG_PATH", str(image_path))
 	monkeypatch.setenv("HTML_PATH", str(html_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return note_path, image_path
 
 

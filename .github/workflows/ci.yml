@@ -1,4 +1,4 @@
-name: Test pnbp
+name: Test prettynb
 
 on:
   pull_request:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pnbp-ci-${{ github.workflow }}-${{ github.ref }}
+  group: prettynb-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -82,8 +82,8 @@ jobs:
       - name: Test the installed wheel
         shell: bash
         run: |
-          test_venv="${RUNNER_TEMP}/pnbp-wheel-test"
-          note_path="${RUNNER_TEMP}/pnbp-smoke-notes"
+          test_venv="${RUNNER_TEMP}/prettynb-wheel-test"
+          note_path="${RUNNER_TEMP}/prettynb-smoke-notes"
 
           python -m venv "$test_venv"
           "$test_venv/bin/python" -m pip install --upgrade pip
@@ -100,7 +100,7 @@ jobs:
           mkdir -p "$note_path"
           printf '#public\nHello.\n' > "$note_path/example.md"
 
-          NOTE_PATH="$note_path" PNBP_SETTINGS=off \
+          NOTE_PATH="$note_path" PRETTYNB_SETTINGS=off \
             "$test_venv/bin/python" -c \
             'from prettynb import Notebook; nb = Notebook(); assert "example" in nb.notes'
 
@@ -172,10 +172,10 @@ jobs:
         env:
           JWT_ALGO: HS256
           JWT_SECRET: ci-deployment-smoke-jwt-secret-32-bytes
-          PNBP_ALLOWED_HOSTS: 127.0.0.1
-          PNBP_BOOTSTRAP_TOKEN: ci-deployment-smoke-bootstrap-token-32-bytes
-          PNBP_DATA_DIR: ${{ runner.temp }}/pnbp-web-state
-          PNBP_ASSET_MODE: local
+          PRETTYNB_ALLOWED_HOSTS: 127.0.0.1
+          PRETTYNB_BOOTSTRAP_TOKEN: ci-deployment-smoke-bootstrap-token-32-bytes
+          PRETTYNB_DATA_DIR: ${{ runner.temp }}/prettynb-web-state
+          PRETTYNB_ASSET_MODE: local
         run: |
           gunicorn main:api --no-control-socket \
             --workers 4 \
@@ -244,6 +244,6 @@ jobs:
       - name: Install planning command
         run: python -m pip install --editable .
       - name: Build pinned container without publishing
-        run: docker build --platform linux/amd64 --build-arg PNBP_REVISION="$GITHUB_SHA" --file apps/web/container/Dockerfile --tag "pretty-notebook:$GITHUB_SHA" .
+        run: docker build --platform linux/amd64 --build-arg PRETTYNB_REVISION="$GITHUB_SHA" --file apps/web/container/Dockerfile --tag "prettynb:$GITHUB_SHA" .
       - name: Exercise generated Compose startup and persistent restart
         run: sudo "$(command -v python)" scripts/check_container.py "$GITHUB_SHA"

@@ -1,4 +1,6 @@
-# Pretty-Notebook implementation roadmap
+# prettynb implementation roadmap
+
+> Current naming decision: the sole namespace is `prettynb`. [NAME-01 #215](https://github.com/wispsy/prettynb/issues/215), [NAME-02 #216](https://github.com/wispsy/prettynb/issues/216) and [REL-13 #217](https://github.com/wispsy/prettynb/issues/217) supersede the naming and compatibility decisions in this historical planning record.
 
 > Ordered GitHub Project / pull-request backlog, prepared 2026-10-05.
 > Baseline: `main` at `681c41082e83e2df50a327024547ec64cd6f4f83`, released as `v0.9.0`.

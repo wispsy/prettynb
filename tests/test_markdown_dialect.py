@@ -97,7 +97,7 @@ def test_mermaid_and_code_metadata_are_structured_and_literal():
 @pytest.fixture
 def notebook(tmp_path, monkeypatch):
     from prettynb import Notebook
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     monkeypatch.setenv('NOTE_PATH', str(tmp_path))
     (tmp_path / 'Target.md').write_text('#public\n# Section\n')
     (tmp_path / 'Source.md').write_text('Source\n')

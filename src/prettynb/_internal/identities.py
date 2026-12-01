@@ -20,7 +20,7 @@ class IdentityError(ValueError):
 	"""Identity state needs explicit repair; Markdown remains readable."""
 
 
-_SKIP_DIRECTORIES = {".pnbp", ".git", ".obsidian", "__pycache__"}
+_SKIP_DIRECTORIES = {".prettynb", ".git", ".obsidian", "__pycache__"}
 
 
 def _uuid(value):
@@ -94,7 +94,7 @@ class IdentityIndex:
 
 
 def load_index(root):
-	path = Path(root) / ".pnbp" / "metadata.json"
+	path = Path(root) / ".prettynb" / "metadata.json"
 	if path.is_symlink():
 		raise IdentityError("Refusing a symlinked identity index; restore a regular metadata.json file.")
 	if not path.exists():
@@ -133,7 +133,7 @@ def identity_status(root, *, limit=200):
 	except IdentityError as error:
 		return {"state": "invalid", "message": str(error), "notebook_id": None}
 	if index is None:
-		return {"state": "missing", "message": "Run pnbp init PATH to initialize identities explicitly.", "notebook_id": None}
+		return {"state": "missing", "message": "Run prettynb init PATH to initialize identities explicitly.", "notebook_id": None}
 	files, records = _snapshot(root), index.by_path()
 	missing = sorted(set(records) - set(files))
 	unindexed = sorted(set(files) - set(records))
@@ -155,7 +155,7 @@ def identity_status(root, *, limit=200):
 
 @contextmanager
 def identity_operation(root, *, recovery=False):
-	state = Path(root) / ".pnbp"
+	state = Path(root) / ".prettynb"
 	if state.is_symlink():
 		raise IdentityError("Refusing to write identity state through a symlinked directory.")
 	state.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -163,7 +163,7 @@ def identity_operation(root, *, recovery=False):
 	try:
 		fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 	except FileExistsError as error:
-		raise IdentityError("Identity operation in progress or interrupted; inspect .pnbp/metadata.lock before retrying.") from error
+		raise IdentityError("Identity operation in progress or interrupted; inspect .prettynb/metadata.lock before retrying.") from error
 	try:
 		os.close(fd)
 		if not recovery:
@@ -178,7 +178,7 @@ def identity_operation(root, *, recovery=False):
 
 
 def _write_index(root, index, expected_bytes):
-	path = Path(root) / ".pnbp" / "metadata.json"
+	path = Path(root) / ".prettynb" / "metadata.json"
 	if path.is_symlink():
 		raise IdentityError("Refusing to replace a symlinked identity index.")
 	data = index.to_dict()
@@ -284,10 +284,10 @@ def fork_identities(root, *, dry_run=False):
 	else:
 		with identity_operation(root) as expected_bytes:
 			old, new = plan()
-			fd, name = tempfile.mkstemp(prefix="metadata-before-fork-", suffix=".json", dir=Path(root) / ".pnbp")
+			fd, name = tempfile.mkstemp(prefix="metadata-before-fork-", suffix=".json", dir=Path(root) / ".prettynb")
 			backup = Path(name)
 			with os.fdopen(fd, "wb") as stream:
-				stream.write((Path(root) / ".pnbp" / "metadata.json").read_bytes())
+				stream.write((Path(root) / ".prettynb" / "metadata.json").read_bytes())
 				stream.flush()
 				os.fsync(stream.fileno())
 			_write_index(root, new, expected_bytes)

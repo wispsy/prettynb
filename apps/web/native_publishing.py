@@ -35,7 +35,7 @@ class PublishingAudit:
                 await operation_logs._finish(request, event_id, event['status'])
                 finished = True
                 event = {**event, 'headers': [*event.get('headers', ()),
-                         (b'x-pnbp-operation-id', operation_id.encode('ascii'))]}
+                         (b'x-prettynb-operation-id', operation_id.encode('ascii'))]}
             await send(event)
         try:
             await self.application(scope, receive, audited)
@@ -62,7 +62,7 @@ def register(app, services, overrides):
                 await request.resolve(wire)
             user = (await request.resolve(Authentication)).user
             await permissions.authorize(user, 'publish',
-                ApplicationRequest(request, services).headers.get('X-PNBP-Notebook', 'default'))
+                ApplicationRequest(request, services).headers.get('X-PRETTYNB-Notebook', 'default'))
             return True
         return authorized
 

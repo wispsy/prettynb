@@ -10,7 +10,7 @@ from prettynb.cli import cli
 
 @pytest.fixture
 def notebook(tmp_path, monkeypatch):
-    monkeypatch.setenv("PNBP_SETTINGS", "off")
+    monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
     monkeypatch.setenv("API_TOKEN", "private-site-token")
     return Notebook(tmp_path, {"API_BASE": "https://example.com/notes"})
 

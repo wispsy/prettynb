@@ -33,7 +33,7 @@ def existing_file(value):
 def edit_text(text):
     """Edit private temporary Markdown using VISUAL, EDITOR, or the platform editor."""
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or ("notepad" if os.name == "nt" else "vi")
-    with tempfile.TemporaryDirectory(prefix="pnbp-edit-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="prettynb-edit-") as temporary:
         path = Path(temporary) / "note.md"
         path.write_text(text, encoding="utf-8")
         path.chmod(0o600)

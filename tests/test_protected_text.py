@@ -10,7 +10,7 @@ from prettynb.commands.correct import (
 @pytest.fixture
 def note_root(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return tmp_path
 
 
@@ -97,14 +97,14 @@ def test_link_mentions_preserves_existing_spaced_wikilink(note_root) -> None:
 
 
 def test_link_mentions_cannot_match_inside_protection_marker(note_root) -> None:
-	(note_root / "PNBPPROTECTED0.md").write_text("Target.\n", encoding="utf-8")
-	(note_root / "alpha.md").write_text("#tag and PNBPPROTECTED0", encoding="utf-8")
+	(note_root / "PRETTYNBPROTECTED0.md").write_text("Target.\n", encoding="utf-8")
+	(note_root / "alpha.md").write_text("#tag and PRETTYNBPROTECTED0", encoding="utf-8")
 	notebook = Notebook()
 
 	_link_unlinked_mentions(note=notebook.notes["alpha"], nb=notebook)
 
 	assert (note_root / "alpha.md").read_text(encoding="utf-8") == (
-		"#tag and [[PNBPPROTECTED0]]"
+		"#tag and [[PRETTYNBPROTECTED0]]"
 	)
 
 

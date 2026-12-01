@@ -14,15 +14,15 @@ BASE_COLUMNS = {
     'formsubmission': {'id', 'form_name', 'payload', 'created_at'},
 }
 CATALOG_COLUMNS = {
-    'pnbp_notebooks': {'slot', 'id'},
-    'pnbp_notes': {'id', 'notebook_id', 'canonical_route', 'aliases', 'title', 'visibility', 'current_revision'},
-    'pnbp_revisions': {'note_id', 'revision', 'body_hash', 'source_hash', 'rendered_hash', 'renderer_fingerprint', 'feature_flags', 'published_at'},
+    'prettynb_notebooks': {'slot', 'id'},
+    'prettynb_notes': {'id', 'notebook_id', 'canonical_route', 'aliases', 'title', 'visibility', 'current_revision'},
+    'prettynb_revisions': {'note_id', 'revision', 'body_hash', 'source_hash', 'rendered_hash', 'renderer_fingerprint', 'feature_flags', 'published_at'},
 }
 
 PERMISSION_COLUMNS = {
-    'pnbp_roles': {'user_id', 'role'},
-    'pnbp_grants': {'user_id', 'notebook', 'permission'},
-    'pnbp_credentials': {'id', 'user_id', 'digest', 'generation', 'scopes', 'notebook', 'expires_at'},
+    'prettynb_roles': {'user_id', 'role'},
+    'prettynb_grants': {'user_id', 'notebook', 'permission'},
+    'prettynb_credentials': {'id', 'user_id', 'digest', 'generation', 'scopes', 'notebook', 'expires_at'},
 }
 
 
@@ -51,9 +51,11 @@ def inspect_web_state(root, *, allow_new=False, allow_pending=False):
             if connection.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
                 raise ValueError('State database failed integrity validation.')
             tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if any(name.startswith(("pnbp_", "pretty_notebook_")) for name in tables):
+                raise ValueError('Legacy namespace database is unsupported; configure fresh prettynb state.')
             version = 0
-            if 'pnbp_schema_migrations' in tables:
-                history = connection.execute('SELECT version,name FROM pnbp_schema_migrations ORDER BY version').fetchall()
+            if 'prettynb_schema_migrations' in tables:
+                history = connection.execute('SELECT version,name FROM prettynb_schema_migrations ORDER BY version').fetchall()
                 if history != [(number, MIGRATION_NAMES.get(number)) for number in range(1, len(history) + 1)] or len(history) > CURRENT_VERSION:
                     raise ValueError('State migration history is unsupported or inconsistent.')
                 version = len(history)
@@ -61,9 +63,9 @@ def inspect_web_state(root, *, allow_new=False, allow_pending=False):
                 raise ValueError('State schema does not match this application; use matching code and a verified backup.')
             required = {**BASE_COLUMNS, **(CATALOG_COLUMNS if version >= 2 else {}), **(PERMISSION_COLUMNS if version >= 3 else {})}
             if version >= 4:
-                required = {**required, 'pnbp_notebooks': {'slot', 'id', 'owner_id'}}
+                required = {**required, 'prettynb_notebooks': {'slot', 'id', 'owner_id'}}
             if version >= 5:
-                required['pnbp_operation_events'] = {'id', 'operation_id', 'notebook_id', 'user_id', 'operation', 'outcome', 'status_code', 'started_at', 'finished_at'}
+                required['prettynb_operation_events'] = {'id', 'operation_id', 'notebook_id', 'user_id', 'operation', 'outcome', 'status_code', 'started_at', 'finished_at'}
             for table, columns in required.items():
                 found = {row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')}
                 if not columns <= found:
@@ -72,12 +74,12 @@ def inspect_web_state(root, *, allow_new=False, allow_pending=False):
                 raise ValueError('State contains broken catalog references.')
             blobs = 0
             if version >= 2:
-                if connection.execute('SELECT 1 FROM pnbp_notes n LEFT JOIN pnbp_revisions r ON n.id=r.note_id AND n.current_revision=r.revision WHERE r.note_id IS NULL LIMIT 1').fetchone():
+                if connection.execute('SELECT 1 FROM prettynb_notes n LEFT JOIN prettynb_revisions r ON n.id=r.note_id AND n.current_revision=r.revision WHERE r.note_id IS NULL LIMIT 1').fetchone():
                     raise ValueError('State contains a missing current publication revision.')
                 directory = root / 'pages' / '.blobs'
                 if directory.is_symlink() or directory.parent.is_symlink():
                     raise ValueError('Publication storage must not use symlink directories.')
-                for digest, in connection.execute('SELECT DISTINCT body_hash FROM pnbp_revisions'):
+                for digest, in connection.execute('SELECT DISTINCT body_hash FROM prettynb_revisions'):
                     if not isinstance(digest, str) or not re.fullmatch('[0-9a-f]{64}', digest):
                         raise ValueError('State contains an invalid publication digest.')
                     path = directory / (digest + '.html')

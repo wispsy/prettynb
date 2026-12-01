@@ -76,7 +76,7 @@ def test_custom_stylesheet_missing_or_symlink_fails_closed(client, auth_headers,
 
 @pytest.mark.parametrize('hosts', ['', '*', 'https://notes.example.com', 'notes.example.com/path'])
 def test_host_configuration_rejects_invalid_public_profiles(monkeypatch, hosts):
-    monkeypatch.setenv('PNBP_ALLOWED_HOSTS', hosts)
+    monkeypatch.setenv('PRETTYNB_ALLOWED_HOSTS', hosts)
     with pytest.raises(RuntimeError): web_config.allowed_hosts()
 
 
@@ -95,12 +95,12 @@ def test_tampered_migration_name_stops_startup_without_rewriting_state(tmp_path,
     database = tmp_path / 'site.db'
     with TestClient(create_app(db_url=f'sqlite://{database}')): pass
     with closing(sqlite3.connect(database)) as connection:
-        connection.execute("UPDATE pnbp_schema_migrations SET name='tampered' WHERE version=2")
+        connection.execute("UPDATE prettynb_schema_migrations SET name='tampered' WHERE version=2")
         connection.commit()
     with pytest.raises(RuntimeError, match='Inconsistent migration history'):
         with TestClient(create_app(db_url=f'sqlite://{database}')): pass
     with closing(sqlite3.connect(database)) as connection:
-        assert connection.execute('SELECT name FROM pnbp_schema_migrations WHERE version=2').fetchone()[0] == 'tampered'
+        assert connection.execute('SELECT name FROM prettynb_schema_migrations WHERE version=2').fetchone()[0] == 'tampered'
 
 
 def missing_asset(tmp_path):

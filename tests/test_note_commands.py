@@ -13,7 +13,7 @@ from prettynb.settings import initialize_notebook
 @pytest.fixture
 def notes(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	monkeypatch.delenv("NOTE_NESTED", raising=False)
 	monkeypatch.delenv("API_TOKEN", raising=False)
 	return tmp_path
@@ -47,7 +47,7 @@ def test_note_source_options_are_mutually_exclusive(notes):
 	assert not (notes / "new.md").exists()
 
 
-@pytest.mark.parametrize("name", ["../outside", ".pnbp/private", ".git/config"])
+@pytest.mark.parametrize("name", ["../outside", ".prettynb/private", ".git/config"])
 def test_note_commands_reject_unsafe_destinations(notes, name):
 	result = CliRunner().invoke(cli, ["note", "add", name, "--content", "Text"])
 	assert result.exit_code != 0
@@ -67,7 +67,7 @@ def test_editor_cancel_does_not_write(notes, monkeypatch):
 	result = CliRunner().invoke(cli, ["note", "edit", "example"])
 	assert result.exit_code == 0, result.output
 	assert (notes / "example.md").read_text() == "Original"
-	assert not (notes / ".pnbp").exists()
+	assert not (notes / ".prettynb").exists()
 
 
 def test_editor_external_change_refuses_save_and_retains_draft(notes, monkeypatch):
@@ -83,7 +83,7 @@ def test_editor_external_change_refuses_save_and_retains_draft(notes, monkeypatc
 	assert "changed on disk" in result.output
 	assert "Draft retained at" in result.output
 	assert source.read_text() == "External edit"
-	drafts = list((notes / ".pnbp" / "drafts").glob("*.md"))
+	drafts = list((notes / ".prettynb" / "drafts").glob("*.md"))
 	assert len(drafts) == 1
 	assert drafts[0].read_text() == "Our editor draft\n"
 	assert S_IMODE(drafts[0].stat().st_mode) == 0o600
@@ -91,7 +91,7 @@ def test_editor_external_change_refuses_save_and_retains_draft(notes, monkeypatc
 
 def test_profile_selection_reaches_legacy_commands(notes, monkeypatch, tmp_path):
 	registry = tmp_path / "profiles.json"
-	monkeypatch.setenv("PNBP_PROFILES", str(registry))
+	monkeypatch.setenv("PRETTYNB_PROFILES", str(registry))
 	initialize_notebook(notes, profile="work")
 	(notes / "example.md").write_text("Selected notebook body")
 	monkeypatch.setenv("NOTE_PATH", "/does/not/exist")
@@ -167,4 +167,4 @@ def test_legacy_publication_json_reads_only_and_reports_truncation(notes, monkey
 	assert plan["page_count"] == 2 and plan["truncated"] is True
 	assert reads == ["pages", "images"]
 	assert (notes / "example.md").read_bytes() == before
-	assert not (notes / ".pnbp").exists()
+	assert not (notes / ".prettynb").exists()

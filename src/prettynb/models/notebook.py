@@ -25,9 +25,9 @@ class _NotebookOpen:
 
 
 class Notebook:
-	""" 
 	"""
-	SKIP_DIRECTORIES = {".git", ".obsidian", ".pnbp", "__pycache__"}
+	"""
+	SKIP_DIRECTORIES = {".git", ".obsidian", ".prettynb", ".pnbp", "__pycache__"}
 	PUBLICATION_SLUG_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 	PUBLICATION_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 	REQUEST_TIMEOUT = (5, 30)
@@ -141,13 +141,13 @@ class Notebook:
 		""" return a tuple of all notes that have unsaved changes
 		"""
 		return tuple(note for note in self.notes.values() if note.is_unsaved)
-	
+
 	@property
 	def has_unsaved_notes(self)->bool:
 		""" return True if any note has unsaved changes, False otherwise
 		"""
 		return bool(self.unsaved_notes)
-	
+
 	def save_all_notes(self):
 		""" save all notes that have unsaved changes
 		"""
@@ -180,13 +180,13 @@ class Notebook:
 
 	def _iter_note_files(self) -> Iterator[Path]:
 		""" an internal method to safely iterate the "flat" self.NOTE_PATH/
-			directory, a "single", or full "recur"(sive) path, 
+			directory, a "single", or full "recur"(sive) path,
 			including (if advised, not by default) "all" (i.e. incl. hidden)
 		"""
 		return _storage.iter_note_files(self)
 
 	def open_note(self, f, *, notes=None):
-		""" 
+		"""
 		:param str f: the .md note to open
 		:param dict notes: optional destination mapping used during atomic reloads
 		"""
@@ -243,14 +243,14 @@ class Notebook:
 				"Save or discard them explicitly first."
 			)
 
-	def generate_note(self, name, md_out, overwrite=False, pnbp=False):
-		""" 
+	def generate_note(self, name, md_out, overwrite=False, prettynb=False):
+		"""
 		:param name: the name of the note (without ".md") to generate
 		:param md_out: the desired string to save to the notebook at "name.md"
 		:param overwrite: if overwrite=True, allow existing file to be re-written
-		:param pnbp: if pnbp=True, tagging #pnbp to track and ignore
+		:param prettynb: if prettynb=True, tagging #prettynb to track and ignore
 		"""
-		return _storage.generate_note(self, name, md_out, overwrite, pnbp)
+		return _storage.generate_note(self, name, md_out, overwrite, prettynb)
 
 	def get(self, name, *, fuzzy=True)->Note:
 		"""Resolve a note exact-first, with optional fuzzy fallback.
@@ -306,7 +306,7 @@ class Notebook:
 
 
 	def get_tagged(self, tag)->list:
-		""" 
+		"""
 		:param tag: the #tag in question
 		:returns: a list of Note instances containing tag
 		"""
@@ -431,11 +431,11 @@ class Notebook:
 		return _search.search(self, query, field=field, tags=tags, regex=regex, limit=limit, offset=offset)
 
 	def find_and_replace(self, regex, replace, notes=[]):
-		""" 
+		"""
 
-		:param regex: 
-		:param replace: 
-		:param notes: 
+		:param regex:
+		:param replace:
+		:param notes:
 		"""
 		msg = "Notebook.find_and_replace requires a list of Notes to make replacements."
 		if not notes:
@@ -454,12 +454,12 @@ class Notebook:
 				n.save(self)
 				print(f'"{replace}" <- "{regex}" : {n.name}')
 
-	""" preparing for api commits : 
+	""" preparing for api commits :
 	"""
 	@classmethod
 	def replace_strikethrough(cls, note):
 		"""Replace separate ``~~text~~`` spans without crossing whitespace edges.
-		
+
 		:param note: an Note instance
 		"""
 		p = re.compile(r'~~(?=\S)(.+?)(?<=\S)~~')
@@ -467,7 +467,7 @@ class Notebook:
 
 		if note.md_out is None:
 			note.md_out = note.md
-		
+
 		note.md_out = p.sub(strike_repl, note.md_out)
 
 		return note
@@ -475,7 +475,7 @@ class Notebook:
 	@classmethod
 	def replace_eqhighlight(cls, note):
 		"""Replace separate ``==text==`` spans without treating comparisons as markup.
-		
+
 		:param note: an Note instance
 		"""
 		p = re.compile(r'==(?=\S)(.+?)(?<=\S)==')
@@ -483,7 +483,7 @@ class Notebook:
 
 		if note.md_out is None:
 			note.md_out = note.md
-		
+
 		note.md_out = p.sub(eqhl_repl, note.md_out)
 
 		return note
@@ -493,7 +493,7 @@ class Notebook:
 			remove them from html generation if nb.PUB_LNK_ONLY
 
 		:param note: an Note instance
-		""" 
+		"""
 		remv = []
 		for link in note.current_links:
 			target = self.notes.get(link.note)
@@ -501,7 +501,7 @@ class Notebook:
 				remv.append(str(link))
 
 		note.remove_links(remv)
-		# -> md_out is set initially here. 
+		# -> md_out is set initially here.
 
 		return note
 
@@ -525,15 +525,15 @@ class Notebook:
 		:param note: a Note instance
 		"""
 		return _rendering.render_note(self, note)
-		
+
 
 	def write_commits_to_local_html(self):
-		""" a local debugging mtd 
-			-> self.HTML_PATH/.html ... 
+		""" a local debugging mtd
+			-> self.HTML_PATH/.html ...
 		"""
 		return _publishing.write_local_html(self)
 
-	""" pnbp-web api connection methods:
+	""" prettynb-web api connection methods:
 	"""
 	def get_headers(self):
 		""" the request headers """
@@ -544,23 +544,23 @@ class Notebook:
 		return _publishing.request(self, method, path, **kwargs)
 
 	def refresh_token(self):
-		""" request method to replace the authenticated user's bearer token 
+		""" request method to replace the authenticated user's bearer token
 		"""
 		return _publishing.refresh_token(self)
 
 	def get_authed_user(self):
-		""" request method to get the authenticated user's username 
+		""" request method to get the authenticated user's username
 		"""
 		return _publishing.get_authed_user(self)
 
 	def get_api_home(self):
-		""" request method to /api/ (testing auth) 
+		""" request method to /api/ (testing auth)
 		"""
 		return _publishing.get_api_home(self)
 
 	def get_pub_commits(self)->dict:
 		""" (internal use)
-			request method for a remote filepath check 
+			request method for a remote filepath check
 			for the purpose of making smarter POST updates
 			against current publishments.
 		"""
@@ -617,8 +617,8 @@ class Notebook:
 		return _publication_execute.execute(self, plan)
 
 	def web_settings_post(self):
-		""" request method to POST layout update 
-			from self.NOTE_PATH/pnbp_settings.json 
+		""" request method to POST layout update
+			from self.NOTE_PATH/.prettynb/settings.json
 			(see https://github.com/wispsy/prettynb/blob/main/apps/web-settings.json
 			for examples)
 		"""
@@ -629,11 +629,11 @@ class Notebook:
 		return _publishing.post_favicon(self, path)
 
 	def create_api_user(self, username='', bootstrap_token=None):
-		""" request method to generate an pnbp-web API user 
+		""" request method to generate a prettynb web API user
 		"""
 		return _publishing.create_api_user(self, username, bootstrap_token)
-	
+
 	def reset_api_password(self):
-		""" request method to update the authed user's API password 
+		""" request method to update the authed user's API password
 		"""
 		return _publishing.reset_api_password(self)

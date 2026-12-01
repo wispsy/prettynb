@@ -15,7 +15,7 @@ def _validate(data):
     if (not isinstance(data, dict) or set(data) != {"version", "targets"}
         or type(data["version"]) is not int or data["version"] != 1
         or not isinstance(data["targets"], dict) or len(data["targets"]) > 32):
-        raise ValueError("Invalid sync receipt schema; review .pnbp/sync.json before publishing.")
+        raise ValueError("Invalid sync receipt schema; review .prettynb/sync.json before publishing.")
     for target, binding in data["targets"].items():
         if plans.api_target(SimpleNamespace(API_BASE=target)) != target:
             raise ValueError("Invalid sync receipt target.")
@@ -43,7 +43,7 @@ def _validate(data):
 
 
 def read(root):
-    path = Path(root) / ".pnbp" / "sync.json"
+    path = Path(root) / ".prettynb" / "sync.json"
     if path.parent.is_symlink() or path.is_symlink():
         raise ValueError("Sync receipts must not use symlinks.")
     if not path.exists():
@@ -55,7 +55,7 @@ def read(root):
     try:
         data = json.loads(raw)
     except (ValueError, UnicodeDecodeError) as error:
-        raise ValueError("Unreadable sync receipts; review .pnbp/sync.json before publishing.") from error
+        raise ValueError("Unreadable sync receipts; review .prettynb/sync.json before publishing.") from error
     return _validate(data), plans.digest(raw)
 
 
@@ -63,13 +63,13 @@ def binding(data, plan):
     saved = data["targets"].get(plan.target)
     if saved and (saved["notebook_id"] is not None and saved["notebook_id"] != plan.notebook_id
                   or saved["server_notebook_id"] != plan.server_notebook_id):
-        raise ValueError("Sync receipts belong to a different notebook or server; review the target's .pnbp/sync.json entry.")
+        raise ValueError("Sync receipts belong to a different notebook or server; review the target's .prettynb/sync.json entry.")
     return saved
 
 
 def record(plan, kind, action, etag=None):
     """Merge one successful receipt under a short exclusive local write lock."""
-    state = Path(plan.root) / ".pnbp"
+    state = Path(plan.root) / ".prettynb"
     if state.is_symlink():
         raise ValueError("Sync receipts must not use symlinks.")
     state.mkdir(exist_ok=True, mode=0o700)
@@ -77,7 +77,7 @@ def record(plan, kind, action, etag=None):
     try:
         descriptor = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError as error:
-        raise RuntimeError("Sync receipt write is active or interrupted; inspect .pnbp/sync.lock before retrying.") from error
+        raise RuntimeError("Sync receipt write is active or interrupted; inspect .prettynb/sync.lock before retrying.") from error
     temporary = None
     try:
         os.close(descriptor)

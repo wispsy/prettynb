@@ -3,11 +3,11 @@
 The development checkout adds explicit note commands and notebook selection:
 
 ```bash
-pnbp --notebook ~/notes note add ideas/first --content 'A first idea.'
-pnbp --notebook ~/notes note show ideas/first
-pnbp --notebook ~/notes note edit ideas/first
-pnbp --profile work note edit ideas/first --file updated.md
-pnbp --profile work note edit ideas/first --content ''
+prettynb --notebook ~/notes note add ideas/first --content 'A first idea.'
+prettynb --notebook ~/notes note show ideas/first
+prettynb --notebook ~/notes note edit ideas/first
+prettynb --profile work note edit ideas/first --file updated.md
+prettynb --profile work note edit ideas/first --content ''
 ```
 
 `note add` never overwrites an existing note. It accepts an empty initial body,
@@ -21,7 +21,7 @@ are refused.
 Editing loads the source before launching the editor. Save still checks the
 loaded source and atomically replaces it; an external edit prevents a stale save.
 On a save failure, the entered text is retained in a private mode-0600
-`.pnbp/drafts/edit-*.md` file and the command reports its path. Recovery drafts
+`.prettynb/drafts/edit-*.md` file and the command reports its path. Recovery drafts
 are excluded from discovery and notebook Git commands. Review the current source
 and draft before applying a recovered edit.
 
@@ -89,9 +89,9 @@ Regex is an explicit local option; invalid expressions fail clearly. Existing
 [local search](local-search.md) for title/content/tag selection and exact tag filters.
 
 ```bash
-pnbp --profile work search 'literal [text]' --json --limit 20
-pnbp --profile work status --json
-pnbp --profile work commit-stage --json --limit 100
+prettynb --profile work search 'literal [text]' --json --limit 20
+prettynb --profile work status --json
+prettynb --profile work commit-stage --json --limit 100
 ```
 
 JSON reports use specific fields, bounded rows/text, and redact the active API

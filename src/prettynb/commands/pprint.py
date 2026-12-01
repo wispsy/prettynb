@@ -15,7 +15,7 @@ from prettynb.markdown import parse_notebook
 from prettynb.markdown.dialect import slugify
 from prettynb.models import Note
 
-_SCHEMES = ('http', 'https', 'mailto', 'pnbp', 'nano')
+_SCHEMES = ('http', 'https', 'mailto', 'prettynb', 'nano')
 
 
 def _local_url(nb, path, scheme, fragment=None):
@@ -36,7 +36,7 @@ def _menu(note, nb):
     new_name = f'new{max(numbers)+1}.md' if numbers else 'new.md'
     source_path = note.source_path or note.name + '.md'
     return ('<hr /><p><strong>MENU</strong> :</p><p>---&gt;: ' +
-            _anchor('refresh', _local_url(nb, source_path, 'pnbp')) + '</p><p>nano: ' +
+            _anchor('refresh', _local_url(nb, source_path, 'prettynb')) + '</p><p>nano: ' +
             _anchor(note.name, _local_url(nb, source_path, 'nano')) + '</p><p>nano: ' +
             _anchor('new note', _local_url(nb, new_name, 'nano')) + '</p><hr />')
 
@@ -54,7 +54,7 @@ def _terminal_html(source, note, nb):
         if resolved.state != 'resolved':
             return escape(label)
         fragment = address.split('#', 1)[1].strip() if '#' in address else None
-        return _anchor(label, _local_url(nb, resolved.path, 'pnbp', fragment))
+        return _anchor(label, _local_url(nb, resolved.path, 'prettynb', fragment))
 
     def image(node, context):
         return '<span>[' + escape(node.name) + ']</span>'

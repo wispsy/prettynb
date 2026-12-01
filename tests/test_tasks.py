@@ -8,7 +8,7 @@ from prettynb.models import Note
 @pytest.fixture
 def task_notebook(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return tmp_path
 
 
@@ -140,4 +140,4 @@ def test_later_identical_completion_is_not_treated_as_retry(task_notebook) -> No
 
 	completion = (task_notebook / "_complete.md").read_text(encoding="utf-8")
 	assert completion.count("- [x] water (amount:2") == 2
-	assert completion.count("pnbp:task-settlement") == 2
+	assert completion.count("prettynb:task-settlement") == 2

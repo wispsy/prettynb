@@ -39,7 +39,7 @@ def test_explicit_matching_is_separate_from_equality():
 @pytest.fixture
 def note(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	(tmp_path / "alpha.md").write_text(
 		"#first #second\n[[Target#Section]] and [[Other|Label]]\n",
 		encoding="utf-8",

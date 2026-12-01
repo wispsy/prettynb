@@ -136,7 +136,7 @@ def _collect_unlinked_mentions(nb=None):
 			n.md_out = previous_md_out
 			n.pprotect = previous_pprotect
 
-	nb.generate_note('all unlinked mentions', ns, overwrite=True, pnbp=True)
+	nb.generate_note('all unlinked mentions', ns, overwrite=True, prettynb=True)
 
 
 
@@ -181,12 +181,12 @@ def _remove_note(note: Note, nb, reason: str):
 """ 
 """
 @pass_nb
-def _delete_all_pnbp(nb=None):
-	""" if note contains #pnbp -> DELETE
+def _delete_all_prettynb(nb=None):
+	""" if note contains #prettynb -> DELETE
 	"""
-	nb._require_clean_notes("delete generated pnbp notes")
-	for n in list(nb.get_tagged("#pnbp")):
-		_remove_note(n, nb, '#pnbp')
+	nb._require_clean_notes("delete generated prettynb notes")
+	for n in list(nb.get_tagged("#prettynb")):
+		_remove_note(n, nb, '#prettynb')
 
 
 @pass_nb

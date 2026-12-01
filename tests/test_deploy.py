@@ -20,7 +20,7 @@ REVISION = 'a' * 40
 @pytest.mark.parametrize('changes', [
     {'revision': 'main'}, {'domain': 'notes.example.com;touch /tmp/x'}, {'domain': '*.example.com'},
     {'checkout': Path('/opt/name%specifier')}, {'checkout': Path('/opt/../etc/name')},
-    {'data_dir': Path('/opt/pretty-notebook/state')}, {'env_file': Path('/var/lib/pretty-notebook/environment')},
+    {'data_dir': Path('/opt/prettynb/state')}, {'env_file': Path('/var/lib/prettynb/environment')},
     {'workers': 5}, {'workers': True}, {'port': 80}, {'service': 'name\nExecStart=bad'},
     {'user': 'root;bad'}, {'user': 'root'}, {'prefix': '/bad?query'}, {'python': 'python3.12'},
 ])
@@ -32,10 +32,10 @@ def test_bundle_is_deterministic_and_preserves_owner_edits(tmp_path):
     spec = DeploySpec(REVISION, 'notes.example.com', prefix='/notes')
     first = write_bundle(spec, tmp_path)
     assert write_bundle(spec, tmp_path) == first
-    unit = (tmp_path / 'pretty-notebook.service').read_text()
+    unit = (tmp_path / 'prettynb.service').read_text()
     assert '--workers 4' in unit and '--bind 127.0.0.1:8000' in unit
     assert '--no-control-socket' in unit
-    assert 'User=pretty-notebook' in unit and 'UMask=0077' in unit
+    assert 'User=prettynb' in unit and 'UMask=0077' in unit
     proxy = (tmp_path / 'nginx.conf').read_text()
     assert 'location /notes/' in proxy and 'https://notes.example.com$request_uri' in proxy
     assert 'proxy_set_header X-Forwarded-For $remote_addr;' in proxy
@@ -80,9 +80,9 @@ def environment(tmp_path, secret='s' * 32):
 def test_environment_validation_and_diagnostics_never_echo_secrets(tmp_path):
     spec, path = environment(tmp_path)
     assert check_environment(spec, require_bootstrap=True) == {'environment': 'ok'}
-    path.write_text(path.read_text().replace('PNBP_BOOTSTRAP_TOKEN=' + 'b' * 32, 'PNBP_BOOTSTRAP_TOKEN='))
+    path.write_text(path.read_text().replace('PRETTYNB_BOOTSTRAP_TOKEN=' + 'b' * 32, 'PRETTYNB_BOOTSTRAP_TOKEN='))
     assert check_environment(spec) == {'environment': 'ok'}
-    with pytest.raises(ValueError, match='PNBP_BOOTSTRAP_TOKEN'): check_environment(spec, require_bootstrap=True)
+    with pytest.raises(ValueError, match='PRETTYNB_BOOTSTRAP_TOKEN'): check_environment(spec, require_bootstrap=True)
     path.chmod(0o644)
     with pytest.raises(ValueError, match='private regular'): check_environment(spec)
     path.chmod(0o600)
@@ -149,8 +149,8 @@ def test_generated_systemd_unit_passes_platform_parser(tmp_path):
     executable.write_text('#!/bin/sh\nexit 0\n')
     executable.chmod(0o755)
     spec.data_dir.mkdir()
-    unit = tmp_path / 'pretty-notebook.service'
-    unit.write_text(bundle(spec)['pretty-notebook.service'])
+    unit = tmp_path / 'prettynb.service'
+    unit.write_text(bundle(spec)['prettynb.service'])
     result = subprocess.run(['systemd-analyze', 'verify', str(unit)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
 

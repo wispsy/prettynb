@@ -16,7 +16,7 @@ deduplicated backlinks, and previous/next links in canonical-route order. The
 optional Related notes panel explains outgoing links, incoming links, and shared
 topic tags. Explicit relationships rank first, then shared-tag counts, with
 canonical route breaking ties. Publication/exclusion/generated control tags
-(`#public`, `#private`, `#pnbp`) do not create related results. Add
+(`#public`, `#private`, `#prettynb`) do not create related results. Add
 `?related=false` to a page URL to omit related results.
 
 Indexes and relationships reuse public search's rebuildable snapshot of current

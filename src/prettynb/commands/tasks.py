@@ -112,7 +112,7 @@ def _settlement_marker(note: Note, operation: str, source_lines: list[str]) -> s
 		]
 	)
 	digest = hashlib.sha256(identity.encode('utf-8')).hexdigest()
-	return f'<!-- pnbp:task-settlement {digest} -->'
+	return f'<!-- prettynb:task-settlement {digest} -->'
 
 
 @pass_nb
@@ -311,7 +311,7 @@ def _collect_tasks_note(nb=None):
 	tasked = [n for n in nb.get_tagged(TASKS_TAG)]
 	ns = '\n'.join([f'[[{n.name}]]' for n in tasked])
 
-	nb.generate_note(TASKS_NOTE, md_out=ns, overwrite=True, pnbp=True)
+	nb.generate_note(TASKS_NOTE, md_out=ns, overwrite=True, prettynb=True)
 
 
 

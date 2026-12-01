@@ -30,7 +30,7 @@ def _path(value):
 	path = PurePosixPath(value)
 	if path.is_absolute() or any(part in {"", ".", ".."} for part in value.split("/")):
 		raise JournalError("Journal paths must stay inside the notebook.")
-	if value != ".pnbp/metadata.json" and (path.suffix.lower() != ".md" or any(part in {".pnbp", ".git", ".obsidian", "__pycache__"} for part in path.parts)):
+	if value != ".prettynb/metadata.json" and (path.suffix.lower() != ".md" or any(part in {".prettynb", ".git", ".obsidian", "__pycache__"} for part in path.parts)):
 		raise JournalError("Journal changes must be Markdown or the identity index.")
 	return value
 
@@ -102,7 +102,7 @@ def _directory(root, operation_id):
 			raise ValueError
 	except (ValueError, TypeError, AttributeError) as error:
 		raise JournalError("Operation ID must be a canonical UUID.") from error
-	directory = Path(root) / ".pnbp" / "operations" / operation_id
+	directory = Path(root) / ".prettynb" / "operations" / operation_id
 	if any(path.is_symlink() for path in (directory, directory.parent, directory.parent.parent)):
 		raise JournalError("Refusing symlinked operation state.")
 	return directory
@@ -157,7 +157,7 @@ def _payload(directory, number, side, digest):
 def operations(root, *, limit=200):
 	if type(limit) is not int or not 1 <= limit <= 200:
 		raise ValueError("Operation list limit must be 1-200.")
-	parent = Path(root) / ".pnbp" / "operations"
+	parent = Path(root) / ".prettynb" / "operations"
 	if parent.is_symlink() or parent.parent.is_symlink():
 		raise JournalError("Refusing symlinked operation state.")
 	if not parent.exists():
@@ -171,7 +171,7 @@ def operations(root, *, limit=200):
 
 
 def ensure_clear(root):
-	parent = Path(root) / ".pnbp" / "operations"
+	parent = Path(root) / ".prettynb" / "operations"
 	if parent.is_symlink() or parent.parent.is_symlink():
 		raise JournalError("Refusing symlinked operation state.")
 	if parent.exists():
@@ -179,7 +179,7 @@ def ensure_clear(root):
 			if directory.is_dir():
 				_, data = _load(root, directory.name, verify_payload=False)
 				if data["state"] not in {"committed", "rolled_back"}:
-					raise JournalError(f"Unfinished operation {data['id']}; use pnbp note recover before further writes.")
+					raise JournalError(f"Unfinished operation {data['id']}; use prettynb note recover before further writes.")
 
 
 def prepare(root, changes, *, source, destination):
@@ -223,7 +223,7 @@ def _write(root, change, before, after):
 		path.unlink()
 		_sync_directory(parent)
 		return
-	fd, name = tempfile.mkstemp(prefix=".pnbp-change-", suffix=".tmp", dir=parent)
+	fd, name = tempfile.mkstemp(prefix=".prettynb-change-", suffix=".tmp", dir=parent)
 	try:
 		with os.fdopen(fd, "wb") as stream:
 			stream.write(after)
@@ -300,6 +300,6 @@ def recover(root, operation_id, *, action="resume", dry_run=False):
 			_save(directory, data)
 		except OSError:
 			pass
-		raise JournalError(f"Operation {operation_id} interrupted; use pnbp note recover. {error}") from error
+		raise JournalError(f"Operation {operation_id} interrupted; use prettynb note recover. {error}") from error
 	report["state"] = data["state"]
 	return report

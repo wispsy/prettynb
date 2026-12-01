@@ -25,7 +25,7 @@ def test_selected_factory_keeps_shared_state_and_root_prefix(web_storage, web_fr
 
 
 def test_explicit_factory_overrides_environment(web_storage, monkeypatch):
-    monkeypatch.setenv('PNBP_WEB_FRAMEWORK', 'invalid')
+    monkeypatch.setenv('PRETTYNB_WEB_FRAMEWORK', 'invalid')
     app = create_app(db_url='sqlite://:memory:', framework='expose-api')
     assert app.framework == 'expose-api'
     with TestClient(app) as client:
@@ -33,13 +33,13 @@ def test_explicit_factory_overrides_environment(web_storage, monkeypatch):
 
 
 def test_default_runtime_is_native(web_storage, monkeypatch):
-    monkeypatch.delenv('PNBP_WEB_FRAMEWORK', raising=False)
+    monkeypatch.delenv('PRETTYNB_WEB_FRAMEWORK', raising=False)
     assert create_app(db_url='sqlite://:memory:').framework == 'expose-api'
 
 
 @pytest.mark.parametrize('value', ['', 'automatic', 'EXPOSE-API', 'fastapi', 'starlette'])
 def test_invalid_factory_refuses_construction(web_storage, value):
-    with pytest.raises(RuntimeError, match='PNBP_WEB_FRAMEWORK'):
+    with pytest.raises(RuntimeError, match='PRETTYNB_WEB_FRAMEWORK'):
         create_app(framework=value)
 
 

@@ -37,10 +37,10 @@ async def api(scope, receive, send):
 ''')
     state = tmp_path / 'state'
     environment = {**os.environ, 'JWT_SECRET': 'worker-test-jwt-secret-32-bytes-xxxx',
-                   'JWT_ALGO': 'HS256', 'PNBP_DATA_DIR': str(state),
-                   'PNBP_DATABASE_URL': f'sqlite://{state / "db.sqlite3"}',
-                   'PNBP_ALLOWED_HOSTS': '127.0.0.1', 'PNBP_ASSET_MODE': 'local',
-                   'PNBP_URL_PREFIX': '', 'PNBP_BOOTSTRAP_TOKEN': 'worker-test-bootstrap-token-32-bytes',
+                   'JWT_ALGO': 'HS256', 'PRETTYNB_DATA_DIR': str(state),
+                   'PRETTYNB_DATABASE_URL': f'sqlite://{state / "db.sqlite3"}',
+                   'PRETTYNB_ALLOWED_HOSTS': '127.0.0.1', 'PRETTYNB_ASSET_MODE': 'local',
+                   'PRETTYNB_URL_PREFIX': '', 'PRETTYNB_BOOTSTRAP_TOKEN': 'worker-test-bootstrap-token-32-bytes',
                    'PYTHONPATH': os.pathsep.join((str(tmp_path), str(WEB_ROOT)))}
     with (tmp_path / 'server.log').open('w') as log:
         process = subprocess.Popen([sys.executable, '-m', 'gunicorn', 'worker_fixture:api',
@@ -105,7 +105,7 @@ def test_four_workers_coordinate_startup_claims_and_checked_writes(tmp_path, leg
         password = 'worker-test-password-123'
         def claim(index):
             return http.post(base + '/api/users', json={'username': f'owner-{index}', 'password_hash': password},
-                                 headers={'X-PNBP-Bootstrap-Token': 'worker-test-bootstrap-token-32-bytes'}, timeout=10)
+                                 headers={'X-PRETTYNB-Bootstrap-Token': 'worker-test-bootstrap-token-32-bytes'}, timeout=10)
         with ThreadPoolExecutor(max_workers=8) as pool: claims = list(pool.map(claim, range(8)))
         assert sorted(response.status_code for response in claims) == [200] + [401] * 7
         owner = next(response.json()['username'] for response in claims if response.status_code == 200)
@@ -125,8 +125,8 @@ def test_four_workers_coordinate_startup_claims_and_checked_writes(tmp_path, leg
         all_workers_read(base, f'Winner {winner}')
         if legacy: assert 'Legacy survives' in http.get(base + '/legacy', timeout=5).text
         with closing(sqlite3.connect(database)) as connection:
-            assert connection.execute('SELECT COUNT(*) FROM pnbp_schema_migrations').fetchone()[0] == schema.CURRENT_VERSION
-            assert connection.execute("SELECT current_revision FROM pnbp_notes WHERE canonical_route='/shared'").fetchone()[0] == 2
+            assert connection.execute('SELECT COUNT(*) FROM prettynb_schema_migrations').fetchone()[0] == schema.CURRENT_VERSION
+            assert connection.execute("SELECT current_revision FROM prettynb_notes WHERE canonical_route='/shared'").fetchone()[0] == 2
             assert connection.execute('SELECT COUNT(*) FROM user').fetchone()[0] == 1
         migrations = sorted((state / 'migration-backups').glob('*')) if legacy else []
         assert len(migrations) == (1 if legacy else 0)

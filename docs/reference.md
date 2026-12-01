@@ -55,26 +55,26 @@ file for concurrent changes and returns the refreshed note.
 Select a notebook before the command with `--notebook PATH` or `--profile NAME`.
 Command help reads the command registry without opening or modifying a notebook.
 
-```{pnbp-cli-help}
+```{prettynb-cli-help}
 ```
 
 ## Editing commands
 
-```{pnbp-cli-help} note
+```{prettynb-cli-help} note
 ```
 
-```{pnbp-cli-help} note edit
+```{prettynb-cli-help} note edit
 ```
 
 ## Publication and favicon
 
-```{pnbp-cli-help} commit-remote
+```{prettynb-cli-help} commit-remote
 ```
 
-```{pnbp-cli-help} commit-settings
+```{prettynb-cli-help} commit-settings
 ```
 
-```{pnbp-cli-help} favicon
+```{prettynb-cli-help} favicon
 ```
 
 ### VPS deployment
@@ -82,8 +82,8 @@ Command help reads the command registry without opening or modifying a notebook.
 See [VPS setup and upgrades](vps-deployment.md). Commands generate inspectable
 bundles and read-only diagnostics without opening a notebook.
 
-```{pnbp-cli-help} deploy
+```{prettynb-cli-help} deploy
 ```
 
-```{pnbp-cli-help} deploy upgrade
+```{prettynb-cli-help} deploy upgrade
 ```

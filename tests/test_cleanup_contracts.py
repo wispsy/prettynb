@@ -1,11 +1,11 @@
 from prettynb import Notebook
-from prettynb.commands.correct import _delete_all_empty, _delete_all_pnbp
+from prettynb.commands.correct import _delete_all_empty, _delete_all_prettynb
 from prettynb.commands.graph import _delete_all_graph_dash_name
 
 
 def make_notebook(monkeypatch, tmp_path, files):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	for name, text in files.items():
 		path = tmp_path / f"{name}.md"
 		path.parent.mkdir(parents=True, exist_ok=True)
@@ -70,17 +70,17 @@ def test_delete_all_empty_removes_only_currently_empty_target_from_memory(monkey
 	assert "beta" in nb.notes
 
 
-def test_delete_all_pnbp_updates_notebook_state(monkeypatch, tmp_path):
+def test_delete_all_prettynb_updates_notebook_state(monkeypatch, tmp_path):
 	nb = make_notebook(
 		monkeypatch,
 		tmp_path,
 		{
-			"generated": "#pnbp\n",
+			"generated": "#prettynb\n",
 			"ordinary": "hello\n",
 		},
 	)
 
-	_delete_all_pnbp(nb=nb)
+	_delete_all_prettynb(nb=nb)
 
 	assert not (tmp_path / "generated.md").exists()
 	assert "generated" not in nb.notes

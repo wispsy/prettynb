@@ -23,7 +23,7 @@ def test_native_publishing_bypasses_baseline_routes(web_storage, root_credential
         headers = {'Authorization': 'Bearer ' + token}
         assert not hasattr(app, 'baseline')
         response = client.post('/api/publishment', json={'name': 'one', 'content': '<p>Native</p>'}, headers=headers)
-        assert response.status_code == 201 and response.headers['X-PNBP-Operation-ID']
+        assert response.status_code == 201 and response.headers['X-PRETTYNB-Operation-ID']
         assert client.get('/api/publishments', headers=headers).json()[0]['pub_name'] == 'one.html'
         assert client.get('/api/publishing/capabilities', headers=headers).json()['checked_images']
         assert client.get('/api/publishing/inventory', headers=headers).json()['pages'][0]['pub_name'] == 'one.html'
@@ -58,7 +58,7 @@ def test_wire_and_semantic_validation_transcripts_match(web_storage, tmp_path, r
             values['headers'] = {**values.get('headers', {}), **headers}
             response = client.post(path, **values)
             stable = dict(response.headers)
-            stable.pop('x-pnbp-operation-id', None)
+            stable.pop('x-prettynb-operation-id', None)
             transcript.append({'status': response.status_code, 'body': response.text, 'headers': stable})
     recorded = json.loads(Path(__file__).with_name('fixtures').joinpath('http-validation.json').read_text())
     assert transcript == recorded['groups']['publishing-' + str(authenticated).lower()]
@@ -76,7 +76,7 @@ def test_unexpected_failure_retains_public_body_and_native_security(client, auth
     if web_framework == 'expose-api':
         assert response.headers['cache-control'] == 'no-store'
         assert response.headers['x-frame-options'] == 'DENY'
-        assert response.headers['x-pnbp-operation-id']
+        assert response.headers['x-prettynb-operation-id']
 
 
 @pytest.mark.parametrize('web_framework', ['expose-api'], indirect=True)

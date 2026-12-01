@@ -166,7 +166,7 @@ class PublicIndex:
         async with self.store.lock:
             rows = await connections.get("default").execute_query_dict(
                 "SELECT n.id, n.canonical_route, n.aliases, n.title, n.current_revision, r.body_hash "
-                "FROM pnbp_notes n JOIN pnbp_revisions r "
+                "FROM prettynb_notes n JOIN prettynb_revisions r "
                 "ON n.id=r.note_id AND n.current_revision=r.revision "
                 "WHERE n.visibility='public' ORDER BY n.canonical_route LIMIT ?",
                 [MAX_DOCUMENTS + 1],

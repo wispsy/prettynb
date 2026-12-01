@@ -7,7 +7,7 @@ class TrustedHosts:
     def __init__(self, application, *, allowed_hosts):
         self.application = application
         self.selected = TrustedHostMiddleware(self.forward, allowed_hosts=allowed_hosts)
-        self.marker = 'pnbp.trusted-host'
+        self.marker = 'prettynb.trusted-host'
 
     async def forward(self, scope, receive, send):
         marker = scope[self.marker]

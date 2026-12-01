@@ -17,7 +17,7 @@ def notebook(monkeypatch, tmp_path, request):
 		from prettynb.markdown import render_notebook, RendererContext
 		monkeypatch.setattr(rendering, 'render_note', lambda nb, note: render_notebook(note.current_md, context=RendererContext(nb, note.source_path, trust='trusted')).html)
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	(tmp_path / "other.md").write_text("Other.\n", encoding="utf-8")
 	return tmp_path
 
@@ -129,7 +129,7 @@ def test_fenced_code_preserves_exact_tabs_unicode_and_trailing_newlines(notebook
 def test_code_body_placeholders_cannot_collide_with_source_or_each_other(notebook):
 	nb = Notebook()
 	note = nb.notes["other"]
-	first = 'PNBPCODEBODY0TOKEN\nfirst\tblock\n'
+	first = 'PRETTYNBCODEBODY0TOKEN\nfirst\tblock\n'
 	second = 'second\tblock\n'
 	note.md_out = f'```text\n{first}```\n\n```text\n{second}```\n'
 	assert _code_fragments(nb.convert_to_html(note)) == [first, second]
@@ -151,5 +151,5 @@ def test_indented_fences_keep_body_indentation_and_unsupported_info_never_leaks_
 	assert _code_fragments(nb.convert_to_html(note)) == [body]
 	note.md_out = f'```python extra-info\n{body}```\n'
 	rendered = nb.convert_to_html(note)
-	assert 'PNBPCODEBODY' not in rendered
+	assert 'PRETTYNBCODEBODY' not in rendered
 	assert body in html.unescape(rendered)

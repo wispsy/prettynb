@@ -76,7 +76,7 @@ def test_legacy_upgrade_preserves_state_tokens_messages_and_backup(tmp_path, web
     assert report["backup_sha256"] == hashlib.sha256(backup.read_bytes()).hexdigest()
     assert legacy_rows(backup) == before
     with closing(sqlite3.connect(database)) as connection:
-        assert connection.execute("SELECT version, name, backup_path FROM pnbp_schema_migrations ORDER BY version").fetchall() == [(number, name, str(backup)) for number, name in schema.MIGRATION_NAMES.items()]
+        assert connection.execute("SELECT version, name, backup_path FROM prettynb_schema_migrations ORDER BY version").fetchall() == [(number, name, str(backup)) for number, name in schema.MIGRATION_NAMES.items()]
     with TestClient(create_app(db_url=f"sqlite://{database}")) as restarted:
         assert restarted.app.state.schema_migration["backup_path"] is None
         assert restarted.get("/healthz").status_code == 200
@@ -106,7 +106,7 @@ def test_failed_schema_changes_roll_back_and_leave_backup(tmp_path, web_storage,
     with closing(sqlite3.connect(database)) as connection:
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "transient_upgrade" not in tables
-    assert "pnbp_schema_migrations" not in tables
+    assert "prettynb_schema_migrations" not in tables
     backup, = (tmp_path / "migration-backups").glob("*.sqlite3")
     assert legacy_rows(backup) == before
 
@@ -115,8 +115,8 @@ def test_failed_schema_changes_roll_back_and_leave_backup(tmp_path, web_storage,
 def test_unknown_or_inconsistent_history_refuses_startup(tmp_path, web_storage, version, name):
     database = tmp_path / "history.sqlite3"
     with closing(sqlite3.connect(database)) as connection:
-        connection.execute("CREATE TABLE pnbp_schema_migrations (version INTEGER PRIMARY KEY, name TEXT, applied_at TEXT, backup_path TEXT, backup_sha256 TEXT)")
-        connection.execute("INSERT INTO pnbp_schema_migrations (version, name) VALUES (?, ?)", [version, name])
+        connection.execute("CREATE TABLE prettynb_schema_migrations (version INTEGER PRIMARY KEY, name TEXT, applied_at TEXT, backup_path TEXT, backup_sha256 TEXT)")
+        connection.execute("INSERT INTO prettynb_schema_migrations (version, name) VALUES (?, ?)", [version, name])
         connection.commit()
     with pytest.raises(RuntimeError, match="schema version|migration history"):
         with TestClient(create_app(db_url=f"sqlite://{database}")):
@@ -135,7 +135,7 @@ def test_incompatible_legacy_schema_is_backed_up_and_not_replaced(tmp_path, web_
             pass
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute('SELECT * FROM "user"').fetchall() == [(1, "preserve")]
-        assert connection.execute("SELECT name FROM sqlite_master WHERE name='pnbp_schema_migrations'").fetchall() == []
+        assert connection.execute("SELECT name FROM sqlite_master WHERE name='prettynb_schema_migrations'").fetchall() == []
     assert len(list((tmp_path / "migration-backups").glob("*.sqlite3"))) == 1
 
 
@@ -183,8 +183,8 @@ def test_non_sqlite_profile_requires_a_support_decision():
 def test_incomplete_current_history_is_not_accepted(tmp_path, web_storage):
     database = tmp_path / "history.sqlite3"
     with closing(sqlite3.connect(database)) as connection:
-        connection.execute("CREATE TABLE pnbp_schema_migrations (version INTEGER PRIMARY KEY, name TEXT)")
-        connection.execute("INSERT INTO pnbp_schema_migrations VALUES (1, 'base-schema')")
+        connection.execute("CREATE TABLE prettynb_schema_migrations (version INTEGER PRIMARY KEY, name TEXT)")
+        connection.execute("INSERT INTO prettynb_schema_migrations VALUES (1, 'base-schema')")
         connection.commit()
     with pytest.raises(RuntimeError, match="Invalid migration history schema"):
         with TestClient(create_app(db_url=f"sqlite://{database}")):
@@ -218,3 +218,23 @@ def test_snapshot_facility_preserves_consumer_prefix_and_receipt(tmp_path, monke
     monkeypatch.setattr(schema, "snapshot_sqlite", snapshot)
     assert schema._backup(database, 4) == (str(destination), "a" * 64)
     assert calls == [(database, database.parent / "migration-backups", "Notes.sqlite3-from-v4")]
+
+
+@pytest.mark.parametrize('prefix', ['pnbp_', 'pretty_notebook_'])
+def test_legacy_namespace_database_is_refused_without_new_tables(tmp_path, web_storage, prefix):
+    from prettynb._internal.web_state import inspect_web_state
+    database = tmp_path / 'db.sqlite3'
+    table = prefix + 'schema_migrations'
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(f'CREATE TABLE {table} (version INTEGER)')
+        connection.execute(f'INSERT INTO {table} VALUES (5)')
+        connection.commit()
+    with pytest.raises(ValueError, match='Legacy namespace'):
+        inspect_web_state(tmp_path, allow_pending=True)
+    with pytest.raises(RuntimeError, match='Legacy namespace'):
+        with TestClient(create_app(db_url=f'sqlite://{database}')):
+            pass
+    with closing(sqlite3.connect(database)) as connection:
+        assert connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall() == [(table,)]
+        assert connection.execute(f'SELECT version FROM {table}').fetchall() == [(5,)]
+    assert not (tmp_path / 'migration-backups').exists()

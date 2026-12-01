@@ -13,7 +13,7 @@ from prettynb.commands.pprint import _pprint, get_rich_note, get_terminal_note
 
 @pytest.fixture
 def notebook(tmp_path, monkeypatch):
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     root = tmp_path/'notes with spaces'
     root.mkdir()
     (root/'alpha.md').write_text('Original.\n')
@@ -31,7 +31,7 @@ def test_pending_markdown_menu_and_literal_code_are_read_only(notebook):
     rendered = get_terminal_note(note=note, nb=notebook, width=300)
     assert 'Pending' in rendered and 'bold' in rendered and 'one' in rendered and '[x] done' in rendered
     assert '[[beta]] #public ~~literal~~ red(value)' in rendered
-    assert 'Target' in rendered and 'pnbp://'+quote(str(root/'beta.md'),safe='/') in rendered
+    assert 'Target' in rendered and 'prettynb://'+quote(str(root/'beta.md'),safe='/') in rendered
     assert 'refresh' in rendered and 'nano://'+quote(str(root/'new3.md'),safe='/') in rendered
     assert '\x1b' not in rendered
     assert current == note.md_out and note.is_unsaved
@@ -56,9 +56,9 @@ def test_tty_links_and_no_color_follow_destination(notebook, monkeypatch, no_col
     output = stream.getvalue()
     assert 'Styled' in output
     if no_color:
-        assert '\x1b' not in output and 'pnbp://' in output
+        assert '\x1b' not in output and 'prettynb://' in output
     else:
-        assert '\x1b[' in output and '\x1b]8;;pnbp://' in output
+        assert '\x1b[' in output and '\x1b]8;;prettynb://' in output
 
 
 def test_source_controls_cannot_become_terminal_commands(notebook):

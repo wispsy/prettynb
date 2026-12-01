@@ -28,7 +28,7 @@ must be explicitly designed before replacing any Tortoise transaction.
 
 ## Data and ordering that must survive
 
-The existing `pnbp_schema_migrations` table keeps contiguous versions, exact
+The existing `prettynb_schema_migrations` table keeps contiguous versions, exact
 names, UTC application times and backup path/SHA-256 receipts. Its five names
 are `base-schema`, `publication-catalog`, `scoped-permissions`,
 `notebook-ownership` and `operation-logs`. Consumer-owned definitions in

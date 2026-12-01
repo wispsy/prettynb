@@ -84,7 +84,7 @@ CASES = [
 
 @pytest.fixture
 def notebook(monkeypatch, tmp_path):
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     monkeypatch.delenv('MARKDOWN_BACKEND', raising=False)
     (tmp_path / 'Target.md').write_text('#public\n# Section\n')
     (tmp_path / 'Source.md').write_text('Original.\n')
@@ -173,7 +173,7 @@ for operation in [lambda: Document(Paragraph('x')).to_html(renderer=PythonMarkdo
         raise AssertionError('Missing optional dependency should be explained')
 '''
     subprocess.run([sys.executable, '-c', program, str(tmp_path)], check=True,
-                   env={**os.environ, 'PNBP_SETTINGS': 'off', 'MARKDOWN_BACKEND': 'typed'})
+                   env={**os.environ, 'PRETTYNB_SETTINGS': 'off', 'MARKDOWN_BACKEND': 'typed'})
 
 
 def test_render_failure_keeps_pending_state(notebook):

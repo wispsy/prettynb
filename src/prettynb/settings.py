@@ -43,7 +43,7 @@ def _contains_credentials(value):
 
 def _validate_config(config):
 	if _contains_credentials(config):
-		raise SettingsError("Use api_token, the API_TOKEN environment variable, or .pnbp/secrets.json for credentials.")
+		raise SettingsError("Use api_token, the API_TOKEN environment variable, or .prettynb/secrets.json for credentials.")
 	for key, value in config.items():
 		if key == "APPEARANCE":
 			from .appearance import validate_appearance
@@ -186,20 +186,17 @@ def _read_json(path):
 	return value
 
 
-def _portable_and_token(config, *, legacy=False):
+def _portable_settings(config):
 	config = dict(config)
-	token = config.pop("API_TOKEN", None) if legacy else None
-	if token is not None and not isinstance(token, str):
-		raise SettingsError("API_TOKEN must be a string.")
 	NotebookSettings.from_dict(config)
-	return config, token
+	return config
 
 
 def _profiles_path(environ):
-	if environ.get("PNBP_PROFILES"):
-		return Path(environ["PNBP_PROFILES"]).expanduser().resolve()
+	if environ.get("PRETTYNB_PROFILES"):
+		return Path(environ["PRETTYNB_PROFILES"]).expanduser().resolve()
 	base = Path(environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))).expanduser()
-	return base / "pnbp" / "profiles.json"
+	return base / "prettynb" / "profiles.json"
 
 
 def _profiles(environ):
@@ -222,11 +219,11 @@ def resolve_notebook_path(path=None, *, profile=None, environ=None):
 	if path is not None and profile is not None:
 		raise SettingsError("Choose an explicit notebook path or profile, not both.")
 	if profile is None and path is None and not environ.get("NOTE_PATH"):
-		profile = environ.get("PNBP_PROFILE")
+		profile = environ.get("PRETTYNB_PROFILE")
 	if profile is not None:
 		_, profiles = _profiles(environ)
 		if profile not in profiles:
-			raise SettingsError("Unknown notebook profile; register it with pnbp init PATH --profile NAME.")
+			raise SettingsError("Unknown notebook profile; register it with prettynb init PATH --profile NAME.")
 		path = profiles[profile]
 	if path is None:
 		path = environ.get("NOTE_PATH")
@@ -251,22 +248,20 @@ def load_settings(path=None, settings=None, *, profile=None, settings_file=None,
 	root = resolve_notebook_path(path, profile=profile, environ=environ)
 	if not root.is_dir():
 		raise FileNotFoundError(f"Notebook directory does not exist: {root}")
-	selection = settings_file if settings_file is not None else environ.get("PNBP_SETTINGS")
+	selection = settings_file if settings_file is not None else environ.get("PRETTYNB_SETTINGS")
 	config, file_token = {}, None
 	selected = None
-	credentials = None if selection == "off" else root / ".pnbp" / "secrets.json"
+	credentials = None if selection == "off" else root / ".prettynb" / "secrets.json"
 	if selection != "off":
 		if selection:
 			selected = Path(selection).expanduser()
 			if not selected.is_absolute():
 				selected = root / selected
 		else:
-			modern, legacy = root / ".pnbp" / "settings.json", root / "pnbp_settings.json"
-			if modern.exists() and legacy.exists():
-				raise SettingsError("Both settings files exist; select one explicitly with settings_file or PNBP_SETTINGS.")
-			selected = modern if modern.exists() else legacy if legacy.exists() else None
+			default = root / ".prettynb" / "settings.json"
+			selected = default if default.exists() else None
 		if selected is not None:
-			config, file_token = _portable_and_token(_read_json(selected), legacy=selected.name == "pnbp_settings.json")
+			config = _portable_settings(_read_json(selected))
 		if credentials.exists():
 			secret = _read_json(credentials)
 			if set(secret) != {"API_TOKEN"} or not isinstance(secret["API_TOKEN"], str):
@@ -347,38 +342,25 @@ class InitializationPlan:
 	def to_dict(self):
 		return {
 			"path": str(self.root), "action": self.action,
-			"settings_file": str(self.root / ".pnbp" / "settings.json"),
+			"settings_file": str(self.root / ".prettynb" / "settings.json"),
 			"stores_credentials": self.stores_credentials, "profile": self.profile,
-			"legacy_backup": str(self.root / ".pnbp" / "legacy-settings.json") if self.action == "migrate" else None,
 		}
 
 
-def initialize_notebook(path, *, migrate=False, dry_run=False, profile=None, environ=None):
-	"""Create settings explicitly; migration retains a private original backup."""
+def initialize_notebook(path, *, dry_run=False, profile=None, environ=None):
+	"""Create private notebook settings explicitly, without legacy discovery."""
 	environ = os.environ if environ is None else environ
 	root = Path(path).expanduser().resolve()
-	state = root / ".pnbp"
-	modern, legacy = state / "settings.json", root / "pnbp_settings.json"
-	secrets, backup = state / "secrets.json", state / "legacy-settings.json"
+	state = root / ".prettynb"
+	modern = state / "settings.json"
+	secrets = state / "secrets.json"
 	if state.is_symlink():
-		raise SettingsError("Refusing to initialize a symlinked .pnbp directory.")
-	if modern.exists() and legacy.exists():
-		raise SettingsError("Both settings files exist; resolve the ambiguity before initialization.")
-	source = None
+		raise SettingsError("Refusing to initialize a symlinked .prettynb directory.")
+	token = None
 	if modern.exists():
-		config, token = _portable_and_token(_read_json(modern))
+		config = _portable_settings(_read_json(modern))
 		action = "unchanged"
-	elif legacy.exists():
-		if not migrate:
-			raise SettingsError("Legacy settings exist; preview with pnbp init PATH --migrate --dry-run.")
-		source = legacy.read_bytes()
-		config, token = _portable_and_token(_read_json(legacy), legacy=True)
-		action = "migrate"
-		if backup.exists():
-			raise SettingsError("A legacy backup already exists; resolve it before retrying migration.")
 	else:
-		if migrate:
-			raise SettingsError("No legacy settings to migrate.")
 		config, token = NotebookSettings(api_base="http://127.0.0.1:8000").to_dict(), None
 		action = "initialize"
 	if secrets.exists():
@@ -399,20 +381,10 @@ def initialize_notebook(path, *, migrate=False, dry_run=False, profile=None, env
 	created = []
 	try:
 		if action != "unchanged":
-			for destination, content in (
-				([(secrets, _json_bytes({"API_TOKEN": token}))] if token is not None and not secrets.exists() else [])
-				+ [(modern, _json_bytes(config))]
-				+ ([(backup, source)] if source is not None else [])
-			):
-				_write_exclusive(destination, content)
-				created.append(destination)
-			verified, _ = _portable_and_token(_read_json(modern))
-			if verified != config or (token is not None and _read_json(secrets) != {"API_TOKEN": token}):
+			_write_exclusive(modern, _json_bytes(config))
+			created.append(modern)
+			if _portable_settings(_read_json(modern)) != config:
 				raise SettingsError("Initialization verification failed; original settings were retained.")
-			if source is not None:
-				if legacy.read_bytes() != source or backup.read_bytes() != source:
-					raise SettingsError("Legacy settings changed during migration; original settings were retained.")
-				legacy.unlink()
 	except BaseException:
 		for destination in reversed(created):
 			destination.unlink(missing_ok=True)

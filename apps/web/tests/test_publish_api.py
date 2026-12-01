@@ -117,7 +117,7 @@ def test_publication_delete_rejects_invalid_filenames(client, auth_headers, file
 
 
 def test_image_create_and_list_lifecycle(client, auth_headers, web_storage):
-    image_bytes = b"\x89PNG\r\n\x1a\npretty-notebook"
+    image_bytes = b"\x89PNG\r\n\x1a\nprettynb"
     response = client.post(
         "/api/image",
         headers=auth_headers,

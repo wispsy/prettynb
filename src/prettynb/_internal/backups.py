@@ -121,15 +121,15 @@ def _code_identity(spec, profile):
             raise ValueError('Matching application metadata is unavailable.') from error
         identity = {'revision': revision, 'version': version}
     elif profile == 'container':
-        image = f'pretty-notebook:{spec.revision}'
+        image = f'prettynb:{spec.revision}'
         revision = _run_checked(['docker', 'image', 'inspect', '--format', '{{index .Config.Labels "org.opencontainers.image.revision"}}', image], label='Backup image revision check')
         image_id = _run_checked(['docker', 'image', 'inspect', '--format', '{{.Id}}', image], label='Backup image identity check')
         version = _run_checked(['docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'python', image,
-                                '-c', 'from importlib.metadata import version; print(version("pretty-notebook"))'], label='Backup image package check')
+                                '-c', 'from importlib.metadata import version; print(version("prettynb"))'], label='Backup image package check')
         identity = {'revision': revision, 'version': version, 'image_id': image_id}
     else:
         raise ValueError('Unknown recovery profile.')
-    if (revision != spec.revision or version != package_version('pretty-notebook')
+    if (revision != spec.revision or version != package_version('prettynb')
             or not isinstance(version, str) or not re.fullmatch(r'[A-Za-z0-9.!+_-]{1,64}', version)):
         raise ValueError('Recovery requires the exact matching application revision and version.')
     return identity
@@ -166,9 +166,9 @@ def _state_lock(root):
 
 def _environment_check(spec, profile):
     expected = {} if profile == 'vps' else {
-        'PNBP_DATA_DIR': '/var/lib/pretty-notebook',
-        'PNBP_DATABASE_URL': 'sqlite:///var/lib/pretty-notebook/db.sqlite3',
-        'PNBP_PORT': str(spec.port), 'PNBP_WORKERS': str(spec.workers),
+        'PRETTYNB_DATA_DIR': '/var/lib/prettynb',
+        'PRETTYNB_DATABASE_URL': 'sqlite:///var/lib/prettynb/db.sqlite3',
+        'PRETTYNB_PORT': str(spec.port), 'PRETTYNB_WORKERS': str(spec.workers),
     }
     check_environment(spec, expected_values=expected)
 
@@ -309,7 +309,7 @@ def restore_site(spec, backup, output, *, profile='vps', apply=False):
     environment = original_environment
     if profile == 'vps':
         import shlex
-        values = {'PNBP_DATA_DIR': str(output / 'state'), 'PNBP_DATABASE_URL': 'sqlite://' + str(output / 'state/db.sqlite3')}
+        values = {'PRETTYNB_DATA_DIR': str(output / 'state'), 'PRETTYNB_DATABASE_URL': 'sqlite://' + str(output / 'state/db.sqlite3')}
         environment = '\n'.join(key + '=' + shlex.quote(values[key]) if (key := line.partition('=')[0].strip()) in values else line for line in environment.splitlines()) + '\n'
     _write(output / 'environment.original', original_environment)
     _write(output / 'environment', environment)

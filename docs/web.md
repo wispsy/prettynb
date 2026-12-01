@@ -6,9 +6,9 @@
 > the documented 0.11 checks. The released 0.9 contract remains
 > a single-worker deployment.
 
-The Expose API application publishes HTML and images produced by `pnbp`, serves a
+The Expose API application publishes HTML and images produced by `prettynb`, serves a
 small public site, and stores contact-form messages in a local inbox. The web
-application is deployed from the repository; it is not included in the `pnbp`
+application is deployed from the repository; it is not included in the `prettynb`
 wheel.
 
 ## Supported deployment profile
@@ -41,14 +41,14 @@ and stopped-service upgrade bundles, or the optional [Linux container profile](c
 Use a dedicated service account and an explicitly reviewed current web
 commit. The immutable `v0.12.0` package release retains the previous web baseline;
 the repository now uses `expose-api==0.2.0` without FastAPI or Starlette in the
-production environment. See [framework migration](web-framework-migration.md). Set `PNBP_REVISION` to that full commit SHA. The released `v0.9.0`
+production environment. See [framework migration](web-framework-migration.md). Set `PRETTYNB_REVISION` to that full commit SHA. The released `v0.9.0`
 tag retains its historical single-worker contract.
 
 ```bash
-git clone https://github.com/wispsy/prettynb.git pnbp
-cd pnbp
-: "${PNBP_REVISION:?Set a reviewed current web commit SHA}"
-git checkout --detach "$PNBP_REVISION"
+git clone https://github.com/wispsy/prettynb.git prettynb
+cd prettynb
+: "${PRETTYNB_REVISION:?Set a reviewed current web commit SHA}"
+git checkout --detach "$PRETTYNB_REVISION"
 
 python3.14 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
@@ -71,7 +71,7 @@ The separate storage locks qualify the published Backpack Store 0.2.0 snapshot
 facility by registry artifact hash. They install no web
 framework or ORM replacement. See [storage extraction](storage-extraction.md)
 for ownership, compatibility and stopped-service rollback. The web runtime
-requires Python 3.14+. `PNBP_WEB_FRAMEWORK` may be omitted or set to `expose-api`;
+requires Python 3.14+. `PRETTYNB_WEB_FRAMEWORK` may be omitted or set to `expose-api`;
 remove a temporary `fastapi` selection when upgrading from a migration checkout.
 Starlette is used only by the test transport, and is absent from production.
 Run `python scripts/check_web_runtime.py` in the production environment before
@@ -92,7 +92,7 @@ Create a private persistent directory outside the checkout. Keep the database
 inside it so one stopped-site backup contains all server state.
 
 ```bash
-install -d -m 0700 /srv/pnbp-web
+install -d -m 0700 /srv/prettynb-web
 umask 077
 python -c 'import secrets; print(secrets.token_urlsafe(32))'
 python -c 'import secrets; print(secrets.token_urlsafe(32))'
@@ -101,16 +101,16 @@ python -c 'import secrets; print(secrets.token_urlsafe(32))'
 Put the two different generated values in an untracked `apps/web/.env` file:
 
 ```bash
-PNBP_DATA_DIR=/srv/pnbp-web
-PNBP_ALLOWED_HOSTS=notes.example.com
-PNBP_DATABASE_URL=sqlite:///srv/pnbp-web/db.sqlite3
+PRETTYNB_DATA_DIR=/srv/prettynb-web
+PRETTYNB_ALLOWED_HOSTS=notes.example.com
+PRETTYNB_DATABASE_URL=sqlite:///srv/prettynb-web/db.sqlite3
 JWT_SECRET=PASTE_FIRST_GENERATED_VALUE_HERE
 JWT_ALGO=HS256
-PNBP_BOOTSTRAP_TOKEN=PASTE_SECOND_GENERATED_VALUE_HERE
+PRETTYNB_BOOTSTRAP_TOKEN=PASTE_SECOND_GENERATED_VALUE_HERE
 ```
 
-`JWT_SECRET` and `PNBP_BOOTSTRAP_TOKEN` must each contain at least 32 UTF-8
-bytes. `PNBP_ALLOWED_HOSTS` is a comma-separated list of exact hostnames; a
+`JWT_SECRET` and `PRETTYNB_BOOTSTRAP_TOKEN` must each contain at least 32 UTF-8
+bytes. `PRETTYNB_ALLOWED_HOSTS` is a comma-separated list of exact hostnames; a
 wildcard is rejected. Protect the environment file with mode `0600`. Never
 commit it.
 
@@ -135,7 +135,7 @@ exec ../../.venv/bin/gunicorn main:api --no-control-socket \
 Do not expose port 8000 directly. Configure the reverse proxy to:
 
 - terminate TLS, redirect HTTP to HTTPS, and set HSTS;
-- preserve a `Host` value listed in `PNBP_ALLOWED_HOSTS`;
+- preserve a `Host` value listed in `PRETTYNB_ALLOWED_HOSTS`;
 - connect only to the loopback listener and trust forwarded headers only from
   that proxy;
 - allow slightly more than 10 MiB of request body for multipart image
@@ -150,7 +150,7 @@ validated layout file and returns `503` when either is unavailable. It does not
 test free disk space, a writable filesystem, or external CDNs.
 
 The default layout uses local project-owned CSS and SVGs. Select
-`PNBP_ASSET_MODE=local` for reviewed local Mermaid and Highlight.js assets with
+`PRETTYNB_ASSET_MODE=local` for reviewed local Mermaid and Highlight.js assets with
 validated checksums and integrity metadata; no browser CDN is needed in this
 profile. See [browser assets](assets.md) for explicitly selected CDN fallbacks
 and [appearance](appearance.md) for palettes and persistent overrides.
@@ -163,7 +163,7 @@ Configure a notebook client's `API_BASE` with the public HTTPS URL and leave
 ```py
 import prettynb
 
-nb = pnbp.Notebook()
+nb = prettynb.Notebook()
 nb.create_api_user(username="alice")  # asks for password and bootstrap token
 nb.refresh_token()                    # asks for username and password
 nb.get_authed_user()
@@ -172,7 +172,7 @@ nb.get_authed_user()
 Passwords must contain at least 12 characters and no more than 72 UTF-8 bytes.
 After the owner is created:
 
-1. Remove `PNBP_BOOTSTRAP_TOKEN` from the server environment.
+1. Remove `PRETTYNB_BOOTSTRAP_TOKEN` from the server environment.
 2. Restart the Gunicorn service and its workers.
 3. Confirm `/healthz` and `nb.get_authed_user()`.
 
@@ -184,8 +184,8 @@ accounts only for equally trusted site editors.
 
 Tokens last 30 days. Issuing a new token or resetting a password revokes that
 account's previous token. The client stores refreshed tokens in a
-separate private `.pnbp/secrets.json`; portable settings contain no credentials.
-Legacy `pnbp_settings.json` tokens remain readable. Follow
+separate private `.prettynb/secrets.json`; portable settings contain no credentials.
+Follow
 [credential storage](settings.md#credentials-and-sharing), exclude credentials
 from shared backups, and treat every bearer token as a password.
 
@@ -194,8 +194,8 @@ from shared backups, and treat every bearer token as a password.
 Review changes before sending them:
 
 ```bash
-pnbp commit-stage --json --mode checked
-pnbp commit-remote --mode checked
+prettynb commit-stage --json --mode checked
+prettynb commit-remote --mode checked
 ```
 
 The client compares source/rendered/image hashes and checked
@@ -206,7 +206,7 @@ timestamp comparisons; `touch-all-public` requests a refresh in that legacy mode
 `--refresh-images` explicitly resends referenced images.
 
 Pruning is intentionally explicit. Use `--prune` only after reviewing
-`pnbp commit-stage` and confirming the selected `SERVER_NOTEBOOK` scope. It deletes pages absent from
+`prettynb commit-stage` and confirming the selected `SERVER_NOTEBOOK` scope. It deletes pages absent from
 that notebook only. Requests without a notebook header select `default`;
 legacy endpoints enforce the same ownership boundary. Shared multi-notebook
 ownership remains outside the historical 0.9 contract.
@@ -225,7 +225,7 @@ place and can safely be retried.
 ## Site titles and favicon
 
 The layout's `TITLE` is the site title. Set it in the notebook's presentation
-settings and send it with `pnbp commit-settings` or authenticated
+settings and send it with `prettynb commit-settings` or authenticated
 `POST /api/layout`. The home page uses that title; publication pages use
 their configured publication title followed by the site title. Contact and
 missing-page responses have their own page titles. Titles are escaped as text.
@@ -233,9 +233,9 @@ missing-page responses have their own page titles. Titles are escaped as text.
 The client includes a dedicated favicon command:
 
 ```bash
-pnbp favicon ./site.png
+prettynb favicon ./site.png
 # For the local development server:
-pnbp favicon ./site.png --local
+prettynb favicon ./site.png --local
 ```
 
 From Python, use `nb.post_favicon("./site.png")`. Both use the notebook's
@@ -250,7 +250,7 @@ PNG encoding are validated. Animated PNG, ICO, SVG, corrupt or truncated images
 are rejected with `400`; files exceeding 1 MiB return `413`. Invalid or absent
 tokens return `401`, and other accounts return `403`.
 
-The validated file is atomically stored as `PNBP_DATA_DIR/favicon.png` and
+The validated file is atomically stored as `PRETTYNB_DATA_DIR/favicon.png` and
 survives restarts and stopped-site backups. Every rendered page links to
 `/static/favicon/<sha256>.png`, including a configured URL prefix. That route
 serves `image/png` with an immutable cache policy. Replacement changes the URL;
@@ -300,7 +300,7 @@ keep their current permissions, so verify them during every deployment.
 Older checkouts stored state at `apps/web/db.sqlite3`,
 `apps/web/templates/pages`, `apps/web/static/imgs`, and
 `apps/web/web-settings.json`. Before the first 0.9 start, stop the old process
-and copy those contents into the corresponding paths under `PNBP_DATA_DIR`.
+and copy those contents into the corresponding paths under `PRETTYNB_DATA_DIR`.
 Keep the originals until the new site, authentication, inbox, and published
 assets have been verified. Legacy wrapped page files are read as plain page
 bodies without evaluating their embedded Jinja syntax.
@@ -317,10 +317,10 @@ Use stopped-site backups. Copying a live SQLite database and files separately
 does not provide a supported point-in-time snapshot.
 
 ```bash
-systemctl stop pnbp-web
-install -d -m 0700 /srv/backups/pnbp-web-YYYYMMDD-HHMMSS
-cp -a /srv/pnbp-web/. /srv/backups/pnbp-web-YYYYMMDD-HHMMSS/
-systemctl start pnbp-web
+systemctl stop prettynb-web
+install -d -m 0700 /srv/backups/prettynb-web-YYYYMMDD-HHMMSS
+cp -a /srv/prettynb-web/. /srv/backups/prettynb-web-YYYYMMDD-HHMMSS/
+systemctl start prettynb-web
 curl --fail --header 'Host: notes.example.com' http://127.0.0.1:8000/healthz
 ```
 
@@ -412,7 +412,7 @@ retain their revocation state. Review those legacy grants before sharing a site.
 Scripts cannot exceed their account's current role/grants. List credential IDs
 with `GET /api/credentials` and revoke with `DELETE /api/credentials/{id}`.
 Password changes and replacement account tokens invalidate existing scripts.
-Use `X-PNBP-Notebook` to select a notebook; absent headers select `default`.
+Use `X-PRETTYNB-Notebook` to select a notebook; absent headers select `default`.
 
 ## Independent notebooks
 
@@ -427,7 +427,7 @@ site owners.
 For the local notebook, set `SERVER_NOTEBOOK` and `NOTEBOOK_SLUG` to
 `field-notes`, and `ROUTE_MODE` to `namespaced`. Publications use
 `/n/field-notes/<note-path>`, with no site-wide flat aliases. The client sends
-`X-PNBP-Notebook: field-notes`; images use
+`X-PRETTYNB-Notebook: field-notes`; images use
 `/static/imgs/n/field-notes/<filename>`. Two notebooks can use the same note
 and image names. Layout, favicon, appearance and inbox remain site-wide owner
 operations. Notebook ownership does not grant site administration.
@@ -452,7 +452,7 @@ older rows. Script credentials can grant `logs` without publication access.
 Receipts contain an event ID, operation correlation UUID, account ID, operation
 type, outcome, HTTP status and UTC timestamps. They contain no note paths,
 titles, Markdown, HTML, image filenames, request bodies, credential values or
-exception messages. Responses include `X-PNBP-Operation-ID`; clients can supply
+exception messages. Responses include `X-PRETTYNB-Operation-ID`; clients can supply
 a UUID in that header to correlate multiple requests or retries. A correlation
 ID is diagnostic metadata and does not make writes idempotent; checked
 publication ETags still govern retries.
@@ -467,11 +467,11 @@ retained across restart. Each subsequent operation removes receipts older than
 30 days and bounds each notebook to 10,000 rows, including interrupted receipts.
 No webhook delivery is enabled.
 
-The CLI's `pnbp logs` reads local receipts; `pnbp logs --remote` reads the
+The CLI's `prettynb logs` reads local receipts; `prettynb logs --remote` reads the
 selected server notebook. Both accept `--limit` (1–100) and `--before`. Local
 collect commands, `Notebook.save_all_notes()` flushes and actual publication
 attempts record the same redacted lifecycle in the private
-`.pnbp/operations.sqlite3` database. Dry-run publication, empty flushes and log
+`.prettynb/operations.sqlite3` database. Dry-run publication, empty flushes and log
 reads create no log state. Local logs follow the same retention/count limits;
 local database access follows the notebook filesystem's ownership permissions.
-The compatibility client is also available as `prettynb.commands.logs`.
+Library callers can use `prettynb.commands.logs`.
