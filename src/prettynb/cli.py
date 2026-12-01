@@ -304,8 +304,34 @@ def doctor(context: Context, *, output_json: bool = False):
 
 """ prettynb/apps/web api connection commands:
 """
+def _publication_progress(phase, completed, total):
+	if phase in {"rendering", "routes", "images"} and completed not in {0, total} and completed % 100:
+		return
+	messages = {
+		"loading": "Loading notebook...",
+		"discovering": "Checking notebook sources...",
+		"discovered": f"Discovered {completed} notes",
+		"validated": f"Validated {completed} publications",
+		"capabilities": "Checking publishing capabilities...",
+		"inventory": "Retrieving remote inventory...",
+		"inventory-ready": f"Retrieved {completed} remote pages",
+		"routes": f"Validating publication routes... {completed} / {total}",
+		"rendering": f"Rendering publications... {completed} / {total}",
+		"images": f"Checking publication images... {completed} / {total}",
+		"complete": f"Publication plan ready ({completed} publications)",
+		"legacy": "Using legacy timestamp publishing",
+	}
+	print(messages[phase], file=sys.stderr, flush=True)
+
+
+def _open_publication_notebook(context):
+	_publication_progress("loading", 0, 0)
+	return _open_notebook(context)
+
+
 def _publish_notebook(notebook, **kwargs):
 	"""Run publication with concise CLI reporting for transport failures."""
+	kwargs.setdefault("progress", _publication_progress)
 	try:
 		return notebook.post_commits_to_web_api(**kwargs)
 	except http.RequestException as error:
@@ -334,7 +360,7 @@ def commit_remote(context: Context, *, prune: bool = False, refresh_images: bool
 		selective update POST to .../apps/web api
 		@ {API_BASE}/api/publishment
 	"""
-	nb = _open_notebook(context)
+	nb = _open_publication_notebook(context)
 	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote)
 
 
@@ -347,7 +373,7 @@ def commit_remote(context: Context, *, prune: bool = False, refresh_images: bool
 def commit_local(context: Context, *, prune: bool = False, refresh_images: bool = False, mode = 'auto', accept_remote: bool = False):
 	""" commit -> localhost .../apps/web instance
 	""" # a convenience command
-	nb = _open_notebook(context)
+	nb = _open_publication_notebook(context)
 	nb.API_BASE = 'http://127.0.0.1:8000'
 	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote)
 
@@ -364,10 +390,10 @@ def commit_stage(context: Context, *, output_json: bool = False, limit = 200, mo
 	""" *only* print commit- changes against nb.API_BASE
 		to the terminal (staging view)
 	"""
-	nb = _open_notebook(context)
+	nb = _open_publication_notebook(context)
 	if output_json:
 		try:
-			_json_echo(nb.publication_plan(limit=limit, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote), nb)
+			_json_echo(nb.publication_plan(limit=limit, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=_publication_progress), nb)
 		except http.RequestException as error:
 			raise CommandError("Could not read the remote publication inventory.") from error
 	else:

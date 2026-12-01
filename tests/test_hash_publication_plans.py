@@ -281,3 +281,70 @@ def test_typed_batch_without_cross_note_links_does_not_build_graph(local, remote
     monkeypatch.setattr(local, "graph_index", unexpected)
     (Path(local.NOTE_PATH) / "note.md").write_text("#public\n# Heading\n[[#Heading]]")
     assert "href='#heading'" in local.prepare_publication().pages[0].content
+
+
+def test_checked_planning_reuses_loaded_notes_without_reparsing(local, remote, monkeypatch):
+    original = local.notes["note"]
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Unchanged parsed sources should be reused")
+    monkeypatch.setattr(local, "open_md", unexpected)
+    local.prepare_publication()
+    local.publication_plan()
+    assert local.notes["note"] is original
+
+
+@pytest.mark.parametrize("change", ["add", "remove", "edit", "identity", "discovery"])
+def test_checked_planning_refreshes_changed_notebook_state(local, remote, monkeypatch, change):
+    root = Path(local.NOTE_PATH)
+    if change == "add":
+        (root / "second.md").write_text("#public\nSecond")
+    elif change == "remove":
+        (root / "note.md").unlink()
+    elif change == "edit":
+        path = root / "note.md"
+        stamp = path.stat()
+        path.write_text("#public\nChanged")
+        os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    elif change == "identity":
+        from prettynb._internal.identities import initialize_identities
+        initialize_identities(root)
+    else:
+        (root / "nested").mkdir()
+        (root / "nested/second.md").write_text("#public\nSecond")
+        local.config["NOTE_NESTED"] = "all"
+    original = local.open_md
+    calls = []
+    def reload(*args, **kwargs):
+        calls.append(True)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(local, "open_md", reload)
+    plan = local.prepare_publication()
+    assert len(calls) == 1
+    if change in {"add", "discovery"}:
+        assert len(plan.pages) == 2
+    elif change == "remove":
+        assert plan.pages == ()
+    elif change == "edit":
+        assert "Changed" in plan.pages[0].content
+    else:
+        assert plan.notebook_id is not None
+
+
+@pytest.mark.parametrize("change", ["add", "remove", "identity"])
+def test_progress_callback_mutations_invalidate_planning(local, remote, change):
+    root = Path(local.NOTE_PATH)
+    events = []
+    def progress(phase, completed, total):
+        events.append((phase, completed, total))
+        if phase == "rendering" and completed == total:
+            if change == "add":
+                (root / "new.md").write_text("#public\nNew")
+            elif change == "remove":
+                (root / "note.md").unlink()
+            else:
+                from prettynb._internal.identities import initialize_identities
+                initialize_identities(root)
+    with pytest.raises(ValueError, match="changed"):
+        local.prepare_publication(progress=progress)
+    assert ("rendering", 0, 1) in events and ("rendering", 1, 1) in events
+    assert not any(phase == "complete" for phase, _, _ in events)

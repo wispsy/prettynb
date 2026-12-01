@@ -23,11 +23,11 @@ def _remote_route_preview(notebook):
 	return preview
 
 
-def publication_plan(notebook, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False):
+def publication_plan(notebook, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False, progress=None):
 	from prettynb._internal import publication_plan as _publication_plan
 	if type(limit) is not int or not 1 <= limit <= 200:
 		raise ValueError("Publication plan limit must be 1-200.")
-	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote)
+	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress)
 	if plan is not None:
 		return plan.preview(limit)
 	return _legacy_publication_plan(notebook, prune=prune, refresh_images=refresh_images, limit=limit)
@@ -70,7 +70,8 @@ def write_local_html(notebook):
 		-> notebook.HTML_PATH/.html ...
 	"""
 	notebook._require_clean_notes("publish local HTML")
-	notebook.open_md()
+	from .publication_plan import refresh_sources
+	refresh_sources(notebook)
 	notes, _ = notebook._publication_preflight()
 
 	print(f'\nlocal commit: {notebook.HTML_PATH}')
@@ -219,9 +220,9 @@ def delete_unlisted_post(notebook, rname):
 	return r
 
 
-def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=False, mode="auto", accept_remote=False):
+def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=False, mode="auto", accept_remote=False, progress=None):
 	from prettynb._internal import publication_plan as _publication_plan, publication_execute as _publication_execute
-	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote)
+	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress)
 	if plan is None:
 		return _legacy_post_commits(notebook, stage_only, prune=prune, refresh_images=refresh_images)
 	if stage_only:

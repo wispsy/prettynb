@@ -10,10 +10,10 @@ from prettynb._internal import publication_plan as plans, publication_state as s
 @rendering.render_batch
 def _validate_local(notebook, plan):
     notebook._require_clean_notes("execute a publication plan")
-    notebook.open_md()
+    snapshot = plans.refresh_sources(notebook)
     if (str(Path(notebook.NOTE_PATH).resolve()) != plan.root or notebook.notebook_id != plan.notebook_id
         or plans.api_target(notebook) != plan.target or plans.renderer_fingerprint(notebook) != plan.fingerprint
-        or plans.source_snapshot(notebook) != (plan.sources, plan.identity_hash)):
+        or snapshot != (plan.sources, plan.identity_hash)):
         raise ValueError("Publication plan no longer matches the notebook, target, settings, or source snapshot.")
     notes, images = notebook._publication_preflight(include_images=True)
     entries = {entry["source_path"]: entry for entry in notebook.publication_routes()["routes"]}

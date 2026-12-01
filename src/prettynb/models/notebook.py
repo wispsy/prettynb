@@ -589,6 +589,7 @@ class Notebook:
 		refresh_images=False,
 		mode="auto",
 		accept_remote=False,
+		progress=None,
 	):
 		""" the main POST method
 
@@ -597,19 +598,19 @@ class Notebook:
 		:param refresh_images: resend referenced images even when names exist remotely
 		"""
 		if stage_only:
-			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote)
+			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress)
 		from prettynb._internal.operation_logs import operation
 		with operation(self.NOTE_PATH, "publish"):
-			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote)
+			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress)
 
-	def publication_plan(self, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False):
+	def publication_plan(self, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False, progress=None):
 		"""Preview negotiated publication actions without writing local or remote state."""
-		return _publishing.publication_plan(self, prune=prune, refresh_images=refresh_images, limit=limit, mode=mode, accept_remote=accept_remote)
+		return _publishing.publication_plan(self, prune=prune, refresh_images=refresh_images, limit=limit, mode=mode, accept_remote=accept_remote, progress=progress)
 
-	def prepare_publication(self, *, prune=False, refresh_images=False, mode="checked", accept_remote=False):
+	def prepare_publication(self, *, prune=False, refresh_images=False, mode="checked", accept_remote=False, progress=None):
 		"""Build an immutable checked plan; auto/legacy may return None for a legacy server."""
 		from prettynb._internal import publication_plan as _publication_plan
-		return _publication_plan.prepare(self, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote)
+		return _publication_plan.prepare(self, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress)
 
 	def execute_publication(self, plan):
 		"""Revalidate and execute one immutable plan with checked writes and receipts."""

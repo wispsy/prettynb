@@ -70,6 +70,18 @@ A later batch builds a fresh snapshot; standalone rendering also sees current
 notebook state. Route aliases use indexed ownership checks rather than comparing
 every route with every other route.
 
+Publication planning checks discovery, exact source bytes, and identity metadata
+before reusing loaded notes. External additions, removals, and content changes
+refresh the notebook; timestamps alone never authorize reuse. Planning checks the
+source set again after rendering, including files added during the operation.
+
+The publication CLI reports loading, remote reads, route validation, rendering
+counts, and completion on stderr, including when `commit-stage --json` sends the
+plan to stdout. Redirect stderr separately if saving a JSON plan. Library calls
+are silent by default; pass `progress=callback` to the planning or publishing
+methods to receive `(phase, completed, total)` events. Progress does not weaken
+validation or authorize writes.
+
 Planning reads capabilities, inventory, and the non-mutating route preview. It
 does not create identities, sync receipts, output directories, or remote content.
 The legacy preview retains its timestamp limits and cannot promise checked writes.

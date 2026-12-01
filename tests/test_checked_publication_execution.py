@@ -148,6 +148,15 @@ def test_execution_validation_shares_graph_for_linked_pages(local, remote, monke
     assert len(calls) == 1
 
 
+def test_execution_reuses_clean_parsed_sources(local, remote, monkeypatch):
+    plan = local.prepare_publication()
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Execution should not reparse unchanged sources")
+    monkeypatch.setattr(local, "open_md", unexpected)
+    local.execute_publication(plan)
+    assert remote.writes
+
+
 @pytest.mark.parametrize("change", ["source", "target", "settings", "image", "content"])
 def test_snapshot_binding_changes_stop_before_remote_mutation(local, remote, change):
     if change == "image":
@@ -288,7 +297,9 @@ def test_checked_cli_preview_and_execution_report_conflicts_with_nonzero_exit(lo
     monkeypatch.setenv("API_BASE", local.API_BASE)
     monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
     preview = CliRunner().invoke(cli, ["commit-stage", "--json", "--mode", "checked", "--prune"])
-    assert preview.exit_code == 0 and json.loads(preview.output)["mode"] == "revision-1"
+    assert preview.exit_code == 0 and json.loads(preview.stdout)["mode"] == "revision-1"
+    assert "Rendering publications... 1 / 1" in preview.stderr
+    assert "Publication plan ready" in preview.stderr
     assert not receipt_path(local).exists()
     assert CliRunner().invoke(cli, ["commit-remote", "--mode", "checked"]).exit_code == 0
     remote.seed("note.html")
