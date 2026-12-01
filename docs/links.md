@@ -22,12 +22,19 @@ Invalid identity metadata must be repaired before graph operations.
 
 Resolution follows these rules:
 
-- `./Note` and `../Note` are relative to the referring note's directory. A source
-  path is required, and references cannot escape the notebook.
-- `/folder/Note` and `folder/Note` select a notebook-root path. `.md` is optional.
-- A bare `Note` first selects a root note. If there is no root match, lookup
-  combines basenames, metadata titles, and metadata aliases. Multiple matches
-  are ambiguous; no fuzzy guess chooses one.
+- Unprefixed `Note` and `folder/Note` first resolve from the referring note's
+  directory. For example, `[[__builtins__/zip|zip]]` in
+  `tuts/python3/__builtins__.md` selects `tuts/python3/__builtins__/zip.md`.
+  If no local path matches, lookup tries the notebook-root path.
+- `./Note` and `../Note` resolve only relative to the referring note's directory.
+  A source path is required, and references cannot escape the notebook.
+- `/folder/Note` selects only a notebook-root path. `.md` is optional. A leading
+  `/` also disambiguates a root note when a local note has the same name.
+- Without a source path, unprefixed paths start at the notebook root. If a bare
+  `Note` has no local or root match, lookup combines basenames, metadata titles,
+  and metadata aliases. Multiple matches are ambiguous; no fuzzy guess chooses
+  one. Case collisions at a matched local path remain ambiguous without falling
+  back to another directory.
 - `id:UUID` selects an existing stable note identity. IDs never grant access.
 - `[[#Heading]]` refers to the source note. Labels after `|` do not affect lookup.
 - Matching ignores case, but case-colliding paths are ambiguous even when one
@@ -50,6 +57,23 @@ code, comments, embedded image references, and escaped wiki syntax are opaque.
 Indented lines are conservatively opaque, including indented list content.
 This boundary is intended for safe source editing; it is not a replacement
 Markdown engine.
+
+## Wiki aliases in Markdown tables
+
+Escape an alias separator inside a table cell:
+
+```markdown
+| Function | Description |
+| --- | --- |
+| [[__builtins__/zip\|zip]] | Combine iterables. |
+```
+
+The escaped pipe still separates the note address from its display alias; it
+does not start a table column. Escape literal pipes in the alias too, for example
+`[[target\|Name\|with pipe]]`. Unescaped pipes remain ordinary table column
+separators. The notebook decodes these wiki escapes for lookup and display while
+retaining the original Markdown, source spans and escaped spelling during moves.
+Code spans and fenced code remain literal.
 
 ## Rename and move
 
@@ -78,7 +102,8 @@ this local command does not change a published server.
 Matching incoming wiki references, including metadata alias references, point
 to the new path. Stable `id:UUID` references keep their target. Outgoing relative
 links inside a moved note are repaired when their directory context changes.
-Labels, fragments, literal code, prose, whitespace, exact newline bytes, and
+Repairs use an explicit root path when a source-local note would otherwise
+shadow the intended target. Labels, fragments, literal code, prose, whitespace, exact newline bytes, and
 file permissions are retained. Ambiguous or broken references remain visible
 in diagnostics rather than being assigned an arbitrary target. Existing files,
 case-colliding destinations, symlink paths, and unresolved external identity

@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
 from prettynb.markdown.dialect import slugify
+from .wiki import unescape_wiki_pipes
 
 from prettynb._internal import identities as _identities, storage as _storage, discovery
 
@@ -74,12 +75,14 @@ def wiki_targets(text):
 			continue
 		inside = text[match.start(1):match.end(1)]
 		address, separator, label = inside.partition("|")
+		if separator:
+			address = unescape_wiki_pipes(address + "|")[:-1]
 		name, fragment_separator, fragment = address.partition("#")
 		left = match.start(1) + len(name) - len(name.lstrip())
 		right = match.start(1) + len(name.rstrip())
 		yield WikiTarget(match.start(), match.end(), left, right, name.strip(),
 			fragment.strip() if fragment_separator else None,
-			label if separator else None, text.count("\n", 0, match.start()) + 1)
+			unescape_wiki_pipes(label) if separator else None, text.count("\n", 0, match.start()) + 1)
 
 
 @dataclass(frozen=True)
@@ -146,10 +149,11 @@ class GraphIndex:
 		return LinkResolution("resolved", path, identity.id if identity else None, paths, heading)
 
 	def resolve(self, target, *, source=None, fragment=None):
-		"""Root paths first; explicit ./../ paths are relative to the source."""
+		"""Try source-relative paths first; a leading / selects the root."""
 		target = str(target).strip()
 		if target.startswith("[[") and target.endswith("]]"):
 			target = target[2:-2].strip()
+		target = unescape_wiki_pipes(target)
 		address = target.split("|", 1)[0]
 		if "#" in address:
 			address, inline_fragment = address.split("#", 1)
@@ -165,13 +169,26 @@ class GraphIndex:
 		relative = address.startswith(("./", "../"))
 		if relative and source not in self.texts:
 			return LinkResolution("invalid")
-		name = posixpath.normpath(posixpath.join(posixpath.dirname(source), address) if relative else address.lstrip("/"))
-		if name in {"..", "."} or name.startswith("../") or any(part in _identities._SKIP_DIRECTORIES for part in name.split("/")):
+		root_name = posixpath.normpath(address.lstrip("/"))
+		names = [root_name]
+		if source in self.texts and not address.startswith("/"):
+			local_name = posixpath.normpath(posixpath.join(posixpath.dirname(source), address))
+			names = [local_name] if relative else [local_name, root_name]
+		valid = False
+		for name in dict.fromkeys(names):
+			if name in {"..", "."} or name.startswith("../") or any(part in _identities._SKIP_DIRECTORIES for part in name.split("/")):
+				continue
+			valid = True
+			if name.lower().endswith(".md"):
+				name = name[:-3]
+			paths = self._paths.get(name.casefold(), set())
+			if paths:
+				return self._result(paths, fragment)
+		if not valid:
 			return LinkResolution("invalid")
-		if name.lower().endswith(".md"):
-			name = name[:-3]
-		paths = self._paths.get(name.casefold(), set())
-		if not paths and not relative and not address.startswith("/") and "/" not in address:
+		paths = set()
+		if not relative and not address.startswith("/") and "/" not in address:
+			name = root_name[:-3] if root_name.lower().endswith(".md") else root_name
 			paths = self._names.get(name.casefold(), set())
 		return self._result(paths, fragment)
 

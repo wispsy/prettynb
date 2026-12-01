@@ -5,7 +5,8 @@ from urllib.parse import quote
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 
-SEGMENT = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+NOTEBOOK_SEGMENT = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+SEGMENT = re.compile(r"[a-z0-9_]+(?:-[a-z0-9_]+)*\Z")
 RESERVED = {"api", "static", "assets", "forms", "theme", "appearance", "contact", "healthz", "docs", "redoc", "openapi", "favicon", "n"}
 
 
@@ -15,9 +16,9 @@ def validate_route(route, *, allow_namespace=False, reserved=True):
 		raise ValueError("A publication route must be an absolute path of at most 500 characters.")
 	parts = route[1:].split("/")
 	if any(not SEGMENT.fullmatch(part) for part in parts):
-		raise ValueError("Invalid publication route segment; use lowercase ASCII letters, digits, and hyphens.")
+		raise ValueError("Invalid publication route segment; use lowercase ASCII letters, digits, underscores, and hyphens.")
 	if reserved and parts[0] in RESERVED:
-		if not (allow_namespace and parts[0] == "n" and len(parts) >= 3):
+		if not (allow_namespace and parts[0] == "n" and len(parts) >= 3 and NOTEBOOK_SEGMENT.fullmatch(parts[1])):
 			raise ValueError("Publication route uses a reserved prefix.")
 	return route
 
@@ -39,7 +40,7 @@ def public_image_url(config, name):
 
 def _slug(value):
 	value = re.sub(r"[^a-zA-Z0-9\s_-]+", "", value)
-	value = re.sub(r"[\s_-]+", "-", value.lower())
+	value = re.sub(r"[\s-]+", "-", value.lower())
 	return value.strip("-")
 
 
@@ -70,26 +71,49 @@ def route_for(note, config):
 	return PublicationRoute(path, getattr(identity, "id", None), getattr(identity, "title", None) or note.name, route)
 
 
+def _previous_slug(value):
+	return re.sub(r"[_-]+", "-", value).strip("-")
+
+
+def _previous_route(note, config):
+	"""Propose the old underscore-collapsed route without claiming its owner."""
+	path = note.source_path or note.name + ".md"
+	if path in config.get("PUBLICATION_ROUTES", {}):
+		return None
+	mode = config.get("ROUTE_MODE", "flat")
+	parts = [_previous_slug(note.slugname)] if mode == "flat" else [_previous_slug(_slug(part)) for part in path[:-3].split("/")]
+	if any(not part for part in parts):
+		return None
+	route = "/" + "/".join(parts)
+	return "/n/" + config["NOTEBOOK_SLUG"] + route if mode == "namespaced" else route
+
+
 def plan_routes(notebook, notes):
 	"""Preview canonical routes and omit ambiguous legacy aliases without writes."""
 	routes = [route_for(note, notebook.config) for note in notes]
-	owners, legacy, legacy_by_path = {}, defaultdict(list), {}
+	owners, legacy, legacy_by_path = {}, defaultdict(list), defaultdict(list)
 	by_path = {entry.source_path: entry for entry in routes}
 	for note, entry in zip(notes, routes):
 		if entry.route in owners:
 			raise ValueError(f"Notes {owners[entry.route]!r} and {note.name!r} share duplicate publication slug/route {entry.route!r}.")
 		owners[entry.route] = note.name
-		if note.slugname and SEGMENT.fullmatch(note.slugname) and note.slugname not in RESERVED:
-			alias = "/" + note.slugname
+		candidates = ("/" + note.slugname, "/" + _previous_slug(note.slugname), _previous_route(note, notebook.config))
+		for alias in dict.fromkeys(candidates):
+			if alias is None:
+				continue
+			try:
+				validate_route(alias, allow_namespace=notebook.config.get("ROUTE_MODE") == "namespaced")
+			except ValueError:
+				continue
 			legacy[alias].append(entry.source_path)
-			legacy_by_path[entry.source_path] = alias
+			legacy_by_path[entry.source_path].append(alias)
 	ambiguous = {alias: paths for alias, paths in legacy.items()
 		if len(paths) > 1 or (alias in owners and by_path[paths[0]].route != alias)}
 	result = []
 	for entry in routes:
-		alias = legacy_by_path.get(entry.source_path)
-		aliases = (alias,) if (notebook.config.get("SERVER_NOTEBOOK", "default") == "default"
-			and alias is not None and alias != entry.route and alias not in ambiguous) else ()
+		aliases = ()
+		if notebook.config.get("SERVER_NOTEBOOK", "default") == "default":
+			aliases = tuple(alias for alias in legacy_by_path[entry.source_path] if alias != entry.route and alias not in ambiguous)
 		result.append(PublicationRoute(entry.source_path, entry.note_id, entry.title, entry.route, aliases))
 	return {"routes": [asdict(entry) for entry in result], "legacy_collisions": ambiguous}
 

@@ -309,3 +309,43 @@ def test_failed_atomic_backlink_replace_keeps_original_and_cleans_temp(notebook,
 	operation, = notebook.move_operations()
 	notebook.recover_move(operation["id"], action="rollback")
 	assert _snapshot(Path(notebook.NOTE_PATH)) == before
+
+
+def test_move_root_target_uses_explicit_root_when_replacement_is_shadowed(tmp_path, monkeypatch):
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
+    sources = {
+        'original.md': '# Intro\r\n',
+        'folder/source.md': 'Keep [[ original.md # Intro | Label ]]\r\n',
+        'folder/archive/renamed.md': 'Different local note\r\n',
+    }
+    for name, text in sources.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode())
+    nb = Notebook(tmp_path, settings={'NOTE_NESTED': 'all'})
+    nb.initialize_identities()
+    original_id = nb.notes['original'].note_id
+    nb.move_note('original', 'archive/renamed')
+    assert (tmp_path / 'folder/source.md').read_bytes() == b'Keep [[ /archive/renamed.md # Intro | Label ]]\r\n'
+    result = nb.resolve_link('/archive/renamed.md#Intro', source='folder/source.md')
+    assert result.path == 'archive/renamed.md' and result.note_id == original_id
+    assert not nb.graph_index().diagnostics()
+
+
+def test_moving_source_preserves_unprefixed_local_and_root_targets(tmp_path, monkeypatch):
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
+    sources = {
+        'guides/index.md': '[[parts/entry|Local]] [[entry|Root]]\r\n',
+        'guides/parts/entry.md': 'Local target\r\n',
+        'entry.md': 'Root target\r\n',
+        'archive/entry.md': 'Shadowing target\r\n',
+    }
+    for name, text in sources.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode())
+    nb = Notebook(tmp_path, settings={'NOTE_NESTED': 'all'})
+    nb.initialize_identities()
+    nb.move_note('guides/index', 'archive/index')
+    assert (tmp_path / 'archive/index.md').read_bytes() == b'[[guides/parts/entry|Local]] [[/entry|Root]]\r\n'
+    assert not nb.graph_index().diagnostics()
