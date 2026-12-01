@@ -221,7 +221,7 @@ class Link(Component):
 		if _sub:
 			_name = _name + _sub
 
-		_name = _name.lower().replace(' ', '-').replace('_', '-')
+		_name = _name.lower().replace(' ', '-')
 		slugname = "-".join([w for w in _name.split('-') if w])
 
 		if self.label:

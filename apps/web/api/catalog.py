@@ -10,12 +10,12 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
-from prettynb._internal.routes import validate_route
+from prettynb._internal.routes import SEGMENT, validate_route
 
 from tortoise import connections
 from tortoise.transactions import in_transaction
 
-SLUG_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+SLUG_PATTERN = SEGMENT
 DIGEST_PATTERN = re.compile(r"[a-f0-9]{64}\Z")
 LEGACY_PAGE_PREFIX = "{% extends 'shared/layout.html' %}\n\n{% block content %}\n\n"
 LEGACY_PAGE_SUFFIX = "\n\n{% endblock %}"

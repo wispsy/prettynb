@@ -76,7 +76,7 @@ def test_reported_links_render_with_labels_fragments_and_prefix(tmp_path, monkey
     note.md_out = note.md + '\nPending prose.\n'
     pending = note.md_out
     rendered = nb.convert_to_html(note)
-    assert "href='/notes/tuts/python3/builtins/zip#usage'>zip</a>" in rendered
+    assert "href='/notes/tuts/python3/__builtins__/zip#usage'>zip</a>" in rendered
     assert '<code>[[__builtins__/zip]]</code>' in rendered
     assert note.md_out == pending
     assert (tmp_path / note.source_path).read_text() == sources[note.source_path]
