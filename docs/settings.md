@@ -52,7 +52,8 @@ explicit model/mapping arguments and environment values. An explicit
 
 `IMG_PATH`, `HTML_PATH`, and `VENV_PATH` accept absolute paths or paths relative
 to the notebook. `NOTE_NESTED` accepts `flat`, `single`, `recurs`, or `all`.
-Every mode excludes `.prettynb/`, `.git/`, `.obsidian/`, and `__pycache__/`.
+Every mode excludes `.prettynb/`, retired `.pnbp/` private state, `.git/`,
+`.obsidian/`, and `__pycache__/`.
 
 ## Markdown backend
 

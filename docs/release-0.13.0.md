@@ -24,6 +24,8 @@ from prettynb import Notebook, Note
 - Old settings and profiles are not automatically discovered. The former
   `init --migrate` option is removed. Legacy namespaced web databases are
   refused before application tables are created; use fresh web state.
+- Retired private state remains excluded from note discovery and notebook Git
+  commits, protecting old recovery drafts and credentials.
 - The supplied replacement logo appears in README, the package description
   and the generated documentation header.
 

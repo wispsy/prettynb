@@ -37,6 +37,11 @@ file explicitly; keep `API_TOKEN` only in the private secret file, environment
 or an explicit API argument. Retain old state backups for any manually planned
 identity, publication or recovery reconciliation.
 
+Retired private state stays excluded from note discovery and notebook Git
+commits, including `NOTE_NESTED=all`. This protects old drafts and credentials
+without loading them. Review any unrelated Git tooling separately before
+sharing a notebook that still contains old private files.
+
 ## Web and deployment
 
 Use `PRETTYNB_*` environment variables, `X-PRETTYNB-*` application headers,

@@ -16,6 +16,8 @@ _GITIGNORE_PATTERNS = (
 	"*.py[co]",
 	"**/migrations/0*.py",
 	"*egg-info/",
+	"/.pnbp/",
+	"/pnbp_settings.json",
 	"/.prettynb/secrets.json",
 	"/.prettynb/.secrets-*.tmp",
 	"/.prettynb/drafts/",
@@ -99,6 +101,7 @@ def _resolve_repository(note_path, repo_root: Path | None = None, initialize=Fal
 def _notebook_pathspecs(relative_note_path):
 	root = relative_note_path.as_posix()
 	private_paths = tuple((relative_note_path / path).as_posix() for path in (
+		".pnbp", "pnbp_settings.json",
 		".prettynb/secrets.json", ".prettynb/drafts", ".prettynb/metadata.lock", ".prettynb/operations",
 	))
 	include = "." if root == "." else f":(top,literal){root}"
