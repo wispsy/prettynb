@@ -3,13 +3,17 @@
 from configparser import ConfigParser
 from email.parser import BytesParser
 from pathlib import Path
+import re
+import tarfile
 import tomllib
 from zipfile import ZipFile
 
 
 def check_distributions(directory=Path("dist/prettynb")):
     project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+    assert project["name"] == "prettynb"
     wheel_path, = directory.glob("*.whl")
+    source_path, = directory.glob("*.tar.gz")
     with ZipFile(wheel_path) as wheel:
         files = wheel.namelist()
         metadata_path, = [path for path in files if path.endswith(".dist-info/METADATA")]
@@ -19,6 +23,8 @@ def check_distributions(directory=Path("dist/prettynb")):
         assert metadata["Requires-Python"] == ">=3.14"
         assert metadata["License-Expression"] == "MIT"
         requirements = metadata.get_all("Requires-Dist", [])
+        names = {re.split(r"[\s\[;<>=!~]", item, maxsplit=1)[0].lower().replace("_", "-") for item in requirements}
+        assert not names & {"pretty-notebook", "pnbp"}, "Legacy distributions must not be dependencies"
         assert not any(item.lower().startswith("markdown") and ";" not in item for item in requirements), "Python-Markdown must remain optional"
         assert not any(path.startswith(("pnbp/", "pretty_notebook/")) for path in files)
         assert "prettynb/markdown/parser.py" in files
@@ -29,6 +35,16 @@ def check_distributions(directory=Path("dist/prettynb")):
         entries = ConfigParser()
         entries.read_string(wheel.read(entry_path).decode())
         assert dict(entries["console_scripts"]) == {"prettynb": "prettynb.cli:cli"}
+        top_level, = [path for path in files if path.endswith(".dist-info/top_level.txt")]
+        assert wheel.read(top_level).decode().split() == ["prettynb"]
+    with tarfile.open(source_path, "r:gz") as source:
+        files = source.getnames()
+        prefix = f"prettynb-{project['version']}/"
+        assert all(path == prefix.rstrip("/") or path.startswith(prefix) for path in files)
+        assert prefix + "src/prettynb/__init__.py" in files
+        assert not any(path.startswith((prefix + "src/pnbp/", prefix + "src/pretty_notebook/", prefix + "packages/pnbp-transition/")) for path in files)
+        metadata = BytesParser().parsebytes(source.extractfile(prefix + "PKG-INFO").read())
+        assert metadata["Name"] == "prettynb" and metadata["Version"] == project["version"]
     print(f"Verified prettynb {project['version']} with one namespace and executable.")
 
 

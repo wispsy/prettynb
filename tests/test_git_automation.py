@@ -188,3 +188,25 @@ def test_gitignore_setup_preserves_rules_and_is_idempotent(tmp_path):
 	assert lines[0] == "custom.log"
 	assert lines.count("custom.log") == 1
 	assert lines.count("/.prettynb/secrets.json") == 1
+
+
+@pytest.mark.parametrize('nested', [False, True])
+def test_retired_credentials_and_drafts_are_never_staged(monkeypatch, tmp_path, nested):
+	_init_repo(tmp_path)
+	root = tmp_path / 'notes' if nested else tmp_path
+	root.mkdir(exist_ok=True)
+	(root / 'public.md').write_text('#public\nPublic note')
+	(root / 'pnbp_settings.json').write_text('{"API_TOKEN":"private-retired-token"}')
+	retired = root / '.pnbp' / 'drafts'
+	retired.mkdir(parents=True)
+	(retired / 'private.md').write_text('Private recovery draft')
+	(root / '.pnbp' / 'secrets.json').write_text('{"API_TOKEN":"private-retired-token"}')
+	notebook = _load_notebook(monkeypatch, root)
+	commit_commands._git_commit_notebook(repo_root=tmp_path if nested else None, nb=notebook)
+	prefix = 'notes/' if nested else ''
+	assert _git(tmp_path, 'ls-files').stdout.splitlines() == [prefix + 'public.md']
+	assert (root / 'pnbp_settings.json').is_file()
+	assert (retired / 'private.md').read_text() == 'Private recovery draft'
+	commit_commands._init_git_ignore(path=root)
+	for name in ('pnbp_settings.json', '.pnbp/secrets.json', '.pnbp/drafts/private.md'):
+		assert _git(tmp_path, 'check-ignore', prefix + name).returncode == 0
