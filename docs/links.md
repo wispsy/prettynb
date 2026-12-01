@@ -85,7 +85,8 @@ this local command does not change a published server.
 Matching incoming wiki references, including metadata alias references, point
 to the new path. Stable `id:UUID` references keep their target. Outgoing relative
 links inside a moved note are repaired when their directory context changes.
-Labels, fragments, literal code, prose, whitespace, exact newline bytes, and
+Repairs use an explicit root path when a source-local note would otherwise
+shadow the intended target. Labels, fragments, literal code, prose, whitespace, exact newline bytes, and
 file permissions are retained. Ambiguous or broken references remain visible
 in diagnostics rather than being assigned an arbitrary target. Existing files,
 case-colliding destinations, symlink paths, and unresolved external identity
