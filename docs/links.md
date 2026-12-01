@@ -22,12 +22,19 @@ Invalid identity metadata must be repaired before graph operations.
 
 Resolution follows these rules:
 
-- `./Note` and `../Note` are relative to the referring note's directory. A source
-  path is required, and references cannot escape the notebook.
-- `/folder/Note` and `folder/Note` select a notebook-root path. `.md` is optional.
-- A bare `Note` first selects a root note. If there is no root match, lookup
-  combines basenames, metadata titles, and metadata aliases. Multiple matches
-  are ambiguous; no fuzzy guess chooses one.
+- Unprefixed `Note` and `folder/Note` first resolve from the referring note's
+  directory. For example, `[[__builtins__/zip|zip]]` in
+  `tuts/python3/__builtins__.md` selects `tuts/python3/__builtins__/zip.md`.
+  If no local path matches, lookup tries the notebook-root path.
+- `./Note` and `../Note` resolve only relative to the referring note's directory.
+  A source path is required, and references cannot escape the notebook.
+- `/folder/Note` selects only a notebook-root path. `.md` is optional. A leading
+  `/` also disambiguates a root note when a local note has the same name.
+- Without a source path, unprefixed paths start at the notebook root. If a bare
+  `Note` has no local or root match, lookup combines basenames, metadata titles,
+  and metadata aliases. Multiple matches are ambiguous; no fuzzy guess chooses
+  one. Case collisions at a matched local path remain ambiguous without falling
+  back to another directory.
 - `id:UUID` selects an existing stable note identity. IDs never grant access.
 - `[[#Heading]]` refers to the source note. Labels after `|` do not affect lookup.
 - Matching ignores case, but case-colliding paths are ambiguous even when one

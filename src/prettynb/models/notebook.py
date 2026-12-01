@@ -495,9 +495,11 @@ class Notebook:
 
 		:param note: an Note instance
 		"""
+		graph, notes_by_path = _rendering.link_index(self)
 		remv = []
 		for link in note.current_links:
-			target = self.notes.get(link.note)
+			resolved = graph.resolve(link.link, source=note.source_path)
+			target = notes_by_path.get(resolved.path)
 			if target is None or not self.is_publishable(target):
 				remv.append(str(link))
 

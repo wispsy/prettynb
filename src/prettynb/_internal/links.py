@@ -146,7 +146,7 @@ class GraphIndex:
 		return LinkResolution("resolved", path, identity.id if identity else None, paths, heading)
 
 	def resolve(self, target, *, source=None, fragment=None):
-		"""Root paths first; explicit ./../ paths are relative to the source."""
+		"""Try source-relative paths first; a leading / selects the root."""
 		target = str(target).strip()
 		if target.startswith("[[") and target.endswith("]]"):
 			target = target[2:-2].strip()
@@ -165,13 +165,26 @@ class GraphIndex:
 		relative = address.startswith(("./", "../"))
 		if relative and source not in self.texts:
 			return LinkResolution("invalid")
-		name = posixpath.normpath(posixpath.join(posixpath.dirname(source), address) if relative else address.lstrip("/"))
-		if name in {"..", "."} or name.startswith("../") or any(part in _identities._SKIP_DIRECTORIES for part in name.split("/")):
+		root_name = posixpath.normpath(address.lstrip("/"))
+		names = [root_name]
+		if source in self.texts and not address.startswith("/"):
+			local_name = posixpath.normpath(posixpath.join(posixpath.dirname(source), address))
+			names = [local_name] if relative else [local_name, root_name]
+		valid = False
+		for name in dict.fromkeys(names):
+			if name in {"..", "."} or name.startswith("../") or any(part in _identities._SKIP_DIRECTORIES for part in name.split("/")):
+				continue
+			valid = True
+			if name.lower().endswith(".md"):
+				name = name[:-3]
+			paths = self._paths.get(name.casefold(), set())
+			if paths:
+				return self._result(paths, fragment)
+		if not valid:
 			return LinkResolution("invalid")
-		if name.lower().endswith(".md"):
-			name = name[:-3]
-		paths = self._paths.get(name.casefold(), set())
-		if not paths and not relative and not address.startswith("/") and "/" not in address:
+		paths = set()
+		if not relative and not address.startswith("/") and "/" not in address:
+			name = root_name[:-3] if root_name.lower().endswith(".md") else root_name
 			paths = self._names.get(name.casefold(), set())
 		return self._result(paths, fragment)
 

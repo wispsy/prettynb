@@ -49,7 +49,7 @@ def test_fragment_diagnostics_support_standard_heading_ids(graph):
 	assert graph.resolve("root#unknown").heading_state == "missing"
 	assert graph.resolve("#Missing", source="left/same.md").heading_state == "missing"
 	assert graph.resolve("#Heading One", source="root.md").path == "root.md"
-	assert {item["state"] for item in graph.diagnostics()} == {"resolved", "missing", "ambiguous"}
+	assert {item["state"] for item in graph.diagnostics()} == {"resolved", "missing"}
 	assert len(graph.backlinks("root.md")) == 1
 
 
