@@ -27,7 +27,7 @@ class _NotebookOpen:
 class Notebook:
 	"""
 	"""
-	SKIP_DIRECTORIES = {".git", ".obsidian", ".prettynb", "__pycache__"}
+	SKIP_DIRECTORIES = {".git", ".obsidian", ".prettynb", ".pnbp", "__pycache__"}
 	PUBLICATION_SLUG_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 	PUBLICATION_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 	REQUEST_TIMEOUT = (5, 30)

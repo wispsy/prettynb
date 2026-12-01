@@ -280,3 +280,12 @@ def test_missing_path_is_not_initialized(tmp_path):
 	with pytest.raises(FileNotFoundError):
 		Notebook.open(tmp_path / "missing")
 	assert not (tmp_path / "missing").exists()
+
+
+@pytest.mark.parametrize('mode', ['flat', 'single', 'recurs', 'all'])
+def test_retired_state_is_never_discovered_as_notes(tmp_path, mode):
+	(tmp_path / 'public.md').write_text('#public\nPublic note')
+	retired = tmp_path / '.pnbp' / 'drafts'
+	retired.mkdir(parents=True)
+	(retired / 'private.md').write_text('#public\nPrivate recovery draft')
+	assert set(Notebook(tmp_path, settings={'NOTE_NESTED': mode}).notes) == {'public'}
