@@ -52,6 +52,9 @@ jobs:
         if: matrix.python-version == '3.14'
         run: python scripts/check_markdown.py --legacy
 
+      - name: Check publication scaling bounds
+        run: python scripts/benchmark_publication.py --sizes 1000 --check
+
   package:
     name: Build and inspect distributions
     runs-on: ubuntu-latest

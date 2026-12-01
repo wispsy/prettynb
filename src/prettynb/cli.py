@@ -354,14 +354,15 @@ def commit_html(context: Context):
 @flag('--refresh-images', help='Resend referenced images even when their names already exist remotely.')
 @option('--mode', choices=['auto', 'checked', 'legacy'], default='auto')
 @flag('--accept-remote', help='Use reviewed current remote versions after a sync conflict.')
+@option('--directory', help='Publish discovered notes inside this notebook-relative directory (checked mode).')
 @_command_errors
-def commit_remote(context: Context, *, prune: bool = False, refresh_images: bool = False, mode = 'auto', accept_remote: bool = False):
+def commit_remote(context: Context, *, prune: bool = False, refresh_images: bool = False, mode = 'auto', accept_remote: bool = False, directory = None):
 	""" if note contains #public, -> 
 		selective update POST to .../apps/web api
 		@ {API_BASE}/api/publishment
 	"""
 	nb = _open_publication_notebook(context)
-	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote)
+	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, directory=directory)
 
 
 @app.program
@@ -369,13 +370,14 @@ def commit_remote(context: Context, *, prune: bool = False, refresh_images: bool
 @flag('--refresh-images', help='Resend referenced images even when their names already exist remotely.')
 @option('--mode', choices=['auto', 'checked', 'legacy'], default='auto')
 @flag('--accept-remote', help='Use reviewed current remote versions after a sync conflict.')
+@option('--directory', help='Publish discovered notes inside this notebook-relative directory (checked mode).')
 @_command_errors
-def commit_local(context: Context, *, prune: bool = False, refresh_images: bool = False, mode = 'auto', accept_remote: bool = False):
+def commit_local(context: Context, *, prune: bool = False, refresh_images: bool = False, mode = 'auto', accept_remote: bool = False, directory = None):
 	""" commit -> localhost .../apps/web instance
 	""" # a convenience command
 	nb = _open_publication_notebook(context)
 	nb.API_BASE = 'http://127.0.0.1:8000'
-	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote)
+	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, directory=directory)
 
 
 @app.program
@@ -385,19 +387,20 @@ def commit_local(context: Context, *, prune: bool = False, refresh_images: bool 
 @flag('--prune', help='Preview deletion of unlisted remote pages.')
 @flag('--refresh-images')
 @flag('--accept-remote', help='Preview using reviewed current remote versions after a sync conflict.')
+@option('--directory', help='Preview discovered notes inside this notebook-relative directory (checked mode).')
 @_command_errors
-def commit_stage(context: Context, *, output_json: bool = False, limit = 200, mode = 'auto', prune: bool = False, refresh_images: bool = False, accept_remote: bool = False):
+def commit_stage(context: Context, *, output_json: bool = False, limit = 200, mode = 'auto', prune: bool = False, refresh_images: bool = False, accept_remote: bool = False, directory = None):
 	""" *only* print commit- changes against nb.API_BASE
 		to the terminal (staging view)
 	"""
 	nb = _open_publication_notebook(context)
 	if output_json:
 		try:
-			_json_echo(nb.publication_plan(limit=limit, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=_publication_progress), nb)
+			_json_echo(nb.publication_plan(limit=limit, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=_publication_progress, directory=directory), nb)
 		except http.RequestException as error:
 			raise CommandError("Could not read the remote publication inventory.") from error
 	else:
-		_publish_notebook(nb, stage_only=True, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote)
+		_publish_notebook(nb, stage_only=True, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, directory=directory)
 
 
 @app.program
