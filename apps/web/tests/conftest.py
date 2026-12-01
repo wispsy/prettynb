@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
-from pretty_notebook.appearance import DEFAULT_APPEARANCE
+from prettynb.appearance import DEFAULT_APPEARANCE
 
 WEB_ROOT = Path(__file__).resolve().parents[1]
 if str(WEB_ROOT) not in sys.path:
@@ -19,7 +19,7 @@ from web_templates import Templates as Jinja2Templates
 
 os.environ["JWT_SECRET"] = "test-only-jwt-secret-do-not-use-1234"
 os.environ["JWT_ALGO"] = "HS256"
-os.environ["PNBP_BOOTSTRAP_TOKEN"] = "test-only-bootstrap-token-do-not-use"
+os.environ["PRETTYNB_BOOTSTRAP_TOKEN"] = "test-only-bootstrap-token-do-not-use"
 
 layout_api = importlib.import_module("api.layout_api")
 publish_api = importlib.import_module("api.publish_api")
@@ -44,7 +44,7 @@ DEFAULT_LAYOUT = {
 @pytest.fixture(params=('expose-api',), autouse=True)
 def web_framework(request, monkeypatch):
     """Run the unchanged protocol fixtures against each selected HTTP factory."""
-    monkeypatch.setenv('PNBP_WEB_FRAMEWORK', request.param)
+    monkeypatch.setenv('PRETTYNB_WEB_FRAMEWORK', request.param)
     return request.param
 
 
@@ -81,7 +81,7 @@ def root_credentials():
 
 @pytest.fixture()
 def bootstrap_headers():
-    return {"X-PNBP-Bootstrap-Token": os.environ["PNBP_BOOTSTRAP_TOKEN"]}
+    return {"X-PRETTYNB-Bootstrap-Token": os.environ["PRETTYNB_BOOTSTRAP_TOKEN"]}
 
 
 @pytest.fixture()

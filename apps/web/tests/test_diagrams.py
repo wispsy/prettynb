@@ -6,7 +6,7 @@ from api import catalog
 
 @pytest.fixture(autouse=True)
 def asset_mode(monkeypatch, request):
-    monkeypatch.setenv("PNBP_ASSET_MODE", getattr(request, "param", "local"))
+    monkeypatch.setenv("PRETTYNB_ASSET_MODE", getattr(request, "param", "local"))
 
 
 def checked_page(client, auth_headers, name, body):

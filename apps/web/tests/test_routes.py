@@ -14,7 +14,7 @@ def store_call(client, method, *args, **kwargs):
 
 def notes(client):
     async def query():
-        return await connections.get("default").execute_query_dict("SELECT * FROM pnbp_notes ORDER BY canonical_route")
+        return await connections.get("default").execute_query_dict("SELECT * FROM prettynb_notes ORDER BY canonical_route")
     return client.portal.call(query)
 
 

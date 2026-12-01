@@ -1,55 +1,50 @@
-# Pretty-Notebook
+# prettynb
 
-Version 0.12.0 requires Python 3.14+. See the
-[dependency migration](docs/dependency-migration.md) for the upstream package changes.
+<p align="center">
+  <img src="docs/_static/prettynb.jpg" alt="prettynb" width="320">
+</p>
 
-A Python toolkit for interconnected Markdown notebooks. The repository also
-contains an Expose API publisher with a constrained public-deployment profile.
+A pretty notebook engine for interconnected Markdown notes: a Python library,
+a command-line interface, and an optional Expose API web publisher.
 
-The `0.12.0` release supports the `pretty_notebook` Python package and its `pnbp`
-command-line interface on Python 3.14 or newer:
-
-```bash
-python -m pip install --upgrade pip
-python -m pip install pretty-notebook==0.12.0
-```
-
-The repository supports the `apps/web` publisher as one Gunicorn instance with up to four workers,
-one local SQLite database and explicitly owned public notebooks behind a TLS reverse proxy. Read the
-deployment contract and security boundaries before exposing it publicly. The
-macOS URL handlers remain unsupported.
-
-[Documentation index](docs/index.md) · [Workflow tutorial](docs/tutorials.md) · [0.12.0 release notes](docs/release-0.12.0.md) · [Web deployment](docs/web.md) · [Development roadmap](docs/roadmap.md)
-
-The current release is `pretty-notebook==0.12.0`. It includes settings/profiles,
-identities, checked publication, search/navigation, reference-style appearance
-preferences, a typed Markdown parser, the expose-interface CLI, deployment and
-backup tools, scoped notebook ownership and durable redacted operation logs. Upgrade an old installation:
+`prettynb` is the single name for the repository, PyPI distribution, Python
+package and executable. Python 3.14 or newer is required.
 
 ```sh
-python -m pip uninstall pnbp
-python -m pip install pretty-notebook==0.12.0
+python -m pip install prettynb==0.13.0
+prettynb --help
 ```
 
-The final `pnbp==0.12.0` distribution installs the canonical package and contains
-no implementation modules. [0.12 release notes](docs/release-0.12.0.md) and
-[versions/support](docs/versions.md) define the supported scope. Tagged GitHub
-documentation is the release reference; hosted documentation remains separate.
+```python
+from prettynb import Notebook, Note
 
-New code uses `from pretty_notebook import Notebook, Note`; existing `pnbp`
-imports and the `pnbp` executable remain compatible. See the
-[package migration](docs/package-migration.md) before upgrading old installations.
+nb = Notebook.open("~/notes", settings={"NOTE_NESTED": "recurs"})
+```
+
+A notebook is an existing directory of Markdown files. Wiki links, tags, stable
+note identities, pending edits, checked publication, search, navigation, appearance
+preferences and operation logs build on those files. Opening a notebook reads
+its contents; use `prettynb init PATH` to create `.prettynb` configuration and state.
+
+The namespace rename is a breaking boundary. Legacy imports, commands,
+configuration names and transition distributions are removed. Read the
+[package migration guide](docs/package-migration.md) before switching an existing
+installation or preparing a new web deployment.
+
+The `apps/web` publisher supports one Gunicorn instance with up to four coordinated
+workers, one local SQLite database, explicitly owned public notebooks and a TLS
+reverse proxy. The web application is run from a checkout and is separate from
+the core wheel. Read the [deployment contract](docs/web.md) before exposing it.
+The experimental macOS URL handlers remain unsupported.
+
+[Documentation](docs/index.md) · [Tutorial](docs/tutorials.md) · [API and CLI](docs/reference.md) · [0.13.0 release notes](docs/release-0.13.0.md) · [Versions](docs/versions.md) · [Roadmap](docs/roadmap.md)
 
 ```mermaid
 graph BT
-	id1[(Notebook)]
-	id2[(Note)] --> id1
-	Link --> id2
-	Url --> id2
-	CodeBlock --> id2
-	Tag --> id2
+    Notebook[(Notebook)]
+    Note[(Note)] --> Notebook
+    Link --> Note
+    Url --> Note
+    CodeBlock --> Note
+    Tag --> Note
 ```
-
-<p align=center>
-  <img src=https://raw.githubusercontent.com/wispsy/pretty-notebook/main/docs/IMG_pnbp.png alt=Pretty-Notebook width=200>
-</p>

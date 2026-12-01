@@ -1,12 +1,12 @@
-# Notebook settings (0.10)
+# Notebook settings
 
-These APIs and commands are available in the development checkout. The released
-0.9 package still uses the legacy configuration described in its release docs.
+Configuration uses the single prettynb namespace. See the
+[namespace guide](package-migration.md) when switching an older installation.
 
 ## Open without initialization
 
 ```python
-from pretty_notebook import Notebook, NotebookSettings
+from prettynb import Notebook, NotebookSettings
 
 nb = Notebook(path="~/notes")
 nb = Notebook.open("~/notes", settings={"NOTE_NESTED": "recurs"})
@@ -42,18 +42,18 @@ raise `SettingsError` without printing their contents. Missing settings use
 defaults quietly; the default discovery mode is `flat`, and no remote API is
 selected until configured.
 
-Without an explicit file selection, `.pnbp/settings.json` or legacy
-`pnbp_settings.json` is loaded. Having both is ambiguous and raises an error.
+Without an explicit file selection, `.prettynb/settings.json` is loaded when present.
 Select a file deliberately with `settings_file="relative/or/absolute.json"`
-or `PNBP_SETTINGS`. An explicitly selected missing file is an error.
+or `PRETTYNB_SETTINGS`. An explicitly selected missing file is an error.
 
-`PNBP_SETTINGS=off` ignores all settings and credential files, while allowing
+`PRETTYNB_SETTINGS=off` ignores all settings and credential files, while allowing
 explicit model/mapping arguments and environment values. An explicit
 `settings_file` argument takes precedence over that environment switch.
 
 `IMG_PATH`, `HTML_PATH`, and `VENV_PATH` accept absolute paths or paths relative
 to the notebook. `NOTE_NESTED` accepts `flat`, `single`, `recurs`, or `all`.
-Every mode excludes `.pnbp/`, `.git/`, `.obsidian/`, and `__pycache__/`.
+Every mode excludes `.prettynb/`, retired `.pnbp/` private state, `.git/`,
+`.obsidian/`, and `__pycache__/`.
 
 ## Markdown backend
 
@@ -67,69 +67,48 @@ for output differences, limits, and publication-plan invalidation.
 ## Explicit initialization and local profiles
 
 ```bash
-pnbp init ~/notes --dry-run
-pnbp init ~/notes
-pnbp init ~/notes --profile work
+prettynb init ~/notes --dry-run
+prettynb init ~/notes
+prettynb init ~/notes --profile work
 ```
 
 Initialization creates the notebook directory if needed, writes portable
-`.pnbp/settings.json` with useful defaults, and explicitly initializes
+`.prettynb/settings.json` with useful defaults, and explicitly initializes
 [stable notebook/note identities](identities.md). It does not move or create a Git
 repository. Repeating initialization preserves existing settings. Dry runs
 validate and return a JSON plan without creating directories or writing state.
 
 Profiles map names to absolute local notebook paths in
-`$XDG_CONFIG_HOME/pnbp/profiles.json` (default `~/.config/pnbp/profiles.json`).
-`PNBP_PROFILES` selects another registry location. Profiles never contain
+`$XDG_CONFIG_HOME/prettynb/profiles.json` (default `~/.config/prettynb/profiles.json`).
+`PRETTYNB_PROFILES` selects another registry location. Profiles never contain
 credentials. Reusing a name for another path fails rather than rebinding it.
 
 ```python
 nb = Notebook.open(profile="work")
 ```
 
-Use `pnbp --profile work ...` or `pnbp --notebook ~/notes ...` to select a notebook
+Use `prettynb --profile work ...` or `prettynb --notebook ~/notes ...` to select a notebook
 for CLI commands. See [note editing and reports](editing.md).
 
-`PNBP_PROFILE=work` selects a profile when no explicit path or `NOTE_PATH` is
+`PRETTYNB_PROFILE=work` selects a profile when no explicit path or `NOTE_PATH` is
 provided. Profile names accept 1–64 letters, digits, underscores, or hyphens,
 starting with a letter or digit.
-
-## Preview and migrate legacy settings
-
-```bash
-pnbp init ~/notes --migrate --dry-run
-pnbp init ~/notes --migrate
-```
-
-Migration validates the legacy object, writes portable settings and any separate
-credential file, and verifies their contents before removing the root legacy
-file. The original bytes remain in `.pnbp/legacy-settings.json`, with private
-permissions. Extension settings survive migration. Repeating migration after
-success reports `unchanged` and preserves the original backup.
-
-Handled write or verification failures remove newly created migration outputs
-and retain the original file. A detected external edit aborts migration. If a
-process is terminated between writes, keep the original and backup, move partial
-new outputs aside, and preview the migration again. Simultaneous old/new settings
-are never silently chosen or overwritten. Backup removal is an explicit user
-choice after verifying the migrated notebook.
 
 ## Credentials and sharing
 
 Use `api_token="..."` for explicit in-memory credentials, `API_TOKEN` in the
-environment, or a local `.pnbp/secrets.json` object containing only `API_TOKEN`.
-Credential precedence is explicit token > environment > separate secret file >
-legacy token. Legacy tokens remain readable for compatibility. Token refresh
+environment, or a local `.prettynb/secrets.json` object containing only `API_TOKEN`.
+Credential precedence is explicit token > environment > separate secret file. Token refresh
 writes only the separate secret file using atomic replacement and mode `0600`;
-it leaves portable and legacy settings unchanged. With settings disabled,
+it leaves portable settings unchanged. With settings disabled,
 refresh updates only the current instance.
 
-Initialization and migration output paths and actions, never setting or token
-values. Do not share the secret file or the legacy backup. Notebook Git commands
-exclude root legacy settings, the new secret file, credential temporary files,
-the legacy backup, and recovery drafts even without `.gitignore` setup. `pnbp init-git-ignore`
-adds matching rules. Portable `.pnbp/settings.json` can be committed deliberately;
-review its local paths and site settings before sharing it.
+Initialization outputs paths and actions, never setting or token values. Do not
+share the secret file. Notebook Git commands exclude secrets, credential
+temporary files, operation journals and recovery drafts even without
+`.gitignore` setup. `prettynb init-git-ignore` adds matching rules. Portable
+`.prettynb/settings.json` can be committed deliberately; review local paths and
+site settings before sharing it.
 
 For an independent server notebook, configure matching `SERVER_NOTEBOOK` and
 `NOTEBOOK_SLUG` values and `ROUTE_MODE="namespaced"`. The default server scope is

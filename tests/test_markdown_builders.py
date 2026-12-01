@@ -5,12 +5,12 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from pretty_notebook.markdown import (
+from prettynb.markdown import (
     BoldText, BulletList, CodeBlock, Document, Heading, Image, ItalicText,
     Link, ListItem, MarkdownText, OrderedList, Paragraph, RendererContext,
     Text, from_component,
 )
-from pretty_notebook.models import components
+from prettynb.models import components
 
 
 def test_nested_builders_are_deterministic_and_immutable():
@@ -61,8 +61,8 @@ def test_invalid_builder_inputs_fail_early(factory):
 
 
 def test_legacy_components_remain_strings_and_have_explicit_adapters(monkeypatch, tmp_path):
-    from pretty_notebook import Notebook
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    from prettynb import Notebook
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     monkeypatch.setenv('NOTE_PATH', str(tmp_path))
     (tmp_path / 'Target.md').write_text('Target.\n')
     link = components.Link(link='Target|Label')
@@ -87,5 +87,5 @@ def test_renderer_protocol_receives_the_same_document_and_context():
 
 def test_import_does_not_load_web_or_validation_frameworks():
     subprocess.run([sys.executable, '-c',
-                    'import sys; import pretty_notebook.markdown; '
+                    'import sys; import prettynb.markdown; '
                     'assert not {"fastapi", "pydantic", "uvicorn"}.intersection(sys.modules)'], check=True)

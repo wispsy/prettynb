@@ -4,10 +4,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from pretty_notebook._internal import http
+from prettynb._internal import http
 from api import publishing_api
-from pretty_notebook import Notebook
-from pretty_notebook._internal import publication_plan as plans
+from prettynb import Notebook
+from prettynb._internal import publication_plan as plans
 
 
 class ClientResponse:
@@ -70,14 +70,14 @@ def inventory(client, auth_headers):
 def test_actual_checked_client_server_hashes_revisions_images_and_noop_retry(notebook, publishing_transport, client, auth_headers, web_storage):
     root = Path(notebook.NOTE_PATH)
     assert notebook.publication_plan()["pages"][0]["action"] == "create"
-    assert not (root / ".pnbp").exists()
+    assert not (root / ".prettynb").exists()
     notebook.post_commits_to_web_api(mode="checked")
     page, = inventory(client, auth_headers)["pages"]
     assert page["source_hash"] == plans.digest((root / "note.md").read_bytes())
     assert page["feature_flags"] == ["code", "mermaid"] and page["revision"] == 1
     assert page["rendered_hash"] == plans.digest(notebook.convert_to_html(notebook.notes["note"]).encode())
     assert (web_storage.images / "photo.png").read_bytes() == (Path(notebook.IMG_PATH) / "photo.png").read_bytes()
-    receipts = json.loads((root / ".pnbp" / "sync.json").read_text())
+    receipts = json.loads((root / ".prettynb" / "sync.json").read_text())
     assert receipts["targets"][notebook.API_BASE]["pages"]["note.html"]["etag"] == page["etag"]
     writes = sum(method in {"PUT", "DELETE"} for method, _ in publishing_transport.calls)
     notebook.post_commits_to_web_api()

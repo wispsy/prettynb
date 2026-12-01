@@ -11,8 +11,8 @@ from api import layout_api, publish_api
 from test_notebook_ownership import writer, create
 from test_permissions import sql
 from main import create_app
-from pretty_notebook._internal import backups
-from pretty_notebook._internal.deployment import DeploySpec, bundle
+from prettynb._internal import backups
+from prettynb._internal.deployment import DeploySpec, bundle
 
 
 def test_verified_restore_retains_all_persistent_behavior(tmp_path, monkeypatch, web_storage,
@@ -46,8 +46,8 @@ def test_verified_restore_retains_all_persistent_behavior(tmp_path, monkeypatch,
         second_id, second_headers = writer(client, current, 'second-writer')
         alpha = create(client, current, 'alpha', writer_id)
         create(client, current, 'beta', second_id)
-        alpha_headers = {**writer_headers, 'X-PNBP-Notebook': 'alpha'}
-        beta_headers = {**second_headers, 'X-PNBP-Notebook': 'beta'}
+        alpha_headers = {**writer_headers, 'X-PRETTYNB-Notebook': 'alpha'}
+        beta_headers = {**second_headers, 'X-PRETTYNB-Notebook': 'beta'}
         for scoped, slug in ((alpha_headers, 'alpha'), (beta_headers, 'beta')):
             assert client.post('/api/publishment', headers=scoped, json={'name': f'n/{slug}/same', 'content': f'Recovered {slug}'}).status_code == 201
             assert client.post('/api/image', headers=scoped, files={'file': ('same.png', image + slug.encode(), 'image/png')}).status_code == 201
@@ -60,11 +60,11 @@ def test_verified_restore_retains_all_persistent_behavior(tmp_path, monkeypatch,
     spec = DeploySpec('a' * 40, 'notes.example.com', checkout=tmp_path / 'checkout', data_dir=original,
                       env_file=tmp_path / 'environment', backup_dir=tmp_path / 'checkpoints',
                       user=pwd.getpwuid(os.getuid()).pw_name)
-    spec.env_file.write_text(bundle(spec)['environment.example'].replace('REPLACE_WITH_A_PRIVATE_RANDOM_SECRET', os.environ['JWT_SECRET']).replace('REPLACE_WITH_A_DIFFERENT_PRIVATE_RANDOM_SECRET', os.environ['PNBP_BOOTSTRAP_TOKEN']))
+    spec.env_file.write_text(bundle(spec)['environment.example'].replace('REPLACE_WITH_A_PRIVATE_RANDOM_SECRET', os.environ['JWT_SECRET']).replace('REPLACE_WITH_A_DIFFERENT_PRIVATE_RANDOM_SECRET', os.environ['PRETTYNB_BOOTSTRAP_TOKEN']))
     spec.env_file.chmod(0o600)
     # The TestClient lifespan has closed; process-manager checks are covered in library tests.
     monkeypatch.setattr(backups, '_require_stopped', lambda *args, **kwargs: None)
-    monkeypatch.setattr(backups, '_code_identity', lambda *args: {'revision': spec.revision, 'version': version('pretty-notebook')})
+    monkeypatch.setattr(backups, '_code_identity', lambda *args: {'revision': spec.revision, 'version': version('prettynb')})
     checkpoint = tmp_path / 'checkpoint'
     backups.backup_site(spec, checkpoint, apply=True)
     result = backups.restore_site(spec, checkpoint, tmp_path / 'recovered', apply=True)
@@ -86,13 +86,13 @@ def test_verified_restore_retains_all_persistent_behavior(tmp_path, monkeypatch,
         assert client.get('/static/imgs/n/alpha/same.png').content == image + b'alpha'
         assert client.get('/static/imgs/n/beta/same.png').content == image + b'beta'
         assert client.get('/api/publishing/inventory', headers=beta_headers).status_code == 403
-        assert client.get('/api/publishing/inventory', headers={**writer_headers, 'X-PNBP-Notebook': 'beta'}).status_code == 403
-        script_headers = {'Authorization': 'Bearer ' + script, 'X-PNBP-Notebook': 'alpha'}
+        assert client.get('/api/publishing/inventory', headers={**writer_headers, 'X-PRETTYNB-Notebook': 'beta'}).status_code == 403
+        script_headers = {'Authorization': 'Bearer ' + script, 'X-PRETTYNB-Notebook': 'alpha'}
         inventory = client.get('/api/publishing/inventory', headers=script_headers).json()
         assert inventory['notebook_id'] == alpha['id']
         assert [entry['pub_name'] for entry in inventory['pages']] == ['n/alpha/same.html']
         assert len(client.get('/api/logs', headers=script_headers).json()) == log_count
-        assert client.get('/api/publishing/inventory', headers={'Authorization': 'Bearer ' + revoked_script, 'X-PNBP-Notebook': 'alpha'}).status_code == 401
+        assert client.get('/api/publishing/inventory', headers={'Authorization': 'Bearer ' + revoked_script, 'X-PRETTYNB-Notebook': 'alpha'}).status_code == 401
         assert client.delete('/api/publishment/n/beta/same.html', headers=script_headers).status_code == 409
         assert client.post('/api/publishment', headers=script_headers, json={'name': 'n/alpha/same', 'content': 'Updated after restore'}).status_code == 201
         assert 'Updated after restore' in client.get('/n/alpha/same').text

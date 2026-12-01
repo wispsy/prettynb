@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import aiofiles
 from pydantic import BaseModel, Field, field_validator
 from web_config import SETTINGS_PATH
-from pretty_notebook.appearance import validate_appearance
+from prettynb.appearance import validate_appearance
 
 from .atomic_io import atomic_write_text
 
@@ -18,7 +18,7 @@ WEB_SETTINGS_PATH = SETTINGS_PATH
 STYLE_NAME = re.compile(r"[A-Za-z0-9_-]+\Z")
 
 
-class PNBPWebLayout(BaseModel):
+class PRETTYNBWebLayout(BaseModel):
     """Validated owner-controlled presentation settings."""
 
     NAV_BRAND: str = Field(max_length=10_000)
@@ -111,7 +111,7 @@ async def render_nav(pages: dict, prefix=""):
 async def get_layout_content(prefix=""):
     """Read, validate, and prepare presentation settings for rendering."""
     async with aiofiles.open(WEB_SETTINGS_PATH, mode="r") as f:
-        settings = PNBPWebLayout.model_validate_json(await f.read()).model_dump()
+        settings = PRETTYNBWebLayout.model_validate_json(await f.read()).model_dump()
         settings["APPEARANCE"] = validate_appearance(settings["APPEARANCE"])
         settings["NAV_PAGES"] = await render_nav(settings["NAV_PAGES"], prefix)
 
@@ -149,7 +149,7 @@ async def update_layout(
     return lout
 
 
-async def layout_post(lout_in: PNBPWebLayout, request: Request):
+async def layout_post(lout_in: PRETTYNBWebLayout, request: Request):
     """Post Layout"""
     try:
         request.app.state.assets.validate_layout(lout_in.model_dump())

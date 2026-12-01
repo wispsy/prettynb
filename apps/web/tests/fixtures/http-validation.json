@@ -1,5 +1,5 @@
 {
-  "baseline": "pretty-notebook v0.12.0 HTTP profile; FastAPI 0.139.0 / Starlette 1.3.1",
+  "baseline": "prettynb v0.12.0 HTTP profile; FastAPI 0.139.0 / Starlette 1.3.1",
   "groups": {
     "publishing-false": [
       {

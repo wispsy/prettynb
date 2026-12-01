@@ -23,7 +23,7 @@ def test_fixed_and_plain_pages_do_not_include_highlight_assets_or_code_tools(cli
 
 @pytest.mark.parametrize('mode', ['local', 'cdn'])
 def test_code_publications_pass_only_reviewed_conditional_assets(client, auth_headers, monkeypatch, mode):
-    monkeypatch.setenv('PNBP_ASSET_MODE', mode)
+    monkeypatch.setenv('PRETTYNB_ASSET_MODE', mode)
     # Resolve the same reviewed assets under the selected policy.
     client.app.state.assets.mode = mode
     publish(client, auth_headers, 'code', '<pre><code class="language-python">  print(&quot;☃&quot;)\n</code></pre>')
@@ -47,7 +47,7 @@ def test_legacy_plain_and_code_pages_use_detection_without_global_highlighting(c
 
 
 def test_highlighting_can_be_disabled_without_hiding_source_or_copy_controls(web_storage, monkeypatch):
-    monkeypatch.setenv('PNBP_CODE_HIGHLIGHT', 'off')
+    monkeypatch.setenv('PRETTYNB_CODE_HIGHLIGHT', 'off')
     (web_storage.pages / 'code.html').write_text('<pre><code class="language-python">print(1)\n</code></pre>')
     with TestClient(create_app(db_url='sqlite://:memory:')) as client:
         page = client.get('/code')
@@ -57,6 +57,6 @@ def test_highlighting_can_be_disabled_without_hiding_source_or_copy_controls(web
 
 
 def test_invalid_highlighting_policy_is_rejected(web_storage, monkeypatch):
-    monkeypatch.setenv('PNBP_CODE_HIGHLIGHT', 'sometimes')
-    with pytest.raises(RuntimeError, match='PNBP_CODE_HIGHLIGHT'):
+    monkeypatch.setenv('PRETTYNB_CODE_HIGHLIGHT', 'sometimes')
+    with pytest.raises(RuntimeError, match='PRETTYNB_CODE_HIGHLIGHT'):
         create_app(db_url='sqlite://:memory:')

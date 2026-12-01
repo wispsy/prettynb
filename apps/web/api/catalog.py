@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
-from pretty_notebook._internal.routes import validate_route
+from prettynb._internal.routes import validate_route
 
 from tortoise import connections
 from tortoise.transactions import in_transaction
@@ -20,23 +20,23 @@ DIGEST_PATTERN = re.compile(r"[a-f0-9]{64}\Z")
 LEGACY_PAGE_PREFIX = "{% extends 'shared/layout.html' %}\n\n{% block content %}\n\n"
 LEGACY_PAGE_SUFFIX = "\n\n{% endblock %}"
 CATALOG_SCHEMA = (
-    """CREATE TABLE pnbp_notebooks (
+    """CREATE TABLE prettynb_notebooks (
         slot TEXT PRIMARY KEY CHECK (slot = 'default'),
         id TEXT NOT NULL UNIQUE
     )""",
-    """CREATE TABLE pnbp_notes (
+    """CREATE TABLE prettynb_notes (
         id TEXT PRIMARY KEY,
-        notebook_id TEXT NOT NULL REFERENCES pnbp_notebooks(id),
+        notebook_id TEXT NOT NULL REFERENCES prettynb_notebooks(id),
         canonical_route TEXT NOT NULL UNIQUE,
         aliases TEXT NOT NULL DEFAULT '[]',
         title TEXT NOT NULL,
         visibility TEXT NOT NULL CHECK (visibility IN ('public', 'deleted')),
         current_revision INTEGER NOT NULL CHECK (current_revision >= 1),
-        FOREIGN KEY (id, current_revision) REFERENCES pnbp_revisions(note_id, revision)
+        FOREIGN KEY (id, current_revision) REFERENCES prettynb_revisions(note_id, revision)
             DEFERRABLE INITIALLY DEFERRED
     )""",
-    """CREATE TABLE pnbp_revisions (
-        note_id TEXT NOT NULL REFERENCES pnbp_notes(id),
+    """CREATE TABLE prettynb_revisions (
+        note_id TEXT NOT NULL REFERENCES prettynb_notes(id),
         revision INTEGER NOT NULL CHECK (revision >= 1),
         body_hash TEXT NOT NULL,
         source_hash TEXT,
@@ -168,14 +168,14 @@ class PublicationStore:
     async def start(self):
         async with self.lock:
             async with in_transaction() as transaction:
-                await transaction.execute_query("INSERT OR IGNORE INTO pnbp_notebooks (slot, id) VALUES ('default', ?)", [str(uuid4())])
-                rows = await transaction.execute_query_dict("SELECT id FROM pnbp_notebooks WHERE slot='default'")
+                await transaction.execute_query("INSERT OR IGNORE INTO prettynb_notebooks (slot, id) VALUES ('default', ?)", [str(uuid4())])
+                rows = await transaction.execute_query_dict("SELECT id FROM prettynb_notebooks WHERE slot='default'")
                 self.notebook_id = rows[0]["id"]
             await self._import_legacy()
 
     async def _note(self, name, *, connection=None):
         connection = connection or connections.get("default")
-        rows = await connection.execute_query_dict("SELECT * FROM pnbp_notes WHERE canonical_route=?", ["/" + name])
+        rows = await connection.execute_query_dict("SELECT * FROM prettynb_notes WHERE canonical_route=?", ["/" + name])
         return rows[0] if rows else None
 
     def _legacy(self, name):
@@ -196,14 +196,14 @@ class PublicationStore:
 
     async def _revision(self, transaction, note_id, revision, digest, body, published_at):
         await transaction.execute_query(
-            "INSERT INTO pnbp_revisions (note_id, revision, body_hash, source_hash, rendered_hash, renderer_fingerprint, feature_flags, published_at) VALUES (?, ?, ?, NULL, ?, NULL, ?, ?)",
+            "INSERT INTO prettynb_revisions (note_id, revision, body_hash, source_hash, rendered_hash, renderer_fingerprint, feature_flags, published_at) VALUES (?, ?, ?, NULL, ?, NULL, ?, ?)",
             [note_id, revision, digest, digest, json.dumps(feature_flags(body)), published_at],
         )
 
     async def _create(self, transaction, name, bodies, *, visibility="public"):
         note_id = str(uuid4())
         await transaction.execute_query(
-            "INSERT INTO pnbp_notes (id, notebook_id, canonical_route, title, visibility, current_revision) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO prettynb_notes (id, notebook_id, canonical_route, title, visibility, current_revision) VALUES (?, ?, ?, ?, ?, ?)",
             [note_id, self.notebook_id, "/" + name, name, visibility, len(bodies)],
         )
         for revision, (digest, body, stamp) in enumerate(bodies, start=1):
@@ -211,7 +211,7 @@ class PublicationStore:
         return note_id
 
     async def _import_legacy(self):
-        rows = await connections.get("default").execute_query_dict("SELECT canonical_route, aliases FROM pnbp_notes")
+        rows = await connections.get("default").execute_query_dict("SELECT canonical_route, aliases FROM prettynb_notes")
         known = {route for row in rows for route in (row["canonical_route"], *json.loads(row["aliases"]))}
         imports = []
         for path in sorted(self.pages.iterdir()):
@@ -246,7 +246,7 @@ class PublicationStore:
             if note["canonical_route"] != route:
                 claimed.add(note["canonical_route"])
         claimed.discard(route)
-        rows = await connections.get("default").execute_query_dict("SELECT id, canonical_route, aliases FROM pnbp_notes")
+        rows = await connections.get("default").execute_query_dict("SELECT id, canonical_route, aliases FROM prettynb_notes")
         known = set()
         for row in rows:
             owned = {row["canonical_route"], *json.loads(row["aliases"])}
@@ -318,15 +318,15 @@ class PublicationStore:
                 revision = note["current_revision"] + 1
                 digest, body, stamp = bodies[-1]
                 await self._revision(transaction, note["id"], revision, digest, body, stamp)
-                await transaction.execute_query("UPDATE pnbp_notes SET current_revision=?, visibility='public' WHERE id=?", [revision, note["id"]])
+                await transaction.execute_query("UPDATE prettynb_notes SET current_revision=?, visibility='public' WHERE id=?", [revision, note["id"]])
             if title is not None or aliases is not None:
                 await transaction.execute_query(
-                    "UPDATE pnbp_notes SET canonical_route=?, title=?, aliases=? WHERE id=?",
+                    "UPDATE prettynb_notes SET canonical_route=?, title=?, aliases=? WHERE id=?",
                     ["/" + name, title if title is not None else note["title"] if note else name, json.dumps(aliases or []), note_id],
                 )
             if checked:
                 await transaction.execute_query(
-                    "UPDATE pnbp_revisions SET source_hash=?, renderer_fingerprint=? WHERE note_id=? AND revision=(SELECT current_revision FROM pnbp_notes WHERE id=?)",
+                    "UPDATE prettynb_revisions SET source_hash=?, renderer_fingerprint=? WHERE note_id=? AND revision=(SELECT current_revision FROM prettynb_notes WHERE id=?)",
                     [source_hash, renderer_fingerprint, note_id, note_id],
                 )
             return await self._note(name, connection=transaction)
@@ -334,7 +334,7 @@ class PublicationStore:
     async def resolve(self, name):
         validate_route("/" + name, allow_namespace=True)
         rows = await connections.get("default").execute_query_dict(
-            "SELECT * FROM pnbp_notes WHERE canonical_route=? OR EXISTS (SELECT 1 FROM json_each(aliases) WHERE value=?)",
+            "SELECT * FROM prettynb_notes WHERE canonical_route=? OR EXISTS (SELECT 1 FROM json_each(aliases) WHERE value=?)",
             ["/" + name, "/" + name],
         )
         if len(rows) > 1:
@@ -353,7 +353,7 @@ class PublicationStore:
             return {"body": legacy[0], "feature_flags": [], "legacy": True} if legacy else None
         if note["visibility"] != "public":
             return None
-        rows = await connections.get("default").execute_query_dict("SELECT body_hash, feature_flags, source_hash, renderer_fingerprint FROM pnbp_revisions WHERE note_id=? AND revision=?", [note["id"], note["current_revision"]])
+        rows = await connections.get("default").execute_query_dict("SELECT body_hash, feature_flags, source_hash, renderer_fingerprint FROM prettynb_revisions WHERE note_id=? AND revision=?", [note["id"], note["current_revision"]])
         if not rows:
             raise RuntimeError("Publication head has no revision; restore a verified backup.")
         row = rows[0]
@@ -362,7 +362,7 @@ class PublicationStore:
                 "legacy": row["source_hash"] is None or row["renderer_fingerprint"] is None}
 
     async def inventory(self, *, detailed=False):
-        rows = await connections.get("default").execute_query_dict("SELECT n.*, r.source_hash, r.rendered_hash, r.renderer_fingerprint, r.feature_flags, r.published_at FROM pnbp_notes n JOIN pnbp_revisions r ON n.id=r.note_id AND n.current_revision=r.revision ORDER BY n.canonical_route")
+        rows = await connections.get("default").execute_query_dict("SELECT n.*, r.source_hash, r.rendered_hash, r.renderer_fingerprint, r.feature_flags, r.published_at FROM prettynb_notes n JOIN prettynb_revisions r ON n.id=r.note_id AND n.current_revision=r.revision ORDER BY n.canonical_route")
         result, known = [], {route for row in rows for route in (row["canonical_route"], *json.loads(row["aliases"]))}
         for row in rows:
             if row["visibility"] == "public":
@@ -388,7 +388,7 @@ class PublicationStore:
                 async with in_transaction() as transaction:
                     note = await self._note(name, connection=transaction)
                     check_revision(note, expected_etag)
-                    await transaction.execute_query("UPDATE pnbp_notes SET visibility='deleted' WHERE id=?", [note["id"]])
+                    await transaction.execute_query("UPDATE prettynb_notes SET visibility='deleted' WHERE id=?", [note["id"]])
                 return True
             note = await self._note(name)
             if note and note["visibility"] == "deleted":
@@ -402,7 +402,7 @@ class PublicationStore:
                 async with in_transaction() as transaction:
                     await self._create(transaction, name, [(digest, body, stamp)], visibility="deleted")
             else:
-                await connections.get("default").execute_query("UPDATE pnbp_notes SET visibility='deleted' WHERE id=?", [note["id"]])
+                await connections.get("default").execute_query("UPDATE prettynb_notes SET visibility='deleted' WHERE id=?", [note["id"]])
             return True
 
     async def collect_orphans(self, *, dry_run=True, limit=200):
@@ -410,7 +410,7 @@ class PublicationStore:
         if type(limit) is not int or not 1 <= limit <= 200:
             raise ValueError("Orphan collection limit must be 1-200.")
         async with self.lock:
-            rows = await connections.get("default").execute_query_dict("SELECT DISTINCT body_hash FROM pnbp_revisions")
+            rows = await connections.get("default").execute_query_dict("SELECT DISTINCT body_hash FROM prettynb_revisions")
             referenced = {row["body_hash"] for row in rows}
             for digest in referenced:
                 blob_path(self.blobs, digest)

@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook.commands.code import _extract_all_code_blocks, _extract_code_blocks
+from prettynb import Notebook
+from prettynb.commands.code import _extract_all_code_blocks, _extract_code_blocks
 
 
 @pytest.fixture
@@ -11,7 +11,7 @@ def note_root(monkeypatch, tmp_path):
 	note_path = tmp_path / "notes"
 	note_path.mkdir()
 	monkeypatch.setenv("NOTE_PATH", str(note_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return note_path
 
 

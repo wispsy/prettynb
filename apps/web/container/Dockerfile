@@ -9,7 +9,7 @@ RUN python -m pip install --require-hashes --only-binary=:all: -r requirements-s
     && python -m pip install --require-hashes --no-build-isolation -r requirements-storage.lock
 
 COPY pyproject.toml LICENSE /app/
-COPY docs/pnbp.md /app/docs/pnbp.md
+COPY docs/prettynb.md /app/docs/prettynb.md
 COPY src /app/src
 RUN python -m pip install --no-deps --no-build-isolation . && python -m pip check
 
@@ -22,15 +22,15 @@ COPY apps/web/main.py apps/web/expose_web.py apps/web/native_requests.py apps/we
 COPY apps/web/container/start.py apps/web/container/healthcheck.py /app/web/container/
 RUN cd /app/web && python install_assets.py --check
 
-ARG PNBP_REVISION
-RUN python -c 'import os,re; revision=os.environ["PNBP_REVISION"]; assert re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision); open("/app/revision", "w").write(revision+"\n")'
-LABEL org.opencontainers.image.source="https://github.com/wispsy/pretty-notebook" \
-      org.opencontainers.image.revision=$PNBP_REVISION
+ARG PRETTYNB_REVISION
+RUN python -c 'import os,re; revision=os.environ["PRETTYNB_REVISION"]; assert re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision); open("/app/revision", "w").write(revision+"\n")'
+LABEL org.opencontainers.image.source="https://github.com/wispsy/prettynb" \
+      org.opencontainers.image.revision=$PRETTYNB_REVISION
 
 RUN groupadd --gid 10001 notebook && useradd --uid 10001 --gid 10001 --no-create-home notebook \
-    && install -d -o 10001 -g 10001 -m 0700 /var/lib/pretty-notebook
+    && install -d -o 10001 -g 10001 -m 0700 /var/lib/prettynb
 USER 10001:10001
 WORKDIR /app/web
-ENV PNBP_DATA_DIR=/var/lib/pretty-notebook PNBP_ASSET_MODE=local PNBP_PORT=8000 PNBP_WORKERS=4
+ENV PRETTYNB_DATA_DIR=/var/lib/prettynb PRETTYNB_ASSET_MODE=local PRETTYNB_PORT=8000 PRETTYNB_WORKERS=4
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 CMD ["python", "/app/web/container/healthcheck.py"]
 ENTRYPOINT ["python", "/app/web/container/start.py"]

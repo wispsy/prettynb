@@ -7,7 +7,7 @@
     style.href = options["highlightStyle" + mode] || options.highlightStyle;
     style.integrity = options["highlightIntegrity" + mode] || options.highlightStyleIntegrity;
   }
-  if (window.pnbpCodeTools) { window.pnbpCodeTools.render(); return; }
+  if (window.prettynbCodeTools) { window.prettynbCodeTools.render(); return; }
   const states = new WeakMap();
   let libraryPromise = null;
   let running = null;
@@ -45,7 +45,7 @@
     button.className = "button button-secondary";
     button.type = "button";
     button.textContent = "Copy code";
-    do { status.id = `pnbp-code-status-${++counter}`; }
+    do { status.id = `prettynb-code-status-${++counter}`; }
     while (document.getElementById(status.id));
     status.className = "visually-hidden";
     status.setAttribute("role", "status");
@@ -82,7 +82,7 @@
       const style = document.createElement("link");
       style.rel = "stylesheet";
       preferredStyle(style);
-      document.addEventListener("pnbp:appearance", () => preferredStyle(style));
+      document.addEventListener("prettynb:appearance", () => preferredStyle(style));
       style.crossOrigin = "anonymous";
       document.head.appendChild(style);
       libraryPromise = new Promise((resolve, reject) => {
@@ -154,9 +154,9 @@
     }
     return running;
   }
-  window.pnbpCodeTools = { render };
+  window.prettynbCodeTools = { render };
   window.addEventListener("pageshow", render);
-  document.addEventListener("pnbp:content", render);
+  document.addEventListener("prettynb:content", render);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render, { once: true });
   else render();
 })();

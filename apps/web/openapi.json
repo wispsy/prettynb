@@ -947,7 +947,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PNBPWebLayout"
+                "$ref": "#/components/schemas/PRETTYNBWebLayout"
               }
             }
           },
@@ -959,7 +959,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PNBPWebLayout"
+                  "$ref": "#/components/schemas/PRETTYNBWebLayout"
                 }
               }
             }
@@ -1415,7 +1415,7 @@
         ],
         "title": "NotebookInput"
       },
-      "PNBPWebLayout": {
+      "PRETTYNBWebLayout": {
         "properties": {
           "NAV_BRAND": {
             "type": "string",
@@ -1506,7 +1506,7 @@
           "merm_light",
           "merm_dark"
         ],
-        "title": "PNBPWebLayout",
+        "title": "PRETTYNBWebLayout",
         "description": "Validated owner-controlled presentation settings."
       },
       "PasswordInput": {

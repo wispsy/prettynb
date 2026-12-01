@@ -1,30 +1,28 @@
-"""Exercise an installed release with fresh or legacy synthetic notebook data."""
+"""Exercise an installed release with fresh synthetic notebook data."""
 
 import argparse
-from importlib.metadata import version
+from importlib.metadata import distribution, version
+from importlib.util import find_spec
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import pnbp
-from pretty_notebook import Notebook
-from pretty_notebook.settings import initialize_notebook
+from prettynb import Notebook
+from prettynb.settings import initialize_notebook
 
 
 def exercise(root, expected_version):
-    assert version("pretty-notebook") == expected_version
-    assert pnbp.Notebook is Notebook
+    assert version("prettynb") == expected_version
+    assert all(find_spec(name) is None for name in ("pnbp", "pretty_notebook"))
+    assert [(entry.name, entry.value) for entry in distribution("prettynb").entry_points] == [("prettynb", "prettynb.cli:cli")]
     if not (root / "first.md").exists():
         (root / "first.md").write_text("# Overview\n\nA café idea. #public #work\n", encoding="utf-8")
         (root / "index.md").write_text("# Index\n\n[[first#overview]] #public #work\n", encoding="utf-8")
-    legacy = root / "pnbp_settings.json"
-    if not legacy.exists():
-        legacy.write_text(json.dumps({"NOTE_PATH": str(root), "NOTE_NESTED": "all"}))
     before = {path.name: path.read_bytes() for path in root.iterdir() if path.is_file()}
-    initialize_notebook(root, migrate=True, dry_run=True)
+    initialize_notebook(root, dry_run=True)
     assert before == {path.name: path.read_bytes() for path in root.iterdir() if path.is_file()}
-    initialize_notebook(root, migrate=True)
-    assert (root / ".pnbp/legacy-settings.json").read_bytes() == before[legacy.name]
+    initialize_notebook(root)
+    assert (root / ".prettynb/settings.json").is_file()
     nb = Notebook.open(root, settings={"NOTE_NESTED": "all", "HTML_PATH": "html", "ROUTE_MODE": "flat"})
     nb.initialize_identities()
     note = nb.get("first", fuzzy=False)
@@ -47,7 +45,7 @@ def exercise(root, expected_version):
     assert hierarchical.search("café", tags=("work",))
     hierarchical.write_commits_to_local_html()
     assert (root / "html/guides/deep.html").is_file()
-    print(json.dumps({"version": expected_version, "settings_migration": "passed", "pending_save": "passed",
+    print(json.dumps({"version": expected_version, "settings_initialization": "passed", "pending_save": "passed",
                       "identity_rename_backlinks": "passed", "flat_to_hierarchical": "passed",
                       "search_navigation": "passed", "local_publication": "passed"}))
 

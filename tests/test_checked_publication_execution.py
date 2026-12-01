@@ -5,12 +5,12 @@ from stat import S_IMODE
 from uuid import uuid4
 
 import pytest
-from pretty_notebook._internal import http
+from prettynb._internal import http
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook
-from pretty_notebook._internal import publication_plan as plans, publication_state as state
-from pretty_notebook.cli import cli
+from prettynb import Notebook
+from prettynb._internal import publication_plan as plans, publication_state as state
+from prettynb.cli import cli
 
 SERVER_ID = "a02a9862-f303-41b8-baa0-ef6c1eb04e3f"
 
@@ -117,7 +117,7 @@ def remote(monkeypatch):
 
 
 def receipt_path(local):
-    return Path(local.NOTE_PATH) / ".pnbp" / "sync.json"
+    return Path(local.NOTE_PATH) / ".prettynb" / "sync.json"
 
 
 def test_checked_execution_persists_private_receipts_and_retries_skip_matching_content(local, remote):
@@ -271,7 +271,7 @@ def test_changed_corrupt_or_symlinked_receipts_fail_before_remote_writes(local, 
 def test_checked_cli_preview_and_execution_report_conflicts_with_nonzero_exit(local, remote, monkeypatch):
     monkeypatch.setenv("NOTE_PATH", local.NOTE_PATH)
     monkeypatch.setenv("API_BASE", local.API_BASE)
-    monkeypatch.setenv("PNBP_SETTINGS", "off")
+    monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
     preview = CliRunner().invoke(cli, ["commit-stage", "--json", "--mode", "checked", "--prune"])
     assert preview.exit_code == 0 and json.loads(preview.output)["mode"] == "revision-1"
     assert not receipt_path(local).exists()

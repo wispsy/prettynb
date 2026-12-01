@@ -2,8 +2,8 @@ from xml.etree import ElementTree
 
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook._internal.icons import render_icon, replace_legacy_icons
+from prettynb import Notebook
+from prettynb._internal.icons import render_icon, replace_legacy_icons
 
 
 @pytest.mark.parametrize('name', ['sun', 'moon', 'book', 'globe', 'external'])
@@ -46,7 +46,7 @@ def test_legacy_icon_display_keeps_literal_code_and_unknown_markup():
 
 def test_generated_external_links_use_svg_without_touching_literal_code(monkeypatch, tmp_path):
     monkeypatch.setenv('NOTE_PATH', str(tmp_path))
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     (tmp_path / 'note.md').write_text('[Example](https://example.com)\n\n```text\n[[note]] #tag\n```\n')
     notebook = Notebook()
     rendered = notebook.convert_to_html(notebook.notes['note'])

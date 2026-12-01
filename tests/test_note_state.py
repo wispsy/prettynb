@@ -1,14 +1,14 @@
 import pytest
 
-from pretty_notebook.commands.correct import _collect_unlinked_mentions
-from pretty_notebook.commands.pprint import get_rich_note
-from pretty_notebook import Notebook
+from prettynb.commands.correct import _collect_unlinked_mentions
+from prettynb.commands.pprint import get_rich_note
+from prettynb import Notebook
 
 
 @pytest.fixture
 def notebook(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	monkeypatch.setenv("HTML_PATH", str(tmp_path / "html"))
 	(tmp_path / "alpha.md").write_text("A beta mention.\n", encoding="utf-8")
 	(tmp_path / "beta.md").write_text("Beta body.\n", encoding="utf-8")

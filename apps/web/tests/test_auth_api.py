@@ -34,7 +34,7 @@ def test_create_user_redacts_authentication_secrets(
     "headers",
     [
         {},
-        {"X-PNBP-Bootstrap-Token": "incorrect-bootstrap-token-value"},
+        {"X-PRETTYNB-Bootstrap-Token": "incorrect-bootstrap-token-value"},
     ],
 )
 def test_initial_owner_requires_bootstrap_secret(client, root_credentials, headers):

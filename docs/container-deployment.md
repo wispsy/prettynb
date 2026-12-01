@@ -12,9 +12,9 @@ this profile.
 Choose a reviewed full commit SHA and dedicated host paths:
 
 ```bash
-pnbp deploy plan --profile container --domain notes.example.com \
+prettynb deploy plan --profile container --domain notes.example.com \
   --revision FULL_COMMIT_SHA
-pnbp deploy init --profile container --domain notes.example.com \
+prettynb deploy init --profile container --domain notes.example.com \
   --revision FULL_COMMIT_SHA --output ./container-plan
 ```
 
@@ -39,12 +39,12 @@ setup never changes its ownership or contents.
 
 Copy the environment template to the chosen private environment file with mode
 0600. Set distinct random JWT and bootstrap secrets of at least 32 UTF-8 bytes.
-The internal data path stays `/var/lib/pretty-notebook`, even when `--data-dir`
+The internal data path stays `/var/lib/prettynb`, even when `--data-dir`
 selects another host directory. Keep the private environment outside the checkout.
 Compose reads values in raw mode, preserving literal dollar signs in secrets.
 
 ```bash
-pnbp deploy check --profile container --domain notes.example.com \
+prettynb deploy check --profile container --domain notes.example.com \
   --revision FULL_COMMIT_SHA --require-bootstrap
 docker compose --file ./container-plan/compose.json config --quiet
 docker compose --file ./container-plan/compose.json up --detach --no-build --pull never
@@ -56,13 +56,13 @@ state. Linux host networking lets Gunicorn bind only to host loopback and trust
 the existing loopback TLS proxy. Review/install the generated nginx configuration
 with your existing certificate, test it, and reload nginx explicitly.
 
-Check Docker health and `pnbp deploy check --profile container ... --health`.
+Check Docker health and `prettynb deploy check --profile container ... --health`.
 [Claim the owner](web.md#claim-the-initial-owner) explicitly. Remove the bootstrap token
 from the environment and recreate the container after claiming it.
 
 ## Upgrade and recover
 
-Generate `pnbp deploy upgrade --profile container` for the new full SHA into a new
+Generate `prettynb deploy upgrade --profile container` for the new full SHA into a new
 bundle directory. Build the new image before stopping the running service.
 Use the [verified recovery commands](backups.md) with `--profile container`.
 Record the old image ID/revision and back up the complete stopped state,

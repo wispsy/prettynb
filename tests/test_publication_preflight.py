@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook.models.components import Link
+from prettynb import Notebook
+from prettynb.models.components import Link
 
 
 class FakeResponse:
@@ -31,7 +31,7 @@ def publication_root(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(note_path))
 	monkeypatch.setenv("IMG_PATH", str(image_path))
 	monkeypatch.setenv("HTML_PATH", str(html_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return note_path, image_path, html_path
 
 
@@ -65,7 +65,7 @@ def test_remote_publication_rejects_duplicate_slug_before_request(
 	def unexpected_request(*args, **kwargs):
 		raise AssertionError("publication preflight must run before HTTP requests")
 
-	monkeypatch.setattr("pnbp.models.notebook.http.get", unexpected_request)
+	monkeypatch.setattr("prettynb.models.notebook.http.get", unexpected_request)
 
 	with pytest.raises(ValueError, match="duplicate publication slug"):
 		notebook.post_commits_to_web_api(stage_only=True)
@@ -102,7 +102,7 @@ def test_remote_publication_rejects_escaping_image_before_request(
 	def unexpected_request(*args, **kwargs):
 		raise AssertionError("image preflight must run before HTTP requests")
 
-	monkeypatch.setattr("pnbp.models.notebook.http.get", unexpected_request)
+	monkeypatch.setattr("prettynb.models.notebook.http.get", unexpected_request)
 
 	with pytest.raises(ValueError, match="image path"):
 		notebook.post_commits_to_web_api(stage_only=True)
@@ -123,7 +123,7 @@ def test_image_upload_uses_explicit_multipart_metadata_and_closes_file(
 	uploaded_files = []
 
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.get",
+		"prettynb.models.notebook.http.get",
 		lambda *args, **kwargs: FakeResponse(),
 	)
 
@@ -137,7 +137,7 @@ def test_image_upload_uses_explicit_multipart_metadata_and_closes_file(
 			uploaded_files.append(file_object)
 		return FakeResponse()
 
-	monkeypatch.setattr("pnbp.models.notebook.http.post", record_post)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", record_post)
 
 	notebook.post_commits_to_web_api(mode="legacy")
 

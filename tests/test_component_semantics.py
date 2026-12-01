@@ -1,7 +1,7 @@
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook.models.components import CodeBlock, Link, Tag, Url
+from prettynb import Notebook
+from prettynb.models.components import CodeBlock, Link, Tag, Url
 
 
 def test_component_instances_have_stable_types_and_string_equality():
@@ -39,7 +39,7 @@ def test_explicit_matching_is_separate_from_equality():
 @pytest.fixture
 def note(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	(tmp_path / "alpha.md").write_text(
 		"#first #second\n[[Target#Section]] and [[Other|Label]]\n",
 		encoding="utf-8",

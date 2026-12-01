@@ -44,4 +44,4 @@ The release workflow verifies core regressions, canonical and compatibility
 metadata, installed distributions and the notebook upgrade/publish exercise
 before uploading its exact artifacts. Existing main CI also covers web protocol,
 worker and container acceptance. Registry file hashes and fresh installation
-receipts are recorded in [REL-12](https://github.com/wispsy/pretty-notebook/issues/206).
+receipts are recorded in [REL-12](https://github.com/wispsy/prettynb/issues/206).

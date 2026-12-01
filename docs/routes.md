@@ -45,7 +45,7 @@ and rejects another page's canonical route or aliases before writing blobs.
 Deleting the canonical publication also disables all its aliases. Existing
 legacy HTML originals remain untouched and do not reappear after restart.
 
-Set `PNBP_URL_PREFIX=/notes` before starting a server behind a prefix-stripping
+Set `PRETTYNB_URL_PREFIX=/notes` before starting a server behind a prefix-stripping
 proxy (or configure the equivalent ASGI root path). Use the same `URL_PREFIX`
 in notebook settings and include `/notes` in `API_BASE`. Navigation settings
 store application-relative paths; fixed routes, forms, asset URLs, theme cookies,

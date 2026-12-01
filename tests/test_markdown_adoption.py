@@ -7,10 +7,10 @@ from pathlib import Path
 import parse_md
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook._internal import publication_plan, rendering
-from pretty_notebook.markdown import Document, Paragraph, RendererContext, SourceSpan, parse_notebook, render_notebook
-from pretty_notebook.markdown.nodes import NotebookLink
+from prettynb import Notebook
+from prettynb._internal import publication_plan, rendering
+from prettynb.markdown import Document, Paragraph, RendererContext, SourceSpan, parse_notebook, render_notebook
+from prettynb.markdown.nodes import NotebookLink
 
 
 def test_shared_values_and_compatibility_document_preserve_source_spans():
@@ -35,12 +35,12 @@ def test_notebook_policy_keeps_images_external_links_and_nested_footnotes():
     assert 'rel="nofollow" target="_blank"' in result
     assert 'class="footnote-ref"' in result and 'detail' in result
     assert "class=\"img-fluid\" src='/static/imgs/image.png'" in result
-    assert 'data-pnbp-external' not in result
+    assert 'data-prettynb-external' not in result
     assert before == (document.to_markdown(), document.children)
 
 
 def test_reused_context_observes_current_routing_and_publication_policy(tmp_path, monkeypatch):
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     (tmp_path/'Target.md').write_text('#public\n# Heading\n')
     nb = Notebook(tmp_path)
     nb.PUB_LNK_ONLY = True
@@ -54,7 +54,7 @@ def test_reused_context_observes_current_routing_and_publication_policy(tmp_path
 
 
 def test_parser_version_and_installed_sources_are_in_publication_fingerprints(tmp_path, monkeypatch):
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     nb = Notebook(tmp_path)
     initial = publication_plan.renderer_fingerprint(nb)
     identity = rendering.backend_identity(nb)['engine']

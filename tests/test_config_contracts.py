@@ -3,15 +3,16 @@ from stat import S_IMODE
 
 from cli_runner import CliRunner
 
-import pretty_notebook.cli as cli_module
-from pretty_notebook import Notebook
-from pretty_notebook.cli import cli
+import prettynb.cli as cli_module
+from prettynb import Notebook
+from prettynb.cli import cli
 
 
 def test_settings_off_ignores_existing_settings_file(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
-	(tmp_path / "pnbp_settings.json").write_text(
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
+	(tmp_path / ".prettynb").mkdir()
+	(tmp_path / ".prettynb" / "settings.json").write_text(
 		json.dumps(
 			{
 				"API_BASE": "https://remote.example",
@@ -32,7 +33,7 @@ def test_settings_off_ignores_existing_settings_file(monkeypatch, tmp_path):
 
 def test_missing_settings_never_prompt_or_write(monkeypatch, tmp_path, capsys):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.delenv("PNBP_SETTINGS", raising=False)
+	monkeypatch.delenv("PRETTYNB_SETTINGS", raising=False)
 	def unexpected_prompt(*args):
 		raise AssertionError("Construction must not prompt")
 	monkeypatch.setattr("builtins.input", unexpected_prompt)
@@ -45,9 +46,9 @@ def test_missing_settings_never_prompt_or_write(monkeypatch, tmp_path, capsys):
 
 
 def test_init_generates_portable_settings_explicitly(monkeypatch, tmp_path):
-	monkeypatch.delenv("PNBP_SETTINGS", raising=False)
+	monkeypatch.delenv("PRETTYNB_SETTINGS", raising=False)
 	result = CliRunner().invoke(cli, ["init", str(tmp_path)])
-	generated = json.loads((tmp_path / ".pnbp" / "settings.json").read_text())
+	generated = json.loads((tmp_path / ".prettynb" / "settings.json").read_text())
 
 	assert result.exit_code == 0, result.output
 	assert "TITLE" in generated
@@ -79,12 +80,12 @@ def test_commit_settings_uses_remote_by_default_and_local_only_when_requested(mo
 
 def test_refresh_token_redacts_token_output(monkeypatch, tmp_path, capsys):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.delenv("PNBP_SETTINGS", raising=False)
+	monkeypatch.delenv("PRETTYNB_SETTINGS", raising=False)
 	settings = {
 		"API_BASE": "https://remote.example",
-		"API_TOKEN": "old-token",
 	}
-	(tmp_path / "pnbp_settings.json").write_text(json.dumps(settings), encoding="utf-8")
+	(tmp_path / ".prettynb").mkdir()
+	(tmp_path / ".prettynb" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
 	nb = Notebook()
 
 	class Response:
@@ -105,7 +106,7 @@ def test_refresh_token_redacts_token_output(monkeypatch, tmp_path, capsys):
 
 	monkeypatch.setattr("builtins.input", lambda prompt="": "ella")
 	monkeypatch.setattr("getpass.getpass", lambda prompt="": "password")
-	monkeypatch.setattr("pnbp.models.notebook.http.post", post)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", post)
 
 	nb.refresh_token()
 	output = capsys.readouterr().out
@@ -116,10 +117,10 @@ def test_refresh_token_redacts_token_output(monkeypatch, tmp_path, capsys):
 	assert nb.API_TOKEN == "new-secret-token"
 	assert "authorization" not in captured["headers"]
 	assert captured["timeout"] == nb.REQUEST_TIMEOUT
-	persisted = json.loads((tmp_path / ".pnbp" / "secrets.json").read_text(encoding="utf-8"))
+	persisted = json.loads((tmp_path / ".prettynb" / "secrets.json").read_text(encoding="utf-8"))
 	assert persisted["API_TOKEN"] == "new-secret-token"
-	assert S_IMODE((tmp_path / ".pnbp" / "secrets.json").stat().st_mode) == 0o600
-	assert json.loads((tmp_path / "pnbp_settings.json").read_text()) == settings
+	assert S_IMODE((tmp_path / ".prettynb" / "secrets.json").stat().st_mode) == 0o600
+	assert json.loads((tmp_path / ".prettynb" / "settings.json").read_text()) == settings
 	assert Notebook().API_TOKEN == "new-secret-token"
 
 
@@ -128,7 +129,7 @@ def test_initial_user_creation_sends_bootstrap_secret_without_bearer_none(
 	tmp_path,
 ):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	nb = Notebook()
 	nb.API_BASE = "https://notes.example"
 	captured = {}
@@ -149,10 +150,10 @@ def test_initial_user_creation_sends_bootstrap_secret_without_bearer_none(
 		captured.update({"url": url, **kwargs})
 		return Response()
 
-	monkeypatch.setattr("pnbp.models.notebook.http.post", post)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", post)
 
 	nb.create_api_user(username="ella", bootstrap_token="bootstrap-secret")
 
-	assert captured["headers"]["X-PNBP-Bootstrap-Token"] == "bootstrap-secret"
+	assert captured["headers"]["X-PRETTYNB-Bootstrap-Token"] == "bootstrap-secret"
 	assert "authorization" not in captured["headers"]
 	assert captured["timeout"] == nb.REQUEST_TIMEOUT

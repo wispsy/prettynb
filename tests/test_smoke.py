@@ -1,7 +1,7 @@
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook
-from pretty_notebook.cli import app, cli
+from prettynb import Notebook
+from prettynb.cli import app, cli
 
 
 def test_registered_command_help() -> None:
@@ -18,7 +18,7 @@ def test_registered_command_help() -> None:
 def test_notebook_loads_markdown(monkeypatch, tmp_path) -> None:
 	(monkeypatch.chdir(tmp_path))
 	(monkeypatch.setenv("NOTE_PATH", str(tmp_path)))
-	(monkeypatch.setenv("PNBP_SETTINGS", "off"))
+	(monkeypatch.setenv("PRETTYNB_SETTINGS", "off"))
 	(tmp_path / "example.md").write_text("#public\nHello.\n", encoding="utf-8")
 
 	notebook = Notebook()

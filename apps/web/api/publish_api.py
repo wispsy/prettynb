@@ -9,7 +9,7 @@ from web_config import IMAGES_PATH, PAGES_PATH
 
 from .atomic_io import atomic_write_bytes
 from .notebooks import publication_store, image_directory
-from pretty_notebook._internal.routes import validate_route
+from prettynb._internal.routes import validate_route
 from .catalog import RouteConflict
 from .catalog import publication_body as publication_body
 from .catalog import LEGACY_PAGE_PREFIX as LEGACY_PAGE_PREFIX, LEGACY_PAGE_SUFFIX as LEGACY_PAGE_SUFFIX

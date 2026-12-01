@@ -1,6 +1,6 @@
 # Diagnostics
 
-`pnbp doctor` checks the selected local notebook without creating configuration,
+`prettynb doctor` checks the selected local notebook without creating configuration,
 identities, probe files or derived content. Use the usual global `--notebook` or
 `--profile` selection. `--json` produces a bounded report with `ok` and `checks`;
 each check has a name, `ok`/`warning`/`error` status and a fixed diagnostic message.
@@ -8,8 +8,8 @@ Errors exit 1. Warnings, including an optional identity index that has not been
 initialized, leave the command successful.
 
 ```bash
-pnbp --notebook ~/notes doctor
-pnbp --notebook ~/notes doctor --json
+prettynb --notebook ~/notes doctor
+prettynb --notebook ~/notes doctor --json
 ```
 
 Checks cover runtime package availability, settings loading, directory access,
@@ -21,7 +21,7 @@ Use `identity status` to inspect a specific identity-repair plan locally.
 
 ## Web state
 
-`pnbp deploy check` combines the existing environment, pinned code/package,
+`prettynb deploy check` combines the existing environment, pinned code/package,
 asset and optional health checks with read-only state validation. The
 [container variant](container-deployment.md) uses `--profile container`.
 
@@ -34,5 +34,5 @@ an older supported schema reports that migration is needed. Diagnostics never
 apply migrations. Unknown history, incomplete databases and missing/corrupt
 bodies fail the check.
 
-```{pnbp-cli-help} doctor
+```{prettynb-cli-help} doctor
 ```

@@ -2,13 +2,13 @@ import os
 import time
 
 import pytest
-from pretty_notebook._internal import http
+from prettynb._internal import http
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook
-from pretty_notebook.cli import cli
-from pretty_notebook.commands.correct import _touch_all_public
-from pretty_notebook.helpers import _convert_datetime
+from prettynb import Notebook
+from prettynb.cli import cli
+from prettynb.commands.correct import _touch_all_public
+from prettynb.helpers import _convert_datetime
 
 
 class FakeResponse:
@@ -38,7 +38,7 @@ def publication_root(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(note_path))
 	monkeypatch.setenv("IMG_PATH", str(image_path))
 	monkeypatch.setenv("HTML_PATH", str(html_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return note_path, image_path
 
 
@@ -76,7 +76,7 @@ def test_failed_page_upload_aborts_pruning(
 	]
 
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.get",
+		"prettynb.models.notebook.http.get",
 		remote_inventory(publications=publications, calls=calls),
 	)
 
@@ -88,8 +88,8 @@ def test_failed_page_upload_aborts_pruning(
 		deleted.append(url)
 		return FakeResponse({"pub_name": url.rsplit("/", 1)[-1]})
 
-	monkeypatch.setattr("pnbp.models.notebook.http.post", failed_post)
-	monkeypatch.setattr("pnbp.models.notebook.http.delete", record_delete)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", failed_post)
+	monkeypatch.setattr("prettynb.models.notebook.http.delete", record_delete)
 
 	with pytest.raises(http.HTTPError, match="500"):
 		notebook.post_commits_to_web_api(prune=True)
@@ -117,7 +117,7 @@ def test_failed_image_upload_aborts_pruning(
 	deleted = []
 
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.get",
+		"prettynb.models.notebook.http.get",
 		remote_inventory(
 			publications=[
 				{"pub_name": "stale.html", "mod_date": "2000-01-01T00:00:00"},
@@ -133,8 +133,8 @@ def test_failed_image_upload_aborts_pruning(
 		deleted.append(url)
 		return FakeResponse({"pub_name": url.rsplit("/", 1)[-1]})
 
-	monkeypatch.setattr("pnbp.models.notebook.http.post", post)
-	monkeypatch.setattr("pnbp.models.notebook.http.delete", record_delete)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", post)
+	monkeypatch.setattr("prettynb.models.notebook.http.delete", record_delete)
 
 	with pytest.raises(http.HTTPError, match="500"):
 		notebook.post_commits_to_web_api(prune=True)
@@ -153,7 +153,7 @@ def test_empty_notebook_does_not_prune_by_default(
 	deleted = []
 
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.get",
+		"prettynb.models.notebook.http.get",
 		remote_inventory(
 			publications=[
 				{"pub_name": "existing.html", "mod_date": "2000-01-01T00:00:00"},
@@ -161,7 +161,7 @@ def test_empty_notebook_does_not_prune_by_default(
 		),
 	)
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.delete",
+		"prettynb.models.notebook.http.delete",
 		lambda url, **kwargs: deleted.append(url),
 	)
 
@@ -181,7 +181,7 @@ def test_explicit_prune_deletes_unlisted_pages(
 	deleted = []
 
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.get",
+		"prettynb.models.notebook.http.get",
 		remote_inventory(
 			publications=[
 				{"pub_name": "existing.html", "mod_date": "2000-01-01T00:00:00"},
@@ -193,7 +193,7 @@ def test_explicit_prune_deletes_unlisted_pages(
 		deleted.append(url)
 		return FakeResponse({"pub_name": "existing.html"})
 
-	monkeypatch.setattr("pnbp.models.notebook.http.delete", record_delete)
+	monkeypatch.setattr("prettynb.models.notebook.http.delete", record_delete)
 
 	notebook.post_commits_to_web_api(prune=True)
 
@@ -212,7 +212,7 @@ def test_failed_prune_response_is_reported(
 	notebook.API_BASE = "https://publish.example"
 
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.get",
+		"prettynb.models.notebook.http.get",
 		remote_inventory(
 			publications=[
 				{"pub_name": "existing.html", "mod_date": "2000-01-01T00:00:00"},
@@ -220,7 +220,7 @@ def test_failed_prune_response_is_reported(
 		),
 	)
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.delete",
+		"prettynb.models.notebook.http.delete",
 		lambda *args, **kwargs: FakeResponse(status_code=500),
 	)
 
@@ -243,7 +243,7 @@ def test_refresh_images_is_explicit_and_independent_of_page_freshness(
 	posts = []
 
 	monkeypatch.setattr(
-		"pnbp.models.notebook.http.get",
+		"prettynb.models.notebook.http.get",
 		remote_inventory(
 			publications=[
 				{"pub_name": "public.html", "mod_date": "2999-01-01T00:00:00"},
@@ -258,7 +258,7 @@ def test_refresh_images_is_explicit_and_independent_of_page_freshness(
 		posts.append((url, kwargs))
 		return FakeResponse(status_code=201)
 
-	monkeypatch.setattr("pnbp.models.notebook.http.post", record_post)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", record_post)
 
 	notebook.post_commits_to_web_api(refresh_images=True)
 

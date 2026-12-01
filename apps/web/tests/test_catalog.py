@@ -1,4 +1,4 @@
-from pretty_notebook._internal.web_state import CURRENT_VERSION
+from prettynb._internal.web_state import CURRENT_VERSION
 import hashlib
 import json
 import os
@@ -33,8 +33,8 @@ def digest(body):
 def test_catalog_revisions_keep_unknown_source_and_actual_rendered_features(client, web_storage):
     first = "<div class='mermaid'>graph TD; A-->B</div><pre><code>one</code></pre>"
     call(client, "publish", "note", first)
-    note, = rows(client, "SELECT * FROM pnbp_notes")
-    revision, = rows(client, "SELECT * FROM pnbp_revisions")
+    note, = rows(client, "SELECT * FROM prettynb_notes")
+    revision, = rows(client, "SELECT * FROM prettynb_revisions")
     assert str(UUID(note["id"])) == note["id"]
     assert note["notebook_id"] == client.app.state.publications.notebook_id
     assert note["canonical_route"] == "/note"
@@ -48,8 +48,8 @@ def test_catalog_revisions_keep_unknown_source_and_actual_rendered_features(clie
     assert S_IMODE(original_blob.stat().st_mode) == 0o600
     call(client, "publish", "note", "<table><tr><td>second</td></tr></table>")
     assert "second" in client.get("/note").text
-    assert rows(client, "SELECT current_revision FROM pnbp_notes")[0]["current_revision"] == 2
-    assert len(rows(client, "SELECT * FROM pnbp_revisions")) == 2
+    assert rows(client, "SELECT current_revision FROM prettynb_notes")[0]["current_revision"] == 2
+    assert len(rows(client, "SELECT * FROM prettynb_revisions")) == 2
     assert original_blob.read_bytes() == first.encode()
 
 
@@ -62,7 +62,7 @@ def test_legacy_import_preserves_literal_bodies_times_and_distinct_ids(tmp_path,
         os.utime(path, (1_600_000_000, 1_600_000_000))
     database = tmp_path / "site.sqlite3"
     with TestClient(create_app(db_url=f"sqlite://{database}")) as client:
-        notes = rows(client, "SELECT * FROM pnbp_notes ORDER BY canonical_route")
+        notes = rows(client, "SELECT * FROM prettynb_notes ORDER BY canonical_route")
         notebook_id = client.app.state.publications.notebook_id
         assert notes[0]["id"] != notes[1]["id"]
         assert {note["notebook_id"] for note in notes} == {notebook_id}
@@ -73,19 +73,19 @@ def test_legacy_import_preserves_literal_bodies_times_and_distinct_ids(tmp_path,
         assert len(list((web_storage.pages / ".blobs").glob("*.html"))) == 1
     with TestClient(create_app(db_url=f"sqlite://{database}")) as restarted:
         assert restarted.app.state.publications.notebook_id == notebook_id
-        assert rows(restarted, "SELECT * FROM pnbp_notes ORDER BY canonical_route") == notes
+        assert rows(restarted, "SELECT * FROM prettynb_notes ORDER BY canonical_route") == notes
     assert (web_storage.pages / "one.html").read_bytes() == envelope.encode()
 
 
 def test_failed_blob_write_preserves_current_revision(client, monkeypatch):
     call(client, "publish", "note", "Original head")
-    before = rows(client, "SELECT * FROM pnbp_notes")
+    before = rows(client, "SELECT * FROM prettynb_notes")
     def fail_write(*args):
         raise OSError("body storage unavailable")
     monkeypatch.setattr(catalog, "_write_blob", fail_write)
     with pytest.raises(OSError, match="body storage unavailable"):
         call(client, "publish", "note", "Uncommitted body")
-    assert rows(client, "SELECT * FROM pnbp_notes") == before
+    assert rows(client, "SELECT * FROM prettynb_notes") == before
     assert "Original head" in client.get("/note").text
 
 
@@ -98,7 +98,7 @@ def test_failed_revision_transaction_keeps_head_and_produces_collectable_orphan(
     monkeypatch.setattr(catalog.PublicationStore, "_revision", fail_after_insert)
     with pytest.raises(OSError, match="catalog transaction failed"):
         call(client, "publish", "note", "Uncommitted body")
-    assert len(rows(client, "SELECT * FROM pnbp_revisions")) == 1
+    assert len(rows(client, "SELECT * FROM prettynb_revisions")) == 1
     assert "Original head" in client.get("/note").text
     orphan = web_storage.pages / ".blobs" / f"{digest('Uncommitted body')}.html"
     assert orphan.read_text() == "Uncommitted body"
@@ -122,7 +122,7 @@ def test_restart_after_blob_before_catalog_commit_keeps_previous_head(tmp_path, 
                 call(client, "publish", "note", "New complete orphan")
     with TestClient(create_app(db_url=f"sqlite://{database}")) as restarted:
         assert "Original head" in restarted.get("/note").text
-        assert len(rows(restarted, "SELECT * FROM pnbp_revisions")) == 1
+        assert len(rows(restarted, "SELECT * FROM prettynb_revisions")) == 1
         assert call(restarted, "collect_orphans")["orphans"] == [digest("New complete orphan")]
 
 
@@ -135,9 +135,9 @@ def test_deleted_and_historical_revisions_are_never_collected(client, web_storag
     assert call(client, "inventory") == []
     assert call(client, "collect_orphans", dry_run=False)["count"] == 0
     assert len(list((web_storage.pages / ".blobs").glob("*.html"))) == 2
-    note_id = rows(client, "SELECT id FROM pnbp_notes")[0]["id"]
+    note_id = rows(client, "SELECT id FROM prettynb_notes")[0]["id"]
     call(client, "publish", "note", "Version three")
-    restored = rows(client, "SELECT * FROM pnbp_notes")[0]
+    restored = rows(client, "SELECT * FROM prettynb_notes")[0]
     assert restored["id"] == note_id and restored["current_revision"] == 3
     assert "Version three" in client.get("/note").text
 
@@ -146,7 +146,7 @@ def test_external_legacy_file_is_read_only_until_imported_and_delete_keeps_origi
     path = web_storage.pages / "external.html"
     path.write_text("External legacy body")
     assert "External legacy body" in client.get("/external").text
-    assert rows(client, "SELECT * FROM pnbp_notes") == []
+    assert rows(client, "SELECT * FROM prettynb_notes") == []
     assert call(client, "delete", "external") is True
     assert path.read_text() == "External legacy body"
     assert client.get("/external").status_code == 404
@@ -159,16 +159,16 @@ def test_version_one_database_upgrades_with_backup_and_legacy_import(tmp_path, w
         for statement in schema.BASE_SCHEMA:
             connection.execute(statement)
         connection.execute(schema.HISTORY_SCHEMA)
-        connection.execute("INSERT INTO pnbp_schema_migrations (version, name, applied_at) VALUES (1, 'base-schema', '2026-10-01')")
+        connection.execute("INSERT INTO prettynb_schema_migrations (version, name, applied_at) VALUES (1, 'base-schema', '2026-10-01')")
         connection.commit()
     (web_storage.pages / "legacy.html").write_text("Legacy survives")
     with TestClient(create_app(db_url=f"sqlite://{database}")) as client:
         report = client.app.state.schema_migration
         assert report["version"] == CURRENT_VERSION and report["backup_path"]
         assert "Legacy survives" in client.get("/legacy").text
-        assert [row["version"] for row in rows(client, "SELECT version FROM pnbp_schema_migrations ORDER BY version")] == list(range(1, CURRENT_VERSION + 1))
+        assert [row["version"] for row in rows(client, "SELECT version FROM prettynb_schema_migrations ORDER BY version")] == list(range(1, CURRENT_VERSION + 1))
     with closing(sqlite3.connect(report["backup_path"])) as backup:
-        assert backup.execute("SELECT version FROM pnbp_schema_migrations").fetchall() == [(1,)]
+        assert backup.execute("SELECT version FROM prettynb_schema_migrations").fetchall() == [(1,)]
 
 
 def test_body_corruption_and_symlinks_fail_closed(client, web_storage, tmp_path):
@@ -203,7 +203,7 @@ def test_orphan_plan_is_bounded_and_does_not_remove_unmanaged_files(client, web_
 
 def test_invalid_catalog_hash_cannot_escape_blob_directory(client, web_storage):
     call(client, "publish", "note", "Original head")
-    rows(client, "UPDATE pnbp_revisions SET body_hash='../outside' WHERE revision=1")
+    rows(client, "UPDATE prettynb_revisions SET body_hash='../outside' WHERE revision=1")
     assert client.get("/note").status_code == 500
     assert len(list((web_storage.pages / ".blobs").glob("*.html"))) == 1
 
@@ -235,12 +235,12 @@ def test_legacy_import_is_transactional_and_retry_preserves_originals(tmp_path, 
             with TestClient(create_app(db_url=f"sqlite://{database}")):
                 pass
     with closing(sqlite3.connect(database)) as connection:
-        assert connection.execute("SELECT * FROM pnbp_notes").fetchall() == []
+        assert connection.execute("SELECT * FROM prettynb_notes").fetchall() == []
     assert (web_storage.pages / "one.html").read_text() == "One"
     assert (web_storage.pages / "two.html").read_text() == "Two"
     with TestClient(create_app(db_url=f"sqlite://{database}")) as restarted:
         assert "One" in restarted.get("/one").text
-        assert len(rows(restarted, "SELECT * FROM pnbp_notes")) == 2
+        assert len(rows(restarted, "SELECT * FROM prettynb_notes")) == 2
 
 
 def test_legacy_tombstone_survives_restart_without_resurrecting_original(tmp_path, web_storage):
@@ -261,5 +261,5 @@ def test_republishing_external_legacy_file_records_original_history(client, web_
     call(client, "publish", "legacy", "Catalog replacement")
     assert path.read_text() == "Original externally added file"
     assert "Catalog replacement" in client.get("/legacy").text
-    revisions = rows(client, "SELECT * FROM pnbp_revisions ORDER BY revision")
+    revisions = rows(client, "SELECT * FROM prettynb_revisions ORDER BY revision")
     assert [row["body_hash"] for row in revisions] == [digest("Original externally added file"), digest("Catalog replacement")]

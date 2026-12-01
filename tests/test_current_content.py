@@ -1,11 +1,11 @@
 import pytest
 
-from pretty_notebook import Notebook
+from prettynb import Notebook
 
 
 @pytest.fixture
 def notebook(monkeypatch, tmp_path):
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	monkeypatch.delenv("NOTE_NESTED", raising=False)
 	(tmp_path / "example.md").write_text("#old [[loaded]] https://loaded.example\n")
 	return Notebook(tmp_path)
@@ -70,6 +70,6 @@ def test_invalid_pending_content_fails_clearly(notebook):
 
 
 def test_generated_note_current_view_keeps_generated_marker_contract(notebook):
-	note = notebook.generate_note("generated", "[[example]] #other", pnbp=True)
-	assert tuple(map(str, note.current_tags)) == ("#pnbp",)
+	note = notebook.generate_note("generated", "[[example]] #other", prettynb=True)
+	assert tuple(map(str, note.current_tags)) == ("#prettynb",)
 	assert note.current_links == note.current_urls == note.current_codeblocks == ()

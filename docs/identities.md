@@ -1,6 +1,6 @@
 # Stable identities (0.10)
 
-`pnbp init PATH` now explicitly creates a version-1 `.pnbp/metadata.json` index
+`prettynb init PATH` now explicitly creates a version-1 `.prettynb/metadata.json` index
 alongside settings. It assigns one notebook UUID and a distinct UUID to each
 Markdown note, including nested/hidden notes outside reserved state directories.
 Identical contents never share an identity. Source hashes help diagnose external
@@ -13,7 +13,7 @@ available. Identity-changing operations and saves with invalid identity state
 fail clearly rather than silently inventing replacements.
 
 ```python
-from pretty_notebook import Notebook
+from prettynb import Notebook
 
 nb = Notebook("~/notes")
 nb.initialize_identities(dry_run=True)
@@ -46,8 +46,8 @@ ownership and conflict-aware synchronization remain later features.
 To create an independent notebook identity namespace deliberately:
 
 ```bash
-pnbp --notebook ~/copied-notes identity fork --dry-run
-pnbp --notebook ~/copied-notes identity fork
+prettynb --notebook ~/copied-notes identity fork --dry-run
+prettynb --notebook ~/copied-notes identity fork
 ```
 
 Forking assigns a new notebook UUID and new note UUIDs, keeps Markdown and
@@ -59,9 +59,9 @@ or change credentials.
 ## External moves and recovery
 
 ```bash
-pnbp --notebook ~/notes identity status --json
-pnbp --notebook ~/notes identity reconcile old.md directory/new.md --dry-run
-pnbp --notebook ~/notes identity reconcile old.md directory/new.md
+prettynb --notebook ~/notes identity status --json
+prettynb --notebook ~/notes identity reconcile old.md directory/new.md --dry-run
+prettynb --notebook ~/notes identity reconcile old.md directory/new.md
 ```
 
 Status reports missing indexed paths, unindexed files, and content-based rename
@@ -89,7 +89,7 @@ private draft. Review the current source before retrying a save.
 Keep corrupt indexes and fork backups while repairing state. Restore a verified
 index or repair its schema/UUID/path entries explicitly; deleting it and
 initializing again intentionally loses the old identities. An interrupted
-process can leave `.pnbp/metadata.lock`: remove that lock only after confirming
+process can leave `.prettynb/metadata.lock`: remove that lock only after confirming
 no identity operation is running, inspect status, then retry. Notebook Git
 commands exclude locks, partial files, credentials, and drafts; the portable
 metadata index is eligible for an intentional notebook commit.

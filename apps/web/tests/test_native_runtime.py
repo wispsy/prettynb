@@ -56,7 +56,7 @@ def test_application_models_match_the_public_schema():
         if isinstance(schema, list):
             return [annotations(value) for value in schema]
         return schema
-    for model in (auth_api.PasswordInput, auth_api.UserInput, layout_api.PNBPWebLayout,
+    for model in (auth_api.PasswordInput, auth_api.UserInput, layout_api.PRETTYNBWebLayout,
                   notebooks.NotebookInput, permissions.RoleInput, permissions.GrantInput,
                   permissions.CredentialInput, publish_api.PublicationInput,
                   publish_api.RouteClaim, publishing_api.CheckedPublication):

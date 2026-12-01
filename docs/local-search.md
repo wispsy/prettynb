@@ -6,7 +6,7 @@ no network requests, and does not record visits. Local search includes private
 notes; publication eligibility is handled separately by published-site search.
 
 ```python
-from pretty_notebook import Notebook, SearchHit
+from prettynb import Notebook, SearchHit
 
 nb = Notebook.open("/path/to/notes")
 hits = nb.search("literal [café]", limit=20)
@@ -38,10 +38,10 @@ be expensive on large input; it is not a public query language. The existing
 `nb.find(regex)` continues to report matches against loaded, saved-source text.
 
 ```bash
-pnbp --notebook /path/to/notes search 'literal [café]' --json --limit 20
-pnbp --profile work search 'Guide' --field title
-pnbp --profile work search 'recipe' --field any --tag food --tag work --offset 20
-pnbp --profile work search 'recipe\s+\d+' --regex
+prettynb --notebook /path/to/notes search 'literal [café]' --json --limit 20
+prettynb --profile work search 'Guide' --field title
+prettynb --profile work search 'recipe' --field any --tag food --tag work --offset 20
+prettynb --profile work search 'recipe\s+\d+' --regex
 ```
 
 JSON output retains `hits`, `limit`, and `offset`; each hit reports its matched

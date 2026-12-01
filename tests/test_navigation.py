@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from pretty_notebook import Notebook, NavigationHistory, NavigationIndex
-from pretty_notebook._internal.navigation import Breadcrumb, DirectoryIndex, Heading, ReadingNeighbors
+from prettynb import Notebook, NavigationHistory, NavigationIndex
+from prettynb._internal.navigation import Breadcrumb, DirectoryIndex, Heading, ReadingNeighbors
 
 
 @pytest.fixture
 def notebook(monkeypatch, tmp_path):
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	monkeypatch.delenv("NOTE_NESTED", raising=False)
 	for directory in ("guides", "private", "empty"):
 		(tmp_path / directory).mkdir()
@@ -47,11 +47,11 @@ def test_directory_indexes_breadcrumbs_are_derived_and_deterministic(notebook):
 		Breadcrumb("Notebook", ""), Breadcrumb("guides", "guides"), Breadcrumb("guides/b", "guides/b.md", True),
 	)
 	assert _files(notebook) == before
-	assert not (Path(notebook.NOTE_PATH) / ".pnbp").exists()
+	assert not (Path(notebook.NOTE_PATH) / ".prettynb").exists()
 
 
 def test_empty_notebook_has_a_known_empty_index(monkeypatch, tmp_path):
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	index = Notebook(tmp_path).navigation_index()
 	assert index.entries == ()
 	assert index.directory() == DirectoryIndex("", (), ())
@@ -238,7 +238,7 @@ def test_history_limit_bounds_cycles(notebook):
 	assert history.forward().name == "tail"
 
 
-@pytest.mark.parametrize("path", ["../escape", "/absolute", ".pnbp", "private/../guides", "a\\b", "a//b", 1])
+@pytest.mark.parametrize("path", ["../escape", "/absolute", ".prettynb", "private/../guides", "a\\b", "a//b", 1])
 def test_invalid_directory_paths_fail_without_writes(notebook, path):
 	before = _files(notebook)
 	with pytest.raises(ValueError, match="directory"):

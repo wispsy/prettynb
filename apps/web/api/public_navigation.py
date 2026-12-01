@@ -6,11 +6,11 @@ import asyncio
 import posixpath
 from urllib.parse import quote, urlencode, urlsplit
 
-from pretty_notebook._internal.routes import SEGMENT, validate_prefix, validate_route
+from prettynb._internal.routes import SEGMENT, validate_prefix, validate_route
 
 from .public_index import IndexCapacityError
 
-CONTROL_TAGS = {"public", "private", "pnbp"}
+CONTROL_TAGS = {"public", "private", "prettynb"}
 
 
 def validate_directory(directory):

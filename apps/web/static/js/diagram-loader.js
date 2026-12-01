@@ -11,9 +11,9 @@
     integrity: settings.mermaidIntegrity,
     theme: themes.has(preferredTheme()) ? preferredTheme() : "default",
   };
-  if (window.pnbpDiagrams) {
-    window.pnbpDiagrams.setTheme(options.theme);
-    window.pnbpDiagrams.render();
+  if (window.prettynbDiagrams) {
+    window.prettynbDiagrams.setTheme(options.theme);
+    window.prettynbDiagrams.render();
     return;
   }
   const states = new WeakMap();
@@ -108,7 +108,7 @@
     for (const node of pending) {
       const state = states.get(node);
       let id;
-      do { id = `pnbp-diagram-${++counter}`; }
+      do { id = `prettynb-diagram-${++counter}`; }
       while (document.getElementById(id) || document.getElementById("d" + id));
       try {
         if (!await mermaid.parse(state.source, { suppressErrors: true })) throw new Error("Invalid diagram");
@@ -146,11 +146,11 @@
     return true;
   }
 
-  window.pnbpDiagrams = { render, setTheme };
+  window.prettynbDiagrams = { render, setTheme };
   window.addEventListener("pageshow", render);
-  document.addEventListener("pnbp:content", render);
-  document.addEventListener("pnbp:theme", (event) => setTheme(event.detail?.theme));
-  document.addEventListener("pnbp:appearance", () => setTheme(preferredTheme()));
+  document.addEventListener("prettynb:content", render);
+  document.addEventListener("prettynb:theme", (event) => setTheme(event.detail?.theme));
+  document.addEventListener("prettynb:appearance", () => setTheme(preferredTheme()));
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render, { once: true });
   else render();
 })();

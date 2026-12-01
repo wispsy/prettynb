@@ -4,13 +4,13 @@ from dataclasses import replace
 import pytest
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook, SearchHit
-from pretty_notebook.cli import cli
+from prettynb import Notebook, SearchHit
+from prettynb.cli import cli
 
 
 @pytest.fixture
 def notebook(monkeypatch, tmp_path):
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	monkeypatch.delenv("NOTE_NESTED", raising=False)
 	(tmp_path / "b.md").write_text("Saved [CAFÉ] #food #work\n", encoding="utf-8")
 	(tmp_path / "a.md").write_text("Saved café #food\n", encoding="utf-8")

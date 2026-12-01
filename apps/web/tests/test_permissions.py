@@ -47,7 +47,7 @@ def test_reader_and_ungranted_editor_cannot_use_administrative_or_publishing_rou
 def test_editor_grants_and_revocation_are_live(client, auth_headers):
     user_id, headers = account(client, auth_headers, role='editor', scopes=('read', 'publish'))
     assert client.get('/api/publishing/inventory', headers=headers).status_code == 200
-    assert client.get('/api/publishing/inventory', headers={**headers, 'X-PNBP-Notebook': 'other'}).status_code == 403
+    assert client.get('/api/publishing/inventory', headers={**headers, 'X-PRETTYNB-Notebook': 'other'}).status_code == 403
     assert client.get('/api/forms/contact/submissions', headers=headers).status_code == 403
     client.put(f'/api/users/{user_id}/grants', headers=auth_headers, json={'permissions': []})
     assert client.get('/api/publishing/inventory', headers=headers).status_code == 403
@@ -60,19 +60,19 @@ def test_script_credentials_are_narrow_hashed_revocable_and_bounded(client, auth
     created = client.post('/api/credentials', headers=auth_headers, json={'scopes': ['publish'], 'notebook': 'default'})
     assert created.status_code == 201, created.text
     token = created.json()['access_token']
-    stored = sql(client, 'SELECT * FROM pnbp_credentials')[0]
+    stored = sql(client, 'SELECT * FROM prettynb_credentials')[0]
     assert stored['digest'] == hashlib.sha256(token.encode()).hexdigest()
     assert token not in str(stored)
     script = {'Authorization': 'Bearer ' + token}
     assert client.get('/api/publishing/inventory', headers=script).status_code == 200
-    assert client.get('/api/publishing/inventory', headers={**script, 'X-PNBP-Notebook': 'other'}).status_code == 403
+    assert client.get('/api/publishing/inventory', headers={**script, 'X-PRETTYNB-Notebook': 'other'}).status_code == 403
     assert client.get('/api/forms/contact/submissions', headers=script).status_code == 403
     assert client.post('/api/users/me', headers=script, json={'password_hash': 'another long password'}).status_code == 403
     assert client.post('/api/credentials', headers=script, json={'scopes': ['site']}).status_code == 403
     assert 'digest' not in client.get('/api/credentials', headers=auth_headers).text
     assert client.delete(f"/api/credentials/{stored['id']}", headers=auth_headers).status_code == 204
     assert client.get('/api', headers=script).status_code == 401
-    assert client.get('/api', headers={'Authorization': 'Bearer pnbp_unknown'}).status_code == 401
+    assert client.get('/api', headers={'Authorization': 'Bearer prettynb_unknown'}).status_code == 401
 
 
 def test_expiry_password_reset_and_role_changes_revoke_scripts(client, auth_headers):
@@ -80,9 +80,9 @@ def test_expiry_password_reset_and_role_changes_revoke_scripts(client, auth_head
     assert client.post('/api/credentials', headers=reader, json={'scopes': ['publish']}).status_code == 403
     token = client.post('/api/credentials', headers=auth_headers, json={'scopes': ['publish']}).json()['access_token']
     headers = {'Authorization': 'Bearer ' + token}
-    sql(client, 'UPDATE pnbp_credentials SET expires_at=?', [(datetime.now(UTC) - timedelta(seconds=1)).isoformat()])
+    sql(client, 'UPDATE prettynb_credentials SET expires_at=?', [(datetime.now(UTC) - timedelta(seconds=1)).isoformat()])
     assert client.get('/api', headers=headers).status_code == 401
-    sql(client, 'UPDATE pnbp_credentials SET expires_at=?', [(datetime.now(UTC) + timedelta(days=1)).isoformat()])
+    sql(client, 'UPDATE prettynb_credentials SET expires_at=?', [(datetime.now(UTC) + timedelta(days=1)).isoformat()])
     assert client.post('/api/users/me', headers=auth_headers, json={'password_hash': 'another long password'}).status_code == 200
     assert client.get('/api', headers=headers).status_code == 401
 
@@ -94,7 +94,7 @@ def test_owner_is_a_role_and_missing_role_denies_privilege(client, auth_headers,
     assert client.put('/api/appearance/stylesheet', headers=editor, content='body { color: red; }').status_code == 204
     assert client.put('/api/users/1/role', headers=auth_headers, json={'role': 'reader'}).status_code == 200
     assert client.get('/api/publishing/inventory', headers=auth_headers).status_code == 403
-    sql(client, 'DELETE FROM pnbp_roles WHERE user_id=?', [user_id])
+    sql(client, 'DELETE FROM prettynb_roles WHERE user_id=?', [user_id])
     assert client.get('/api/publishing/inventory', headers=editor).status_code == 403
 
 
@@ -104,9 +104,9 @@ def test_permissions_survive_restart_and_legacy_migration(tmp_path, web_storage,
     seed_legacy(database, root_credentials)
     headers = {'Authorization': 'Bearer ' + token('existing-token-state')}
     with TestClient(create_app(db_url=f'sqlite://{database}')) as client:
-        roles = sql(client, 'SELECT * FROM pnbp_roles ORDER BY user_id')
+        roles = sql(client, 'SELECT * FROM prettynb_roles ORDER BY user_id')
         assert roles == [{'user_id': 1, 'role': 'owner'}, {'user_id': 4, 'role': 'editor'}]
         client.put('/api/users/4/grants', headers=headers, json={'notebook': 'default', 'permissions': []})
     with TestClient(create_app(db_url=f'sqlite://{database}')) as client:
-        assert sql(client, 'SELECT * FROM pnbp_grants WHERE user_id=4') == []
+        assert sql(client, 'SELECT * FROM prettynb_grants WHERE user_id=4') == []
         assert client.get('/api/publishing/inventory', headers=headers).status_code == 200

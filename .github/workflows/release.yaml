@@ -14,15 +14,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: pretty-notebook-pypi-release
+  group: prettynb-pypi-release
   cancel-in-progress: false
 
 jobs:
   build:
     name: Build and verify Pretty Notebook
     runs-on: ubuntu-latest
-    outputs:
-      publish_compatibility: ${{ steps.verify.outputs.publish_compatibility }}
 
     steps:
       - name: Check out repository
@@ -40,18 +38,18 @@ jobs:
         id: verify
         shell: bash
         env:
-          PNBP_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          PRETTYNB_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
           package_version="$(python -c 'import tomllib; f=open("pyproject.toml", "rb"); print(tomllib.load(f)["project"]["version"])')"
 
-          if [[ "${PNBP_RELEASE_TAG}" != "v${package_version}" ]]; then
-            echo "::error::Release tag ${PNBP_RELEASE_TAG} must equal v${package_version}"
+          if [[ "${PRETTYNB_RELEASE_TAG}" != "v${package_version}" ]]; then
+            echo "::error::Release tag ${PRETTYNB_RELEASE_TAG} must equal v${package_version}"
             exit 1
           fi
 
-          echo "Building published tag $PNBP_RELEASE_TAG at $(git rev-parse HEAD)"
-          gh release view "$PNBP_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+          echo "Building published tag $PRETTYNB_RELEASE_TAG at $(git rev-parse HEAD)"
+          gh release view "$PRETTYNB_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --json isDraft,isPrerelease > "$RUNNER_TEMP/release-metadata.json"
           python - "$RUNNER_TEMP/release-metadata.json" >> "$GITHUB_OUTPUT" <<'PYTHON'
           import json
@@ -60,7 +58,6 @@ jobs:
               release = json.load(source)
           if release["isDraft"]:
               raise SystemExit("Publish the GitHub release before uploading packages.")
-          print("publish_compatibility=" + ("false" if release["isPrerelease"] else "true"))
           PYTHON
 
       - name: Install project, test, check, and build tools
@@ -78,28 +75,26 @@ jobs:
 
       - name: Build wheel and source distribution
         run: |
-          python -m build --outdir dist/pretty-notebook
-          python -m build packages/pnbp-transition --outdir dist/pnbp
+          python -m build --outdir dist/prettynb
           python scripts/check_release_distributions.py
 
       - name: Check distribution metadata
-        run: python -m twine check --strict dist/pretty-notebook/* dist/pnbp/*
+        run: python -m twine check --strict dist/prettynb/*
 
       - name: Test installed wheel
         shell: bash
         run: |
-          test_venv="${RUNNER_TEMP}/pnbp-release-test"
-          note_path="${RUNNER_TEMP}/pnbp-smoke-notes"
+          test_venv="${RUNNER_TEMP}/prettynb-release-test"
+          note_path="${RUNNER_TEMP}/prettynb-smoke-notes"
 
           python -m venv "$test_venv"
           "$test_venv/bin/python" -m pip install --upgrade pip
-          "$test_venv/bin/python" -m pip install dist/pretty-notebook/*.whl
-          "$test_venv/bin/python" -m pip install --no-deps dist/pnbp/*.whl
+          "$test_venv/bin/python" -m pip install dist/prettynb/*.whl
           "$test_venv/bin/python" -m pip check
           "$test_venv/bin/python" -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('markdown', 'click', 'fastapi'))"
-          "$test_venv/bin/python" -c "import pretty_notebook, pnbp; assert pretty_notebook.Notebook is pnbp.Notebook"
-          "$test_venv/bin/pnbp" --help
-          "$test_venv/bin/pnbp" deploy plan --domain notes.example.com \
+          "$test_venv/bin/python" -c "import prettynb; assert prettynb.Notebook.__module__ == 'prettynb.models.notebook'"
+          "$test_venv/bin/prettynb" --help
+          "$test_venv/bin/prettynb" deploy plan --domain notes.example.com \
             --revision aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > "${RUNNER_TEMP}/deployment-plan.json"
 
           "$test_venv/bin/python" scripts/exercise_release.py "$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
@@ -107,23 +102,15 @@ jobs:
           mkdir -p "$note_path"
           printf '#public\nHello.\n' > "$note_path/example.md"
 
-          NOTE_PATH="$note_path" PNBP_SETTINGS=off \
+          NOTE_PATH="$note_path" PRETTYNB_SETTINGS=off \
             "$test_venv/bin/python" -c \
-            'from pretty_notebook import Notebook; nb = Notebook(); assert "example" in nb.notes'
+            'from prettynb import Notebook; nb = Notebook(); assert "example" in nb.notes'
 
       - name: Store distributions
         uses: actions/upload-artifact@v5
         with:
           name: python-package-distributions
-          path: dist/pretty-notebook/
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Store compatibility distribution
-        uses: actions/upload-artifact@v5
-        with:
-          name: pnbp-transition-distributions
-          path: dist/pnbp/
+          path: dist/prettynb/
           if-no-files-found: error
           retention-days: 7
 
@@ -134,7 +121,7 @@ jobs:
 
     environment:
       name: pypi
-      url: https://pypi.org/project/pretty-notebook/
+      url: https://pypi.org/project/prettynb/
 
     permissions:
       id-token: write
@@ -147,23 +134,4 @@ jobs:
           path: dist/
 
       - name: Publish distributions to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-
-  publish-compatibility:
-    name: Publish final pnbp compatibility distribution
-    if: ${{ needs.build.outputs.publish_compatibility == 'true' }}
-    needs: [build, publish]
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/pnbp/
-    permissions:
-      id-token: write
-    steps:
-      - name: Download compatibility distribution
-        uses: actions/download-artifact@v6
-        with:
-          name: pnbp-transition-distributions
-          path: dist/
-      - name: Publish compatibility distribution to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

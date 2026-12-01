@@ -1,14 +1,14 @@
 from contextlib import closing
-from pretty_notebook._internal.web_state import CURRENT_VERSION
+from prettynb._internal.web_state import CURRENT_VERSION
 import json
 from pathlib import Path
 import sqlite3
 
 import pytest
 from cli_runner import CliRunner
-from pretty_notebook.cli import cli
-from pretty_notebook._internal.web_state import inspect_web_state
-from pretty_notebook.settings import initialize_notebook
+from prettynb.cli import cli
+from prettynb._internal.web_state import inspect_web_state
+from prettynb.settings import initialize_notebook
 from web_state_fixture import create_state
 
 
@@ -17,7 +17,7 @@ def test_notebook_doctor_is_bounded_read_only_and_redacted(tmp_path, monkeypatch
     root.mkdir()
     (root / 'private.md').write_text('Synthetic note text must stay private')
     monkeypatch.setenv('API_TOKEN', 'synthetic-secret-do-not-print')
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     initialize_notebook(root)
     before = {str(path): (path.read_bytes(), path.stat().st_mtime_ns) for path in root.rglob('*') if path.is_file()}
     result = CliRunner().invoke(cli, ['--notebook', str(root), 'doctor', '--json'])
@@ -31,7 +31,7 @@ def test_notebook_doctor_is_bounded_read_only_and_redacted(tmp_path, monkeypatch
 def test_doctor_configuration_failure_is_structured_and_does_not_echo_exception(monkeypatch):
     def fail(**kwargs):
         raise ValueError('synthetic-secret-from-invalid-input')
-    monkeypatch.setattr('pretty_notebook.models.Notebook', fail)
+    monkeypatch.setattr('prettynb.models.Notebook', fail)
     result = CliRunner().invoke(cli, ['doctor', '--json'])
     assert result.exit_code == 1
     assert not json.loads(result.output)['ok']
@@ -52,11 +52,11 @@ def test_server_diagnostics_inspect_schema_blobs_and_counts(tmp_path):
 
 
 @pytest.mark.parametrize('sql', [
-    'DELETE FROM pnbp_schema_migrations WHERE version=1',
-    "UPDATE pnbp_schema_migrations SET name='unknown' WHERE version=2",
-    'UPDATE pnbp_schema_migrations SET version=100 WHERE version=2',
+    'DELETE FROM prettynb_schema_migrations WHERE version=1',
+    "UPDATE prettynb_schema_migrations SET name='unknown' WHERE version=2",
+    'UPDATE prettynb_schema_migrations SET version=100 WHERE version=2',
     'DROP TABLE user',
-    'UPDATE pnbp_notes SET current_revision=2',
+    'UPDATE prettynb_notes SET current_revision=2',
 ])
 def test_server_diagnostics_reject_inconsistent_state(tmp_path, sql):
     state = create_state(tmp_path / 'state')

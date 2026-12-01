@@ -1,16 +1,16 @@
 import pytest
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook
-from pretty_notebook.cli import cli
-from pretty_notebook.helpers import pass_nb
-from pretty_notebook.models.components import Link
+from prettynb import Notebook
+from prettynb.cli import cli
+from prettynb.helpers import pass_nb
+from prettynb.models.components import Link
 
 
 @pytest.fixture
 def notebook(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	(tmp_path / "topic.md").write_text("Topic.\n", encoding="utf-8")
 	(tmp_path / "topic.md.old.md").write_text("Exact dotted name.\n", encoding="utf-8")
 	return Notebook()

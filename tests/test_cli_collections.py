@@ -1,7 +1,7 @@
 from cli_runner import CliRunner
 
-from pretty_notebook.cli import app, cli
-from pretty_notebook.commands import collect
+from prettynb.cli import app, cli
+from prettynb.commands import collect
 
 
 EXPECTED_COLLECTORS = (

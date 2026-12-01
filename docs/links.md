@@ -3,7 +3,7 @@
 The 0.10 API exposes a read-only graph and shared resolver:
 
 ```python
-from pretty_notebook import Notebook
+from prettynb import Notebook
 
 nb = Notebook.open("/path/to/notes")
 graph = nb.graph_index()
@@ -60,9 +60,9 @@ route metadata, and existing aliases, and retain the previous basename as an
 additional lookup alias. Save or discard pending in-memory edits first.
 
 ```bash
-pnbp --notebook ~/notes note rename guides/Introduction Overview --dry-run
-pnbp --notebook ~/notes note move guides/Introduction reference/Overview --dry-run
-pnbp --notebook ~/notes note move guides/Introduction reference/Overview
+prettynb --notebook ~/notes note rename guides/Introduction Overview --dry-run
+prettynb --notebook ~/notes note move guides/Introduction reference/Overview --dry-run
+prettynb --notebook ~/notes note move guides/Introduction reference/Overview
 ```
 
 ```python
@@ -88,19 +88,19 @@ moves are refused. Case-only filenames can be renamed safely.
 
 Each applied move returns an `operation_id`. Before changing note files, it
 stores complete original/proposed files and checksums under the private
-`.pnbp/operations/OPERATION_ID/` directory. The journal records intent before
+`.prettynb/operations/OPERATION_ID/` directory. The journal records intent before
 each write and progress afterward. Identity metadata is changed last. Writes
 are checked and individually atomic; concurrent readers can observe an
 intermediate multi-file state. Cooperating writes share the identity lock;
 external editors must still be checked before each replacement.
 
 ```bash
-pnbp --notebook ~/notes note operations
-pnbp --notebook ~/notes note recover OPERATION_ID --action resume --dry-run
-pnbp --notebook ~/notes note recover OPERATION_ID --action resume
+prettynb --notebook ~/notes note operations
+prettynb --notebook ~/notes note recover OPERATION_ID --action resume --dry-run
+prettynb --notebook ~/notes note recover OPERATION_ID --action resume
 # Or restore the original touched files:
-pnbp --notebook ~/notes note recover OPERATION_ID --action rollback --dry-run
-pnbp --notebook ~/notes note recover OPERATION_ID --action rollback
+prettynb --notebook ~/notes note recover OPERATION_ID --action rollback --dry-run
+prettynb --notebook ~/notes note recover OPERATION_ID --action rollback
 ```
 
 `nb.recover_move(operation_id, action="resume" | "rollback", dry_run=False)`
@@ -109,7 +109,7 @@ while their touched files still match the recorded versions. Empty directories
 created during a move may remain after rollback.
 
 Unfinished journals block further identity-changing writes and publication. If a process exits
-without releasing `.pnbp/metadata.lock`, confirm no operation is running before
+without releasing `.prettynb/metadata.lock`, confirm no operation is running before
 removing that stale lock, then preview recovery. A resume requires untouched
 files to match their original version. Rollback leaves never-attempted files
 alone, including their external edits. Externally changed attempted files block

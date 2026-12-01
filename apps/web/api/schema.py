@@ -14,7 +14,7 @@ from .permissions import PERMISSION_SCHEMA
 from .notebooks import OWNERSHIP_SCHEMA
 from .operation_logs import OPERATIONS_SCHEMA
 
-from pretty_notebook._internal.web_state import CURRENT_VERSION, BASE_COLUMNS, CATALOG_COLUMNS, MIGRATION_NAMES, PERMISSION_COLUMNS
+from prettynb._internal.web_state import CURRENT_VERSION, BASE_COLUMNS, CATALOG_COLUMNS, MIGRATION_NAMES, PERMISSION_COLUMNS
 BASE_SCHEMA = (
     '''CREATE TABLE IF NOT EXISTS "user" (
         "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -30,7 +30,7 @@ BASE_SCHEMA = (
     )''',
 )
 MIGRATIONS = {1: (MIGRATION_NAMES[1], BASE_SCHEMA), 2: (MIGRATION_NAMES[2], CATALOG_SCHEMA), 3: (MIGRATION_NAMES[3], PERMISSION_SCHEMA), 4: (MIGRATION_NAMES[4], OWNERSHIP_SCHEMA), 5: (MIGRATION_NAMES[5], OPERATIONS_SCHEMA)}
-HISTORY_SCHEMA = '''CREATE TABLE IF NOT EXISTS pnbp_schema_migrations (
+HISTORY_SCHEMA = '''CREATE TABLE IF NOT EXISTS prettynb_schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     applied_at TEXT NOT NULL,
@@ -90,13 +90,13 @@ async def _validate_permissions(connection):
 
 
 async def _validate_ownership(connection):
-    rows = await connection.execute_query_dict("PRAGMA table_info(pnbp_notebooks)")
+    rows = await connection.execute_query_dict("PRAGMA table_info(prettynb_notebooks)")
     if "owner_id" not in {row["name"] for row in rows}:
         raise RuntimeError("Invalid notebook ownership schema; restore a verified backup.")
 
 
 async def _validate_operations(connection):
-    rows = await connection.execute_query_dict("PRAGMA table_info(pnbp_operation_events)")
+    rows = await connection.execute_query_dict("PRAGMA table_info(prettynb_operation_events)")
     if not {"id", "operation_id", "notebook_id", "user_id", "operation", "outcome", "status_code", "started_at", "finished_at"} <= {row["name"] for row in rows}:
         raise RuntimeError("Invalid operation log schema; restore a verified backup.")
 
@@ -107,11 +107,13 @@ async def migrate():
     if not isinstance(connection, SqliteClient):
         raise RuntimeError("Versioned server state supports SQLite only.")
     tables = {row["name"] for row in await connection.execute_query_dict("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    if "pnbp_schema_migrations" in tables:
-        columns = await connection.execute_query_dict("PRAGMA table_info(pnbp_schema_migrations)")
+    if any(name.startswith(("pnbp_", "pretty_notebook_")) for name in tables):
+        raise RuntimeError("Legacy namespace database is unsupported; preserve it and configure fresh prettynb state.")
+    if "prettynb_schema_migrations" in tables:
+        columns = await connection.execute_query_dict("PRAGMA table_info(prettynb_schema_migrations)")
         if not {"version", "name", "applied_at", "backup_path", "backup_sha256"} <= {row["name"] for row in columns}:
             raise RuntimeError("Invalid migration history schema; preserve the database and restore a verified backup.")
-        rows = await connection.execute_query_dict("SELECT version, name FROM pnbp_schema_migrations ORDER BY version")
+        rows = await connection.execute_query_dict("SELECT version, name FROM prettynb_schema_migrations ORDER BY version")
         versions = [row["version"] for row in rows]
         if any(type(version) is not int or version < 1 or version > CURRENT_VERSION for version in versions):
             raise RuntimeError("Unsupported server schema version; use the matching application and backup.")
@@ -144,7 +146,7 @@ async def migrate():
             for target in range(version + 1, CURRENT_VERSION + 1):
                 await _apply_migration(transaction, target)
                 await transaction.execute_query(
-                    "INSERT INTO pnbp_schema_migrations (version, name, applied_at, backup_path, backup_sha256) VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO prettynb_schema_migrations (version, name, applied_at, backup_path, backup_sha256) VALUES (?, ?, ?, ?, ?)",
                     [target, MIGRATIONS[target][0], datetime.now(UTC).isoformat(), backup_path, backup_hash],
                 )
     finally:
