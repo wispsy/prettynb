@@ -18,7 +18,7 @@ def test_registered_command_help() -> None:
 def test_notebook_loads_markdown(monkeypatch, tmp_path) -> None:
 	(monkeypatch.chdir(tmp_path))
 	(monkeypatch.setenv("NOTE_PATH", str(tmp_path)))
-	(monkeypatch.setenv("PNBP_SETTINGS", "off"))
+	(monkeypatch.setenv("PRETTYNB_SETTINGS", "off"))
 	(tmp_path / "example.md").write_text("#public\nHello.\n", encoding="utf-8")
 
 	notebook = Notebook()

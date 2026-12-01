@@ -1,17 +1,13 @@
 # Versions and support
 
-Version 0.12.0 requires Python 3.14+. See the
-[dependency migration](dependency-migration.md) for the upstream package changes.
+The 0.13.0 baseline requires Python 3.14 or newer and uses `prettynb` as the
+only distribution, Python package and executable. No legacy namespace aliases
+or transition distribution are included. See the [namespace guide](package-migration.md)
+for configuration and deployment preparation.
 
-The current release is `pretty-notebook==0.12.0`, supporting the Python library
-and CLI on Python 3.14 or newer. `prettynb` is the canonical import;
-compatible `pnbp` imports and the CLI remain supported. The final `pnbp==0.12.0`
-distribution contains metadata only and installs the canonical package.
-
-The historical `pnbp==0.9.0` release retains its versioned contract in the
-[0.9 notes](release-0.9.0.md). See [package migration](package-migration.md),
-[0.12 notes](release-0.12.0.md) and [dependency migration](dependency-migration.md).
-Optional and later features remain explicitly deferred.
+The [0.12 notes](release-0.12.0.md) and earlier release notes describe their
+original artifacts and support contracts. [Dependency migration](dependency-migration.md)
+records the established upstream stack. Optional and later features remain deferred.
 
 The repository Markdown is the canonical documentation. The documentation
 build reads that source and the current package for API signatures and CLI help.

@@ -16,15 +16,13 @@ _GITIGNORE_PATTERNS = (
 	"*.py[co]",
 	"**/migrations/0*.py",
 	"*egg-info/",
-	"/pnbp_settings.json",
-	"/.pnbp/secrets.json",
-	"/.pnbp/legacy-settings.json",
-	"/.pnbp/.secrets-*.tmp",
-	"/.pnbp/drafts/",
-	"/.pnbp/metadata.lock",
-	"/.pnbp/.metadata-*.tmp",
-	"/.pnbp/operations/",
-	"**/.pnbp-change-*.tmp",
+	"/.prettynb/secrets.json",
+	"/.prettynb/.secrets-*.tmp",
+	"/.prettynb/drafts/",
+	"/.prettynb/metadata.lock",
+	"/.prettynb/.metadata-*.tmp",
+	"/.prettynb/operations/",
+	"**/.prettynb-change-*.tmp",
 	".env",
 )
 
@@ -101,13 +99,13 @@ def _resolve_repository(note_path, repo_root: Path | None = None, initialize=Fal
 def _notebook_pathspecs(relative_note_path):
 	root = relative_note_path.as_posix()
 	private_paths = tuple((relative_note_path / path).as_posix() for path in (
-		"pnbp_settings.json", ".pnbp/secrets.json", ".pnbp/legacy-settings.json", ".pnbp/drafts", ".pnbp/metadata.lock", ".pnbp/operations",
+		".prettynb/secrets.json", ".prettynb/drafts", ".prettynb/metadata.lock", ".prettynb/operations",
 	))
 	include = "." if root == "." else f":(top,literal){root}"
 	excludes = tuple(f":(top,literal,exclude){path}" for path in private_paths) + (
-		":(top,glob,exclude)**/.pnbp/.secrets-*.tmp",
-		":(top,glob,exclude)**/.pnbp/.metadata-*.tmp",
-		":(top,glob,exclude)**/.pnbp-change-*.tmp",
+		":(top,glob,exclude)**/.prettynb/.secrets-*.tmp",
+		":(top,glob,exclude)**/.prettynb/.metadata-*.tmp",
+		":(top,glob,exclude)**/.prettynb-change-*.tmp",
 	)
 	return include, excludes, private_paths
 

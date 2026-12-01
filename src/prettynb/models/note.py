@@ -31,8 +31,8 @@ class Note(namedtuple('Note', ['name', 'md', 'links', 'tags', 'urls', 'codeblock
 
 		codeblocks = [CodeBlock(cb) for cb in codeblocks if cb.split()]
 
-		if "#pnbp" in tags:
-			tags = [Tag("#pnbp")]
+		if "#prettynb" in tags:
+			tags = [Tag("#prettynb")]
 			urls = []
 			links = []
 			codeblocks = []
@@ -213,7 +213,7 @@ class Note(namedtuple('Note', ['name', 'md', 'links', 'tags', 'urls', 'codeblock
 		if path.suffix.lower() != ".md":
 			raise ValueError(f"Not a Markdown note: {path}")
 
-		has_identity_state = nb.notebook_id is not None or (root / ".pnbp" / "metadata.json").exists()
+		has_identity_state = nb.notebook_id is not None or (root / ".prettynb" / "metadata.json").exists()
 		operation = _identities.identity_operation(root) if has_identity_state else nullcontext()
 		with operation as expected_bytes:
 			index = _identities.check_note_write(root, self, nb.notebook_id)
@@ -385,10 +385,10 @@ class Note(namedtuple('Note', ['name', 'md', 'links', 'tags', 'urls', 'codeblock
 		protected = {}
 		cursor = 0
 		for index, (start, end) in enumerate(spans):
-			token = f'\x00PNBPPROTECTED{index}\x00'
+			token = f'\x00PRETTYNBPROTECTED{index}\x00'
 			while token in self.md or token in protected:
 				index += 1
-				token = f'\x00PNBPPROTECTED{index}\x00'
+				token = f'\x00PRETTYNBPROTECTED{index}\x00'
 
 			parts.extend((self.md[cursor:start], token))
 			protected[token] = self.md[start:end]

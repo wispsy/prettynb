@@ -95,7 +95,7 @@ class NavigationIndex:
 		identities = _identities.IdentityIndex(notebook.notebook_id, tuple(note.identity for note in notes if note.identity)) if notebook.notebook_id else None
 		self._graph = _links.GraphIndex(texts, identities)
 		self._outlines = {}
-		self._control_tags = {"#" + str(tag).lstrip("#").casefold() for tag in (notebook.COMMIT_TAG, notebook.EXCLUDE_TAG, "#pnbp")}
+		self._control_tags = {"#" + str(tag).lstrip("#").casefold() for tag in (notebook.COMMIT_TAG, notebook.EXCLUDE_TAG, "#prettynb")}
 
 	def entry(self, target, *, source=None) -> NavigationEntry:
 		"""Resolve an eligible source name, exact path, identity, or wiki target."""

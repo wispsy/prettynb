@@ -108,7 +108,7 @@ class PythonMarkdownRenderer:
         try:
             import markdown
         except ModuleNotFoundError as error:
-            raise RuntimeError('PythonMarkdownRenderer requires pretty-notebook[legacy-markdown].') from error
+            raise RuntimeError('PythonMarkdownRenderer requires prettynb[legacy-markdown].') from error
         if document.source is not None and context.trust != 'trusted':
             raise ValueError('Parsed source requires a typed renderer or an explicit trusted context.')
         from .nodes import Container, Link, RawHtml
@@ -143,7 +143,7 @@ class Source(Node):
 
 
 
-_LINK_MARKER = 'data-pnbp-external'
+_LINK_MARKER = 'data-prettynb-external'
 
 
 def _publication_links(node):

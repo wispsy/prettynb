@@ -34,7 +34,7 @@ def copied_assets(tmp_path):
 
 
 def test_local_page_and_all_runtime_assets_work_with_network_blocked(web_storage, monkeypatch):
-    monkeypatch.setenv("PNBP_ASSET_MODE", "local")
+    monkeypatch.setenv("PRETTYNB_ASSET_MODE", "local")
     def blocked(*args, **kwargs):
         raise AssertionError("External networking is disabled")
     monkeypatch.setattr(socket, "create_connection", blocked)
@@ -56,7 +56,7 @@ def test_local_page_and_all_runtime_assets_work_with_network_blocked(web_storage
 
 
 def test_explicit_cdn_mode_uses_only_pinned_integrity_checked_entries(web_storage, monkeypatch):
-    monkeypatch.setenv("PNBP_ASSET_MODE", "cdn")
+    monkeypatch.setenv("PRETTYNB_ASSET_MODE", "cdn")
     (web_storage.pages / "code.html").write_text('<pre><code class="language-python">print(1)</code></pre>')
     with TestClient(create_app(db_url="sqlite://:memory:")) as client:
         page = client.get("/code")
@@ -133,7 +133,7 @@ def test_layout_rejects_unreviewed_styles_before_storage(client, auth_headers, l
 
 
 def test_invalid_mode_is_rejected():
-    with pytest.raises(RuntimeError, match="PNBP_ASSET_MODE"):
+    with pytest.raises(RuntimeError, match="PRETTYNB_ASSET_MODE"):
         AssetResolver(STATIC, mode="unknown")
 
 

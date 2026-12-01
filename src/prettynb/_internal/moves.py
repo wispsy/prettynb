@@ -59,10 +59,10 @@ def _relative_target(target_path, source_path):
 
 def _plan(root, source, destination, rename):
 	_journal.ensure_clear(root)
-	metadata = _journal.read_exact(root, ".pnbp/metadata.json")
+	metadata = _journal.read_exact(root, ".prettynb/metadata.json")
 	index = _identities.load_index(root)
 	if index is None:
-		raise _identities.IdentityError("Run pnbp init before moving notes so their identities can be preserved.")
+		raise _identities.IdentityError("Run prettynb init before moving notes so their identities can be preserved.")
 	files = _files(root)
 	if set(index.by_path()) - set(files):
 		raise _identities.IdentityError("Reconcile missing indexed paths before moving notes.")
@@ -124,7 +124,7 @@ def _plan(root, source, destination, rename):
 	mode = stat.S_IMODE((root / old).stat().st_mode)
 	changes = [_journal.FileChange(old, files[old], None, mode), _journal.FileChange(new, None, changed[new], mode)]
 	changes.extend(_journal.FileChange(path, files[path], value, stat.S_IMODE((root / path).stat().st_mode)) for path, value in sorted(changed.items()) if path != new)
-	changes.append(_journal.FileChange(".pnbp/metadata.json", metadata, new_metadata))
+	changes.append(_journal.FileChange(".prettynb/metadata.json", metadata, new_metadata))
 	old_slug, new_slug = Link(_target(old)).slugname, Link(_target(new)).slugname
 	report = {"from": old, "to": new, "note_id": moved_identity.id,
 		"changed_files": [change.path for change in changes], "replacements": replacements,
@@ -147,7 +147,7 @@ def move_note(notebook, source, destination, *, rename=False, dry_run=False):
 			raise _identities.IdentityError("Notebook identity changed; reopen before moving notes.")
 		if not changes:
 			return {**report, "dry_run": False, "operation_id": None}
-		if _files(root) != files or _journal.read_exact(root, ".pnbp/metadata.json") != metadata:
+		if _files(root) != files or _journal.read_exact(root, ".prettynb/metadata.json") != metadata:
 			raise _journal.JournalError("Source changed before the move; no note files were changed.")
 		_destination(root, report["from"], report["to"], False)
 		operation_id = _journal.prepare(root, changes, source=report["from"], destination=report["to"])

@@ -69,7 +69,7 @@ class ContentQuery(BaseModel):
 def register(app, services):
     adapters = {schema: TypeAdapter(schema) for schema in (auth_api.UserInput, auth_api.PasswordInput,
         permissions.RoleInput, permissions.GrantInput, permissions.CredentialInput,
-        notebooks.NotebookInput, layout_api.PNBPWebLayout)}
+        notebooks.NotebookInput, layout_api.PRETTYNBWebLayout)}
     integer = TypeAdapter(int)
 
     def context(request):
@@ -84,7 +84,7 @@ def register(app, services):
                 await request.resolve(wire)
             identity = await user(request)
             if permission is not None:
-                await permissions.authorize(identity, permission, context(request).headers.get('X-PNBP-Notebook', 'default'))
+                await permissions.authorize(identity, permission, context(request).headers.get('X-PRETTYNB-Notebook', 'default'))
             return True
         return allowed
 
@@ -170,7 +170,7 @@ def register(app, services):
 
     @app.route('/api/layout', methods=('POST',), authorize=access('site', JSONBody))
     async def layout(request):
-        data = await model_input(request, adapters[layout_api.PNBPWebLayout])
+        data = await model_input(request, adapters[layout_api.PRETTYNBWebLayout])
         return response_for(await layout_api.layout_post(data, context(request)), status=201)
 
     @app.route('/api/appearance/stylesheet', methods=('PUT',), authorize=access('site'))

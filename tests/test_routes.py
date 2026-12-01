@@ -25,7 +25,7 @@ def test_nested_route_preview_preserves_identity_and_reports_flat_collisions(tmp
 	assert [entry["route"] for entry in plan["routes"]] == ["/a-b", "/a/b"]
 	assert plan["legacy_collisions"] == {"/a-b": ["a-b.md", "a/b.md"]}
 	assert all(not entry["aliases"] for entry in plan["routes"])
-	assert not (tmp_path / ".pnbp").exists()
+	assert not (tmp_path / ".prettynb").exists()
 
 
 def test_canonical_collision_stops_local_publication_before_writes(tmp_path):
@@ -109,7 +109,7 @@ def test_independent_notebook_client_scopes_routes_headers_and_images(tmp_path):
     nb = notebook_at(tmp_path, {'same.md': '#public\n![[photo.png]]'}, ROUTE_MODE='namespaced', NOTEBOOK_SLUG='alpha', SERVER_NOTEBOOK='alpha')
     entry = nb.publication_routes()['routes'][0]
     assert entry['route'] == '/n/alpha/same' and not entry['aliases']
-    assert nb.get_headers()['X-PNBP-Notebook'] == 'alpha'
+    assert nb.get_headers()['X-PRETTYNB-Notebook'] == 'alpha'
     assert "src='/static/imgs/n/alpha/photo.png'" in nb.convert_to_html(nb.notes['same'])
     with pytest.raises(SettingsError, match='matching SERVER_NOTEBOOK'):
         NotebookSettings(server_notebook='alpha')

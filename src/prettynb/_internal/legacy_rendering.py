@@ -27,10 +27,10 @@ _HTML_LITERAL = re.compile(
 
 def _stash_literal(text, stashed, value):
 	index = len(stashed)
-	token = f"PNBPLITERAL{index}TOKEN"
+	token = f"PRETTYNBLITERAL{index}TOKEN"
 	while token in text or token in stashed:
 		index += 1
-		token = f"PNBPLITERAL{index}TOKEN"
+		token = f"PRETTYNBLITERAL{index}TOKEN"
 	stashed[token] = value
 	return token
 
@@ -42,10 +42,10 @@ def _stash_markdown_literals(text):
 	def stash_fence(match):
 		info = match.group("info").strip().split()
 		index = len(code_bodies)
-		token = f"PNBPCODEBODY{index}TOKEN"
+		token = f"PRETTYNBCODEBODY{index}TOKEN"
 		while token in text or token in code_bodies or token + "\n" in code_bodies:
 			index += 1
-			token = f"PNBPCODEBODY{index}TOKEN"
+			token = f"PRETTYNBCODEBODY{index}TOKEN"
 		if info and info[0].lower() == "mermaid":
 			code_bodies[token] = escape(match.group("body"))
 			replacement = f'<pre class="mermaid">{token}</pre>'
@@ -92,7 +92,7 @@ def render_note(notebook, note):
 	try:
 		import markdown as md
 	except ModuleNotFoundError as error:
-		raise RuntimeError("The python-markdown backend requires pretty-notebook[legacy-markdown].") from error
+		raise RuntimeError("The python-markdown backend requires prettynb[legacy-markdown].") from error
 
 	"""Render one note while keeping literal code spans opaque to extensions.
 

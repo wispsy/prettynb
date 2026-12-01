@@ -2,7 +2,7 @@
 !pyproject.toml
 !LICENSE
 !docs/
-!docs/pnbp.md
+!docs/prettynb.md
 !src/
 !src/**
 !apps/

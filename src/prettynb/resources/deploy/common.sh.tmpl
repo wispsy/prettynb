@@ -30,12 +30,12 @@ install_dependencies() {
         umask 022
         [[ -x "$checkout/.venv/bin/python" ]] || "$python_bin" -m venv "$checkout/.venv"
         "$checkout/.venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$checkout/apps/web/requirements.lock"
-        "$checkout/.venv/bin/python" -m pip uninstall -y pnbp
+        "$checkout/.venv/bin/python" -m pip uninstall -y prettynb
         "$checkout/.venv/bin/python" -m pip install --editable "$checkout" --no-deps --no-build-isolation
     )
 }
 check_site() {
-    "$checkout/.venv/bin/pnbp" deploy check --revision "$revision" --domain "$domain" \
+    "$checkout/.venv/bin/prettynb" deploy check --revision "$revision" --domain "$domain" \
       --checkout "$checkout" --data-dir "$data_dir" --env-file "$env_file" --backup-dir "$backup_dir" \
       --tls-cert @TLS_CERT_SH@ --tls-key @TLS_KEY_SH@ --service "$service" --user "$service_user" \
       --python "$python_bin" --port "$port" --workers @WORKERS_SH@ --prefix @PREFIX_SH@ "$@"

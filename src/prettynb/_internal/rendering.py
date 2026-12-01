@@ -30,7 +30,7 @@ def backend_identity(notebook):
         try:
             identity['legacy_version'] = version('Markdown')
         except PackageNotFoundError as error:
-            raise RuntimeError('The python-markdown backend requires pretty-notebook[legacy-markdown].') from error
+            raise RuntimeError('The python-markdown backend requires prettynb[legacy-markdown].') from error
         files.append(Path(__file__).with_name('legacy_rendering.py'))
     import hashlib
     identity['implementation'] = hashlib.sha256(b''.join(file.name.encode() + b'\0' + file.read_bytes() for file in files)).hexdigest()

@@ -1,11 +1,10 @@
-# Pretty Notebook
+# prettynb
 
 Pretty Notebook provides a Python library and a command-line interface for
 interconnected Markdown notebooks. These pages are built directly from the
 repository's Markdown documentation, which remains the editable source.
 
-The package release is `pretty-notebook==0.12.0`, with compatible `pnbp`
-imports and the command-line executable. The web application is a separate
+The package, Python imports and command-line executable all use `prettynb`. The web application is a separate
 repository application with the [documented deployment constraints](web.md).
 See [package migration](package-migration.md) before upgrading from the old name.
 
@@ -13,7 +12,7 @@ See [package migration](package-migration.md) before upgrading from the old name
 :maxdepth: 2
 :caption: Library and command line
 
-pnbp
+prettynb
 tutorials
 versions
 package-migration
@@ -31,8 +30,8 @@ markdown
 markdown-migration
 markdown-extraction
 reference
-pnbp_models
-pnbp_commands
+prettynb_models
+prettynb_commands
 ```
 
 ```{toctree}

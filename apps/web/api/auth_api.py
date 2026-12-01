@@ -20,7 +20,7 @@ from tortoise.transactions import in_transaction
 JWT_SECRET = config("JWT_SECRET")
 JWT_ALGO = config("JWT_ALGO", default="HS256")
 TOKEN_LIFETIME = timedelta(days=30)
-BOOTSTRAP_HEADER = "X-PNBP-Bootstrap-Token"
+BOOTSTRAP_HEADER = "X-PRETTYNB-Bootstrap-Token"
 MIN_SECRET_BYTES = 32
 MIN_PASSWORD_CHARACTERS = 12
 MAX_PASSWORD_BYTES = 72
@@ -100,7 +100,7 @@ async def _has_ever_created_user() -> bool:
 
 
 def _require_bootstrap_token(request: Request) -> None:
-    expected = config("PNBP_BOOTSTRAP_TOKEN", default="")
+    expected = config("PRETTYNB_BOOTSTRAP_TOKEN", default="")
     supplied = request.headers.get(BOOTSTRAP_HEADER, "")
     configured_safely = len(expected.encode("utf-8")) >= MIN_SECRET_BYTES
     if (
@@ -121,9 +121,9 @@ async def _save_user(user: UserInput, *, role='reader') -> User_Pydantic:
     )
     async with in_transaction() as connection:
         await user_obj.save(using_db=connection)
-        await connection.execute_query('INSERT INTO pnbp_roles VALUES (?,?)', [user_obj.id, role])
+        await connection.execute_query('INSERT INTO prettynb_roles VALUES (?,?)', [user_obj.id, role])
         if role == 'owner':
-            await connection.execute_query("UPDATE pnbp_notebooks SET owner_id=? WHERE slot='default' AND owner_id IS NULL", [user_obj.id])
+            await connection.execute_query("UPDATE prettynb_notebooks SET owner_id=? WHERE slot='default' AND owner_id IS NULL", [user_obj.id])
     return await User_Pydantic.from_tortoise_orm(user_obj)
 
 
@@ -214,7 +214,7 @@ def unauthorized(detail: str) -> HTTPException:
 
 async def get_current_user(token: str):
     from .permissions import authenticate_credential, principal_for
-    if token.startswith('pnbp_'):
+    if token.startswith('prettynb_'):
         return await authenticate_credential(token)
     try:
         payload = jwt.decode(

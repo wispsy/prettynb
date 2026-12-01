@@ -1,6 +1,6 @@
 # CLI commands
 
-The 0.11 command tree uses `expose_interface`. Installed `pnbp` command
+The 0.11 command tree uses `expose_interface`. Installed `prettynb` command
 names and options remain supported, including notebook/profile selection,
 repeated search tags, JSON reports and `--file -` for standard input. Invalid
 arguments exit 2; expected operation failures exit 1. Editor commands use
@@ -13,15 +13,15 @@ The command registry and exceptions now follow `expose_interface`. The core
 installation no longer requires Click; the optional web server still includes
 it as a dependency of Uvicorn.
 
-`pnbp --help` lists the current command registry. Use `pnbp COMMAND --help`
+`prettynb --help` lists the current command registry. Use `prettynb COMMAND --help`
 for a command's exact options; the [API and CLI reference](reference.md) renders
 that same help without opening or changing a notebook.
 
 Select an existing notebook before the command:
 
 ```bash
-pnbp --notebook ~/notes note show guides/overview
-pnbp --profile work search 'recipe' --field any --tag food --json
+prettynb --notebook ~/notes note show guides/overview
+prettynb --profile work search 'recipe' --field any --tag food --json
 ```
 
 Only one of `--notebook` and `--profile` may be supplied. Environment-based
@@ -29,7 +29,7 @@ selection continues to work. [Settings](settings.md) documents profile registrat
 and configuration; [versions and support](versions.md) distinguishes the published
 0.9.0 package from the current 0.10 commands.
 
-See [diagnostics](diagnostics.md) for `pnbp doctor` and read-only web-state checks,
+See [diagnostics](diagnostics.md) for `prettynb doctor` and read-only web-state checks,
 and [backups](backups.md) for preview-first stopped-site recovery.
 
 ## Everyday workflow
@@ -51,11 +51,11 @@ and [backups](backups.md) for preview-first stopped-site recovery.
 ## Reports and source-transforming commands
 
 Collectors such as `collect-all-public`, `collect-all-tags` and `collect-all`
-write generated Markdown reports into the notebook. Their `#pnbp` control tag
+write generated Markdown reports into the notebook. Their `#prettynb` control tag
 keeps reports outside ordinary content collections. Inspect command help and
 review source changes after applying a collector or correction command.
 
-`delete-all-pnbp` deletes generated `#pnbp` notes. `delete-all-empty` deletes
+`delete-all-prettynb` deletes generated `#prettynb` notes. `delete-all-empty` deletes
 only generated-report candidates that are still empty. Other correction
 commands can replace source text; select an exact note or explicitly accept
 `--fuzzy` when offered, and preserve a checkpoint before destructive edits.
@@ -66,6 +66,6 @@ scope work to the notebook root or an explicitly supplied `--repo-root`, refuse
 an already staged index, and exclude credentials, recovery drafts and journals.
 See command help and [settings](settings.md#credentials-and-sharing).
 
-The built-in command list is registered explicitly in `src/pnbp/cli.py`.
+The built-in command list is registered explicitly in `src/prettynb/cli.py`.
 Adding a helper function does not automatically add a CLI command. New commands
 must be deliberately registered and document their source/network effects.

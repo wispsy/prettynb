@@ -24,8 +24,8 @@ class ContentView:
 
 def parse_content(text):
 	tags = tuple(Tag(f"#{value.lstrip('#')}") for value in dict.fromkeys(Tag.collect_tags(text)))
-	if "#pnbp" in tags:
-		return ContentView(text, (), (Tag("#pnbp"),), (), ())
+	if "#prettynb" in tags:
+		return ContentView(text, (), (Tag("#prettynb"),), (), ())
 	return ContentView(
 		text,
 		tuple(Link(value.strip()) for value in dict.fromkeys(re.findall(Link.MDS_INT_LNK, text))),
@@ -37,7 +37,7 @@ def parse_content(text):
 
 def retain_edit_draft(root, text):
 	"""Retain editor text privately when an explicit save cannot complete."""
-	state = Path(root) / ".pnbp"
+	state = Path(root) / ".prettynb"
 	drafts = state / "drafts"
 	if state.is_symlink() or drafts.is_symlink():
 		raise OSError("Refusing to write a draft through a symlinked state directory.")
@@ -149,12 +149,12 @@ def read_note(notebook, f):
 	return n
 
 
-def generate_note(notebook, name, md_out, overwrite=False, pnbp=False):
+def generate_note(notebook, name, md_out, overwrite=False, prettynb=False):
 	"""
 	:param name: the name of the note (without ".md") to generate
 	:param md_out: the desired string to save to the notebook at "name.md"
 	:param overwrite: if overwrite=True, allow existing file to be re-written
-	:param pnbp: if pnbp=True, tagging #pnbp to track and ignore
+	:param prettynb: if prettynb=True, tagging #prettynb to track and ignore
 	"""
 	from prettynb.models.note import Note
 
@@ -216,8 +216,8 @@ def generate_note(notebook, name, md_out, overwrite=False, pnbp=False):
 
 	n.md_out = md_out
 
-	if pnbp is True:
-		n.md_out += '\n\n--- \n\n#pnbp'
+	if prettynb is True:
+		n.md_out += '\n\n--- \n\n#prettynb'
 
 	return n.save(notebook)
 

@@ -13,7 +13,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 with (PROJECT_ROOT / "pyproject.toml").open("rb") as source:
     release = tomllib.load(source)["project"]["version"]
 
-project = "Pretty Notebook"
+project = "prettynb"
 author = "wispsy"
 copyright = "%Y, wispsy"
 extensions = ["myst_parser", "sphinx.ext.autodoc", "sphinx.ext.doctest"]
@@ -22,10 +22,10 @@ root_doc = "index"
 exclude_patterns = ["_build", "roadmap.md"]
 nitpicky = True
 myst_heading_anchors = 5
-myst_url_schemes = ["http", "https", "mailto", "file", "pnbp", "nano"]
+myst_url_schemes = ["http", "https", "mailto", "file", "prettynb", "nano"]
 autodoc_typehints = "none"
 html_theme = "alabaster"
-html_title = "Pretty Notebook documentation"
+html_title = "prettynb documentation"
 html_theme_options = {"description": "Markdown notebooks, library and CLI"}
 html_sidebars = {"**": ["about.html", "navigation.html", "searchfield.html"]}
 
@@ -53,5 +53,7 @@ class CliHelp(SphinxDirective):
 
 
 def setup(app):
-    app.add_directive("pnbp-cli-help", CliHelp)
+    app.add_directive("prettynb-cli-help", CliHelp)
     return {"parallel_read_safe": True, "parallel_write_safe": True}
+
+html_logo = "_static/prettynb.jpg"

@@ -10,7 +10,7 @@ from prettynb.models.components import Link
 @pytest.fixture
 def notebook(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	(tmp_path / "topic.md").write_text("Topic.\n", encoding="utf-8")
 	(tmp_path / "topic.md.old.md").write_text("Exact dotted name.\n", encoding="utf-8")
 	return Notebook()

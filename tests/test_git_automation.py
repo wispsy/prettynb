@@ -25,7 +25,7 @@ def _init_repo(path):
 
 def _load_notebook(monkeypatch, path):
 	monkeypatch.setenv("NOTE_PATH", str(path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return Notebook()
 
 
@@ -92,55 +92,57 @@ def test_existing_staged_change_aborts_before_notebook_add(monkeypatch, tmp_path
 def test_private_settings_excluded_but_docs_example_committed(monkeypatch, tmp_path):
 	_init_repo(tmp_path)
 	(tmp_path / "entry.md").write_text("hello\n", encoding="utf-8")
-	(tmp_path / "pnbp_settings.json").write_text('{"API_TOKEN": "private"}\n', encoding="utf-8")
+	(tmp_path / ".prettynb").mkdir()
+	(tmp_path / ".prettynb" / "secrets.json").write_text('{"API_TOKEN": "private"}\n', encoding="utf-8")
 	(tmp_path / "docs").mkdir()
-	(tmp_path / "docs" / "pnbp_settings.json").write_text("{}\n", encoding="utf-8")
+	(tmp_path / "docs" / "settings.example.json").write_text("{}\n", encoding="utf-8")
 	notebook = _load_notebook(monkeypatch, tmp_path)
 
 	commit_commands._init_git_ignore(path=tmp_path)
 	commit_commands._git_commit_notebook(nb=notebook)
 
 	tracked = set(_git(tmp_path, "ls-files").stdout.splitlines())
-	assert tracked == {".gitignore", "docs/pnbp_settings.json", "entry.md"}
-	assert _git(tmp_path, "check-ignore", "pnbp_settings.json").returncode == 0
-	assert _git(tmp_path, "check-ignore", "docs/pnbp_settings.json", check=False).returncode == 1
+	assert tracked == {".gitignore", "docs/settings.example.json", "entry.md"}
+	assert _git(tmp_path, "check-ignore", ".prettynb/secrets.json").returncode == 0
+	assert _git(tmp_path, "check-ignore", "docs/settings.example.json", check=False).returncode == 1
 
 
 def test_commit_excludes_settings_without_gitignore_setup(monkeypatch, tmp_path):
 	_init_repo(tmp_path)
 	(tmp_path / "entry.md").write_text("hello\n", encoding="utf-8")
-	(tmp_path / "pnbp_settings.json").write_text('{"API_TOKEN": "private"}\n', encoding="utf-8")
+	(tmp_path / ".prettynb").mkdir()
+	(tmp_path / ".prettynb" / "secrets.json").write_text('{"API_TOKEN": "private"}\n', encoding="utf-8")
 	notebook = _load_notebook(monkeypatch, tmp_path)
 
 	commit_commands._git_commit_notebook(nb=notebook)
 
 	assert _git(tmp_path, "ls-files").stdout.splitlines() == ["entry.md"]
-	assert "?? pnbp_settings.json" in _git(tmp_path, "status", "--short").stdout
+	assert "?? .prettynb/" in _git(tmp_path, "status", "--short").stdout
 
 
 @pytest.mark.parametrize("nested", [False, True])
-def test_new_credentials_and_migration_backup_never_staged(monkeypatch, tmp_path, nested):
+def test_credentials_and_private_state_never_staged(monkeypatch, tmp_path, nested):
 	_init_repo(tmp_path)
 	root = tmp_path / "notes" if nested else tmp_path
 	root.mkdir(exist_ok=True)
 	(root / "entry.md").write_text("hello\n")
-	(root / ".pnbp").mkdir()
-	for name in ("secrets.json", "legacy-settings.json"):
-		(root / ".pnbp" / name).write_text('{"API_TOKEN": "private"}\n')
-	(root / ".pnbp" / ".secrets-writing.tmp").write_text('{"API_TOKEN": "private"}\n')
-	(root / ".pnbp" / "drafts").mkdir()
-	(root / ".pnbp" / "drafts" / "edit.md").write_text("Private unsaved draft")
-	(root / ".pnbp" / "metadata.lock").write_text("")
-	(root / ".pnbp" / ".metadata-writing.tmp").write_text("Partial state")
-	(root / ".pnbp" / "operations" / "private").mkdir(parents=True)
-	(root / ".pnbp" / "operations" / "private" / "original.md").write_text("Private original source")
-	(root / ".pnbp-change-writing.tmp").write_text("Partial note source")
-	(root / ".pnbp" / "settings.json").write_text('{"TITLE": "Portable"}\n')
+	(root / ".prettynb").mkdir()
+	for name in ("secrets.json",):
+		(root / ".prettynb" / name).write_text('{"API_TOKEN": "private"}\n')
+	(root / ".prettynb" / ".secrets-writing.tmp").write_text('{"API_TOKEN": "private"}\n')
+	(root / ".prettynb" / "drafts").mkdir()
+	(root / ".prettynb" / "drafts" / "edit.md").write_text("Private unsaved draft")
+	(root / ".prettynb" / "metadata.lock").write_text("")
+	(root / ".prettynb" / ".metadata-writing.tmp").write_text("Partial state")
+	(root / ".prettynb" / "operations" / "private").mkdir(parents=True)
+	(root / ".prettynb" / "operations" / "private" / "original.md").write_text("Private original source")
+	(root / ".prettynb-change-writing.tmp").write_text("Partial note source")
+	(root / ".prettynb" / "settings.json").write_text('{"TITLE": "Portable"}\n')
 	notebook = _load_notebook(monkeypatch, root)
 	commit_commands._git_commit_notebook(repo_root=tmp_path if nested else None, nb=notebook)
 	prefix = "notes/" if nested else ""
 	assert set(_git(tmp_path, "ls-files").stdout.splitlines()) == {
-		prefix + "entry.md", prefix + ".pnbp/settings.json",
+		prefix + "entry.md", prefix + ".prettynb/settings.json",
 	}
 	assert _staged_paths(tmp_path) == ()
 
@@ -185,4 +187,4 @@ def test_gitignore_setup_preserves_rules_and_is_idempotent(tmp_path):
 	lines = gitignore.read_text(encoding="utf-8").splitlines()
 	assert lines[0] == "custom.log"
 	assert lines.count("custom.log") == 1
-	assert lines.count("/pnbp_settings.json") == 1
+	assert lines.count("/.prettynb/secrets.json") == 1

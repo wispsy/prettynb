@@ -1,7 +1,7 @@
 # Dependency migration in 0.12
 
 Pretty Notebook 0.12.0 requires Python
-3.14 or newer, including the metadata-only pnbp compatibility distribution.
+3.14 or newer. The current prettynb distribution retains that Python minimum.
 The published 0.11.0 release retains its historical Python 3.11+ contract.
 
 ## HTTP publishing
@@ -54,9 +54,9 @@ terminal layout and registered syntax highlighting. Notebook adapters supply
 the refresh/edit/new-note menu and resolved local wiki links. Code and inline
 literal text are never rewritten by a wiki-link regular expression.
 
-`pnbp pprint` displays current pending content without saving it. Redirected or
+`prettynb pprint` displays current pending content without saving it. Redirected or
 NO_COLOR output is plain, including visible destinations. A supported TTY gets
-styles and explicitly selected HTTP/mail and notebook pnbp/nano OSC 8 links.
+styles and explicitly selected HTTP/mail and notebook prettynb/nano OSC 8 links.
 These links do not install/register protocol handlers or launch an editor;
 macOS protocol-handler support remains deferred. Images have readable labels.
 Raw author HTML is escaped for terminal display and source controls are escaped.

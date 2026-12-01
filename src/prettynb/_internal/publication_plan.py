@@ -62,7 +62,7 @@ def renderer_fingerprint(notebook):
         "MARKDOWN_BACKEND", "HIDE_COMMIT_TAG", "URL_PREFIX", "ROUTE_MODE", "NOTEBOOK_SLUG", "SERVER_NOTEBOOK", "PUBLICATION_ROUTES",
     )}
     settings.update(PUB_LNK_ONLY=notebook.PUB_LNK_ONLY, COMMIT_TAG=notebook.COMMIT_TAG, EXCLUDE_TAG=notebook.EXCLUDE_TAG)
-    value = {"policy": "revision-2", "pnbp": version("pretty-notebook"),
+    value = {"policy": "revision-2", "prettynb": version("prettynb"),
              "renderer": _rendering.backend_identity(notebook), "settings": settings}
     return digest(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8"))
 
@@ -78,7 +78,7 @@ def source_snapshot(notebook):
         if data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") != note.md:
             raise ValueError("A source changed during publication planning; reload and retry.")
         sources.append((note.source_path, digest(data)))
-    metadata = root / ".pnbp" / "metadata.json"
+    metadata = root / ".prettynb" / "metadata.json"
     if metadata.parent.is_symlink() or metadata.is_symlink():
         raise ValueError("Publication state must not use symlinks.")
     return tuple(sorted(sources)), digest(metadata.read_bytes()) if metadata.exists() else None

@@ -3,7 +3,7 @@
 The optional web server supports the authenticated `revision-1` protocol alongside
 the legacy 0.9 publishing endpoints. It retains the supported one-host, local-SQLite
 deployment profile and selects one explicitly granted notebook per API request.
-`X-PNBP-Notebook` selects a registered notebook; absent headers select `default`.
+`X-PRETTYNB-Notebook` selects a registered notebook; absent headers select `default`.
 See [independent notebooks](web.md#independent-notebooks).
 
 Read `GET /api/publishing/capabilities` to negotiate the protocol. A client may
@@ -79,7 +79,7 @@ and the local snapshot is checked again.
 
 `nb.post_commits_to_web_api()` negotiates and executes a fresh plan. Its
 `stage_only=True` option returns a read-only preview. Remote pages remain preserved
-by default. Receipts live in private `.pnbp/sync.json`, grouped by target and server
+by default. Receipts live in private `.prettynb/sync.json`, grouped by target and server
 notebook identity. Each successful action is recorded by atomic replacement under
 a short exclusive local write lock; failed actions never get successful receipts.
 Successful no-op execution can adopt matching remote representations. Dry-run
@@ -88,7 +88,7 @@ does not write this state.
 After partial success, retry with a fresh plan. Matching acknowledged content is
 skipped. A committed write whose response or local checkpoint was lost can also be
 recovered from matching source/rendered/fingerprint hashes in the authoritative
-inventory. Review interrupted `.pnbp/sync.lock` files before retrying; do not remove
+inventory. Review interrupted `.prettynb/sync.lock` files before retrying; do not remove
 a lock belonging to a live write. Corrupt state, changed notebook identity, or a
 different server notebook requires review of the target's checkpoint entry.
 
@@ -100,8 +100,8 @@ page after a plan was prepared also requires replanning. Shared ownership and
 shared pruning remain outside this protocol until PUB-04.
 
 The CLI supports `--mode auto|checked|legacy` on `commit-stage`, `commit-remote`,
-and `commit-local`. Preview with `pnbp commit-stage --json --mode checked --prune`;
-publish with `pnbp commit-remote --mode checked`. After reviewing a remote conflict,
+and `commit-local`. Preview with `prettynb commit-stage --json --mode checked --prune`;
+publish with `prettynb commit-remote --mode checked`. After reviewing a remote conflict,
 `--accept-remote` selects its current checked versions. `--prune` is always explicit
 and requires sole ownership of the target's page namespace. Legacy mode retains
 its 0.9 timestamp and concurrency limits.

@@ -6,7 +6,7 @@ dependencies, and license notices. Highlight.js 10.7.2 and Mermaid 12.0.0 retain
 their reviewed versions. Bootstrap layout CSS/JavaScript, Popper, and Bootstrap
 Icons CSS/fonts have been removed.
 
-Set `PNBP_ASSET_MODE` before starting the web process:
+Set `PRETTYNB_ASSET_MODE` before starting the web process:
 
 - `auto` (default) uses verified local files, falling back to the manifest's
   exact CDN URLs when files are missing. Startup logs the missing assets.

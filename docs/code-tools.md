@@ -21,7 +21,7 @@ and tells the reader to select/copy it manually. No JavaScript is needed to
 read or select the underlying `pre`/`code` content. Language labels are assigned
 as text, so unknown names cannot become HTML.
 
-Highlighting is optional. Set `PNBP_CODE_HIGHLIGHT=off` before starting the web
+Highlighting is optional. Set `PRETTYNB_CODE_HIGHLIGHT=off` before starting the web
 process to keep labels and copy controls without loading the syntax runtime.
 The default is `on`; other values are rejected. A code block's `nohighlight`
 or `no-highlight` class also opts out. Unlabelled/empty blocks do not trigger

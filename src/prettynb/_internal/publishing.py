@@ -90,7 +90,7 @@ def headers(notebook):
 	""" the request headers """
 	headers = {'accept': 'application/json'}
 	if notebook.config.get('SERVER_NOTEBOOK', 'default') != 'default':
-		headers['X-PNBP-Notebook'] = notebook.config['SERVER_NOTEBOOK']
+		headers['X-PRETTYNB-Notebook'] = notebook.config['SERVER_NOTEBOOK']
 	if notebook.API_TOKEN:
 		headers['authorization'] = f'Bearer {notebook.API_TOKEN}'
 	return headers
@@ -341,7 +341,7 @@ def _legacy_post_commits(
 
 def web_settings_post(notebook):
 	""" request method to POST layout update
-		from notebook.NOTE_PATH/pnbp_settings.json
+		from notebook.NOTE_PATH/.prettynb/settings.json
 		(see https://github.com/wispsy/prettynb/blob/main/apps/web-settings.json
 		for examples)
 	"""
@@ -386,7 +386,7 @@ def post_favicon(notebook, path):
 
 
 def create_api_user(notebook, username='', bootstrap_token=None):
-	""" request method to generate an pnbp-web API user
+	""" request method to generate an prettynb-web API user
 	"""
 	if not username:
 		username = input('username: ')
@@ -412,7 +412,7 @@ def create_api_user(notebook, username='', bootstrap_token=None):
 		if bootstrap_token is None:
 			bootstrap_token = getpass.getpass("bootstrap token: ")
 		if bootstrap_token:
-			h['X-PNBP-Bootstrap-Token'] = bootstrap_token
+			h['X-PRETTYNB-Bootstrap-Token'] = bootstrap_token
 	r = http.post(
 		f'{notebook.API_BASE}/api/users',
 		json=u,

@@ -1,7 +1,7 @@
 # A notebook from first note to published reading
 
 These examples use the **0.10 checkout**. Install it as described in
-the [package guide](pnbp.md); use the published release's documentation when
+the [package guide](prettynb.md); use the published release's documentation when
 working with its wheel. Local Python examples below run in a temporary notebook
 during the strict documentation build. Remote steps require a separately
 configured site and owner/editor credentials.
@@ -9,7 +9,7 @@ configured site and owner/editor credentials.
 ```{testsetup} workflow
 import os
 from unittest.mock import patch
-_environment = patch.dict(os.environ, {"PNBP_SETTINGS": "off"}, clear=True)
+_environment = patch.dict(os.environ, {"PRETTYNB_SETTINGS": "off"}, clear=True)
 _environment.start()
 ```
 
@@ -31,8 +31,8 @@ temporary directory; substitute your own existing path when keeping the notes:
 For a persistent notebook, the CLI initializes settings and identities together:
 
 ```bash
-pnbp init ~/notes --dry-run
-pnbp init ~/notes
+prettynb init ~/notes --dry-run
+prettynb init ~/notes
 ```
 
 The equivalent Python steps are explicit settings initialization followed by
@@ -45,7 +45,7 @@ identity initialization. A dry run leaves the scratch directory untouched:
 >>> _ = initialize_notebook(root)
 >>> nb = Notebook(root, settings={"NOTE_NESTED": "recurs"})
 >>> _ = nb.initialize_identities()
->>> assert (root / ".pnbp/settings.json").is_file()
+>>> assert (root / ".prettynb/settings.json").is_file()
 >>> assert nb.notebook_id is not None
 ```
 
@@ -127,8 +127,8 @@ filters deliberately:
 ```
 
 ```bash
-pnbp --notebook ~/notes search 'café' --tag work --json
-pnbp --notebook ~/notes search 'overview' --field title
+prettynb --notebook ~/notes search 'café' --tag work --json
+prettynb --notebook ~/notes search 'overview' --field title
 ```
 
 Local search includes private notes. It does not publish them or record visits.
@@ -180,7 +180,7 @@ creating HTML, contacting the server or mutating identity state:
 ```
 
 The [routes guide](routes.md) covers aliases, collision review, namespaced paths
-and URL prefixes. Set the notebook's `URL_PREFIX` and server's `PNBP_URL_PREFIX`
+and URL prefixes. Set the notebook's `URL_PREFIX` and server's `PRETTYNB_URL_PREFIX`
 to the same value, and include that prefix in `API_BASE`.
 
 ## 7. Review a checked publication plan
@@ -192,7 +192,7 @@ notebook settings before using CLI publication; keep tokens in the separate
 credential file or `API_TOKEN` environment variable. Then preview:
 
 ```bash
-pnbp --notebook ~/notes commit-stage --json --mode checked
+prettynb --notebook ~/notes commit-stage --json --mode checked
 ```
 
 For Python, reopen the publication notebook with the same hierarchical route
@@ -241,14 +241,14 @@ the deployment guide, verify the reviewed assets and start the four-worker serve
 ```bash
 cd apps/web
 python install_assets.py --check
-PNBP_ASSET_MODE=local gunicorn main:api --no-control-socket --workers 4 \
+PRETTYNB_ASSET_MODE=local gunicorn main:api --no-control-socket --workers 4 \
   --worker-class uvicorn_worker.UvicornWorker --bind 127.0.0.1:8000
 ```
 
 Keep the production TLS proxy and Host allowlist from the deployment contract.
 Set the site `TITLE` and
 navigation settings, then send `commit-settings`. The owner can replace the
-PNG favicon with `pnbp favicon ./site.png`; [site identity](web.md#site-titles-and-favicon)
+PNG favicon with `prettynb favicon ./site.png`; [site identity](web.md#site-titles-and-favicon)
 documents PNG validation, durable storage and content-versioned browser URLs.
 
 Visit a canonical publication URL, use `/n/search` for [public literal search](public-search.md),

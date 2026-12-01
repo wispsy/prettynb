@@ -13,7 +13,7 @@ from prettynb.cli import cli
 
 @pytest.fixture
 def notebook(tmp_path, monkeypatch):
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	monkeypatch.delenv("NOTE_PATH", raising=False)
 	(tmp_path / "nested").mkdir()
 	(tmp_path / "nested" / "Original.md").write_bytes(b"# Intro\r\n\r\n[[./Neighbor|Near]] [[../Root#One|Root]] [[#Intro]]\r\n")
@@ -50,7 +50,7 @@ def test_move_dry_run_has_exact_changes_and_writes_nothing(notebook):
 	paths = sorted(path.relative_to(Path(notebook.NOTE_PATH)).as_posix() for path in Path(notebook.NOTE_PATH).rglob("*"))
 	plan = notebook.move_note("nested/Original", "elsewhere/Renamed", dry_run=True)
 	assert plan["note_id"] == notebook.notes["nested/Original"].note_id
-	assert plan["changed_files"] == ["nested/Original.md", "elsewhere/Renamed.md", "Reader.md", ".pnbp/metadata.json"]
+	assert plan["changed_files"] == ["nested/Original.md", "elsewhere/Renamed.md", "Reader.md", ".prettynb/metadata.json"]
 	assert len(plan["replacements"]) == 3
 	assert plan["url_aliases"] == [{"from": "/nested-original", "to": "/elsewhere-renamed"}]
 	assert plan["operation_id"] is None
@@ -66,11 +66,11 @@ def test_move_preserves_source_bytes_identity_metadata_and_permissions(notebook)
 	assert stat.S_IMODE((Path(notebook.NOTE_PATH) / "elsewhere" / "Renamed.md").stat().st_mode) == 0o640
 	assert notebook.move_operations()[0]["state"] == "committed"
 	assert plan["operation_id"] == notebook.move_operations()[0]["id"]
-	assert not (Path(notebook.NOTE_PATH) / ".pnbp" / "metadata.lock").exists()
+	assert not (Path(notebook.NOTE_PATH) / ".prettynb" / "metadata.lock").exists()
 
 
 @pytest.mark.parametrize("action", ["resume", "rollback"])
-@pytest.mark.parametrize("failed_path", ["nested/Original.md", "elsewhere/Renamed.md", "Reader.md", ".pnbp/metadata.json"])
+@pytest.mark.parametrize("failed_path", ["nested/Original.md", "elsewhere/Renamed.md", "Reader.md", ".prettynb/metadata.json"])
 def test_restart_recovers_failure_after_each_write(notebook, monkeypatch, action, failed_path):
 	before = _snapshot(Path(notebook.NOTE_PATH))
 	original = notebook.notes["nested/Original"].note_id
@@ -96,8 +96,8 @@ def test_restart_recovers_failure_after_each_write(notebook, monkeypatch, action
 	else:
 		assert result["state"] == "rolled_back"
 		assert _snapshot(Path(notebook.NOTE_PATH)) == before
-	assert not (Path(notebook.NOTE_PATH) / ".pnbp" / "metadata.lock").exists()
-	assert list(Path(notebook.NOTE_PATH).rglob(".pnbp-change-*.tmp")) == []
+	assert not (Path(notebook.NOTE_PATH) / ".prettynb" / "metadata.lock").exists()
+	assert list(Path(notebook.NOTE_PATH).rglob(".prettynb-change-*.tmp")) == []
 
 
 def test_external_backlink_edit_before_apply_is_preserved_and_rollback_skips_it(notebook, monkeypatch):
@@ -120,7 +120,7 @@ def test_external_backlink_edit_before_apply_is_preserved_and_rollback_skips_it(
 	assert not (Path(notebook.NOTE_PATH) / "New.md").exists()
 	notebook.recover_move(operation["id"], action="rollback")
 	assert (Path(notebook.NOTE_PATH) / "Reader.md").read_bytes() == b"External editor owns this text\r\n"
-	assert (Path(notebook.NOTE_PATH) / ".pnbp" / "metadata.json").read_bytes() == before[".pnbp/metadata.json"]
+	assert (Path(notebook.NOTE_PATH) / ".prettynb" / "metadata.json").read_bytes() == before[".prettynb/metadata.json"]
 
 
 def test_external_edit_after_completed_write_blocks_recovery_without_overwrite(notebook, monkeypatch):
@@ -172,7 +172,7 @@ def test_ambiguous_basename_is_reported_and_not_rewritten(notebook):
 		notebook.move_note("same", "elsewhere/other")
 
 
-@pytest.mark.parametrize("destination", ["../escape", ".pnbp/draft", "/absolute", "nested/Neighbor", "nested/neighbor"])
+@pytest.mark.parametrize("destination", ["../escape", ".prettynb/draft", "/absolute", "nested/Neighbor", "nested/neighbor"])
 def test_invalid_or_colliding_destination_does_not_modify_notes(notebook, destination):
 	before = _snapshot(Path(notebook.NOTE_PATH))
 	with pytest.raises((ValueError, FileExistsError)):
@@ -189,9 +189,9 @@ def test_pending_edits_and_uninitialized_identities_are_explicit_boundaries(note
 	plain = tmp_path / "plain"
 	plain.mkdir()
 	(plain / "one.md").write_text("Text")
-	with pytest.raises(IdentityError, match="pnbp init"):
+	with pytest.raises(IdentityError, match="prettynb init"):
 		Notebook(plain).rename_note("one", "two", dry_run=True)
-	assert not (plain / ".pnbp").exists()
+	assert not (plain / ".prettynb").exists()
 
 
 def test_cli_move_preview_apply_operations_and_rollback(notebook):
@@ -218,7 +218,7 @@ def test_recovery_rejects_corrupt_backup_and_symlinked_destinations(notebook):
 	with pytest.raises(_journal.JournalError, match="regular directories"):
 		notebook.move_note("nested/Original", "symlink/Note")
 	plan = notebook.move_note("nested/Original", "elsewhere/Renamed")
-	operation = Path(notebook.NOTE_PATH) / ".pnbp" / "operations" / plan["operation_id"]
+	operation = Path(notebook.NOTE_PATH) / ".prettynb" / "operations" / plan["operation_id"]
 	(operation / "before" / "0000").write_bytes(b"corrupted backup")
 	before = _snapshot(Path(notebook.NOTE_PATH))
 	with pytest.raises(_journal.JournalError, match="checksum mismatch"):
@@ -297,14 +297,14 @@ def test_failed_atomic_backlink_replace_keeps_original_and_cleans_temp(notebook,
 	before = _snapshot(Path(notebook.NOTE_PATH))
 	real_replace = _journal.os.replace
 	def fail_backlink(source, destination):
-		if str(source).split("/")[-1].startswith(".pnbp-change-") and str(destination).endswith("/Reader.md"):
+		if str(source).split("/")[-1].startswith(".prettynb-change-") and str(destination).endswith("/Reader.md"):
 			raise OSError("cannot replace backlink")
 		return real_replace(source, destination)
 	monkeypatch.setattr(_journal.os, "replace", fail_backlink)
 	with pytest.raises(_journal.JournalError, match="cannot replace backlink"):
 		notebook.move_note("nested/Original", "elsewhere/Renamed")
 	assert (Path(notebook.NOTE_PATH) / "Reader.md").read_bytes() == before["Reader.md"]
-	assert list(Path(notebook.NOTE_PATH).rglob(".pnbp-change-*.tmp")) == []
+	assert list(Path(notebook.NOTE_PATH).rglob(".prettynb-change-*.tmp")) == []
 	monkeypatch.setattr(_journal.os, "replace", real_replace)
 	operation, = notebook.move_operations()
 	notebook.recover_move(operation["id"], action="rollback")

@@ -8,7 +8,7 @@ from prettynb import Notebook
 @pytest.fixture
 def notebook(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	monkeypatch.setenv("HTML_PATH", str(tmp_path / "html"))
 	(tmp_path / "alpha.md").write_text("A beta mention.\n", encoding="utf-8")
 	(tmp_path / "beta.md").write_text("Beta body.\n", encoding="utf-8")

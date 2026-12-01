@@ -17,14 +17,14 @@ from .routes import validate_prefix
 class DeploySpec:
     revision: str
     domain: str
-    checkout: Path = Path('/opt/pretty-notebook')
-    data_dir: Path = Path('/var/lib/pretty-notebook')
-    env_file: Path = Path('/etc/pretty-notebook/environment')
-    backup_dir: Path = Path('/var/backups/pretty-notebook')
-    tls_cert: Path = Path('/etc/ssl/pretty-notebook/fullchain.pem')
-    tls_key: Path = Path('/etc/ssl/pretty-notebook/privkey.pem')
-    service: str = 'pretty-notebook'
-    user: str = 'pretty-notebook'
+    checkout: Path = Path('/opt/prettynb')
+    data_dir: Path = Path('/var/lib/prettynb')
+    env_file: Path = Path('/etc/prettynb/environment')
+    backup_dir: Path = Path('/var/backups/prettynb')
+    tls_cert: Path = Path('/etc/ssl/prettynb/fullchain.pem')
+    tls_key: Path = Path('/etc/ssl/prettynb/privkey.pem')
+    service: str = 'prettynb'
+    user: str = 'prettynb'
     python: str = 'python3.14'
     port: int = 8000
     workers: int = 4
@@ -145,16 +145,16 @@ def check_environment(spec, *, require_bootstrap=False, expected_values=None):
         if len(parsed) > 1:
             raise ValueError('Environment values containing spaces must be quoted.')
         values[match[1]] = parsed[0] if parsed else ''
-    expected_profile = {'PNBP_DATA_DIR': str(spec.data_dir),
-                          'PNBP_DATABASE_URL': f'sqlite://{spec.data_dir / "db.sqlite3"}',
-                          'PNBP_URL_PREFIX': spec.prefix, 'PNBP_ASSET_MODE': 'local', 'JWT_ALGO': 'HS256'}
+    expected_profile = {'PRETTYNB_DATA_DIR': str(spec.data_dir),
+                          'PRETTYNB_DATABASE_URL': f'sqlite://{spec.data_dir / "db.sqlite3"}',
+                          'PRETTYNB_URL_PREFIX': spec.prefix, 'PRETTYNB_ASSET_MODE': 'local', 'JWT_ALGO': 'HS256'}
     expected_profile.update(expected_values or {})
     for key, expected in expected_profile.items():
         if values.get(key, '') != expected: raise ValueError(f'Environment {key} does not match the deployment plan.')
-    hosts = values.get('PNBP_ALLOWED_HOSTS', '').split(',')
+    hosts = values.get('PRETTYNB_ALLOWED_HOSTS', '').split(',')
     if spec.domain not in hosts or '*' in hosts:
-        raise ValueError('Environment PNBP_ALLOWED_HOSTS must include the planned domain without a wildcard.')
-    for key in ('JWT_SECRET', 'PNBP_BOOTSTRAP_TOKEN'):
+        raise ValueError('Environment PRETTYNB_ALLOWED_HOSTS must include the planned domain without a wildcard.')
+    for key in ('JWT_SECRET', 'PRETTYNB_BOOTSTRAP_TOKEN'):
         value = values.get(key, '')
         required = key == 'JWT_SECRET' or require_bootstrap or bool(value)
         if required and (len(value.encode()) < 32 or value.startswith('REPLACE_')):

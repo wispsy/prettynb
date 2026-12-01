@@ -7,7 +7,7 @@ notebook policy remains in compatibility adapters. The selected Python floor is
 3.14+. See [dependency migration](dependency-migration.md) for implementation
 identity, source preservation and rollback.
 
-This inventory records [source revision `2bfc586cfce7e982f73cbbb0215c99260388f73c`](https://github.com/wispsy/prettynb/tree/2bfc586cfce7e982f73cbbb0215c99260388f73c/src/prettynb/markdown). It
+This inventory records [source revision `2bfc586cfce7e982f73cbbb0215c99260388f73c`](https://github.com/wispsy/prettynb/tree/2bfc586cfce7e982f73cbbb0215c99260388f73c/src/pretty_notebook/markdown). It
 proposes boundaries for an independent generic package; it does not move code,
 select a package identity or add a dependency. The owning decision is
 [Headless Spreadsheets MD-01](https://github.com/wispsy/headless_spreadsheets/issues/11).
@@ -29,7 +29,7 @@ The generic implementation currently needs only the standard library. No
 runtime fixture files, templates or network resources are read by the parser.
 The exceptions requiring an adapter are the lazy notebook imports listed below
 and the explicitly optional `markdown` import in `PythonMarkdownRenderer`.
-`pnbp/_rendering.py` and legacy component aliases are compatibility consumers,
+`prettynb/_internal/rendering.py` and component adapters are compatibility consumers,
 not another parser to extract.
 
 `Node.to_markdown()` uses the original half-open code-point source slice when

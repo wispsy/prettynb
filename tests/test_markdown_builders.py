@@ -62,7 +62,7 @@ def test_invalid_builder_inputs_fail_early(factory):
 
 def test_legacy_components_remain_strings_and_have_explicit_adapters(monkeypatch, tmp_path):
     from prettynb import Notebook
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     monkeypatch.setenv('NOTE_PATH', str(tmp_path))
     (tmp_path / 'Target.md').write_text('Target.\n')
     link = components.Link(link='Target|Label')

@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pretty-notebook-pypi-release
+  group: prettynb-pypi-release
   cancel-in-progress: false
 
 jobs:
@@ -38,18 +38,18 @@ jobs:
         id: verify
         shell: bash
         env:
-          PNBP_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          PRETTYNB_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
           package_version="$(python -c 'import tomllib; f=open("pyproject.toml", "rb"); print(tomllib.load(f)["project"]["version"])')"
 
-          if [[ "${PNBP_RELEASE_TAG}" != "v${package_version}" ]]; then
-            echo "::error::Release tag ${PNBP_RELEASE_TAG} must equal v${package_version}"
+          if [[ "${PRETTYNB_RELEASE_TAG}" != "v${package_version}" ]]; then
+            echo "::error::Release tag ${PRETTYNB_RELEASE_TAG} must equal v${package_version}"
             exit 1
           fi
 
-          echo "Building published tag $PNBP_RELEASE_TAG at $(git rev-parse HEAD)"
-          gh release view "$PNBP_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+          echo "Building published tag $PRETTYNB_RELEASE_TAG at $(git rev-parse HEAD)"
+          gh release view "$PRETTYNB_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --json isDraft,isPrerelease > "$RUNNER_TEMP/release-metadata.json"
           python - "$RUNNER_TEMP/release-metadata.json" >> "$GITHUB_OUTPUT" <<'PYTHON'
           import json
@@ -84,8 +84,8 @@ jobs:
       - name: Test installed wheel
         shell: bash
         run: |
-          test_venv="${RUNNER_TEMP}/pnbp-release-test"
-          note_path="${RUNNER_TEMP}/pnbp-smoke-notes"
+          test_venv="${RUNNER_TEMP}/prettynb-release-test"
+          note_path="${RUNNER_TEMP}/prettynb-smoke-notes"
 
           python -m venv "$test_venv"
           "$test_venv/bin/python" -m pip install --upgrade pip
@@ -102,7 +102,7 @@ jobs:
           mkdir -p "$note_path"
           printf '#public\nHello.\n' > "$note_path/example.md"
 
-          NOTE_PATH="$note_path" PNBP_SETTINGS=off \
+          NOTE_PATH="$note_path" PRETTYNB_SETTINGS=off \
             "$test_venv/bin/python" -c \
             'from prettynb import Notebook; nb = Notebook(); assert "example" in nb.notes'
 

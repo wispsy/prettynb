@@ -1,6 +1,6 @@
 # VPS deployment and upgrades (0.10)
 
-`pnbp deploy` prepares inspectable Linux VPS bundles for the
+`prettynb deploy` prepares inspectable Linux VPS bundles for the
 [supported web profile](web.md). It uses systemd and nginx, one dedicated service
 account, four Gunicorn Uvicorn workers, one local SQLite database, and one owning
 notebook. The web app still comes from a reviewed repository checkout.
@@ -13,14 +13,14 @@ branch name or an arbitrary shell expression is rejected. First inspect the
 plan, then write the same configuration into a private bundle directory:
 
 ```bash
-pnbp deploy plan --revision FULL_COMMIT_SHA --domain notes.example.com
-pnbp deploy init --revision FULL_COMMIT_SHA --domain notes.example.com \
+prettynb deploy plan --revision FULL_COMMIT_SHA --domain notes.example.com
+prettynb deploy init --revision FULL_COMMIT_SHA --domain notes.example.com \
   --output ./vps-setup
 ```
 
-The defaults are `/opt/pretty-notebook` for code, `/var/lib/pretty-notebook` for
-state, `/etc/pretty-notebook/environment` for configuration, and
-`/var/backups/pretty-notebook` for private checkpoints. `--checkout`,
+The defaults are `/opt/prettynb` for code, `/var/lib/prettynb` for
+state, `/etc/prettynb/environment` for configuration, and
+`/var/backups/prettynb` for private checkpoints. `--checkout`,
 `--data-dir`, `--env-file`, `--backup-dir`, `--service`, `--user`, `--python`,
 `--port`, `--workers`, `--prefix`, `--tls-cert` and `--tls-key` are configurable.
 Use Python 3.14 and 1–4 workers; four is the default. Code, state,
@@ -62,15 +62,15 @@ remove the bootstrap token, and restart the service.
 
 ## Check and upgrade in place
 
-`pnbp deploy check` validates private environment settings, the checkout revision,
+`prettynb deploy check` validates private environment settings, the checkout revision,
 Python version, dependencies and reviewed local assets. Add `--health` for a
 bounded loopback health request or `--require-bootstrap` before the first owner
 claim. Diagnostics report setting names and status without secret values.
 Pass the same path/profile options used by the service.
 
 ```bash
-pnbp deploy check --revision CURRENT_COMMIT_SHA --domain notes.example.com --health
-pnbp deploy upgrade --revision NEW_REVIEWED_COMMIT_SHA --domain notes.example.com \
+prettynb deploy check --revision CURRENT_COMMIT_SHA --domain notes.example.com --health
+prettynb deploy upgrade --revision NEW_REVIEWED_COMMIT_SHA --domain notes.example.com \
   --output ./vps-upgrade
 sudo bash ./vps-upgrade/upgrade.sh
 ```
@@ -88,7 +88,7 @@ state. Repair a configuration problem and retry deliberately, or restore the
 matching code and complete state with the reviewed rollback script:
 
 ```bash
-sudo bash ./vps-upgrade/rollback.sh /var/backups/pretty-notebook/PRINTED_CHECKPOINT
+sudo bash ./vps-upgrade/rollback.sh /var/backups/prettynb/PRINTED_CHECKPOINT
 ```
 
 Rollback verifies the checkpoint before moving current state, preserves the

@@ -126,7 +126,7 @@ def test_long_input_and_unknown_syntax_stay_source_preserving():
 
 def test_parsing_pending_markdown_does_not_mutate_a_note(monkeypatch, tmp_path):
     from prettynb import Notebook
-    monkeypatch.setenv('PNBP_SETTINGS', 'off')
+    monkeypatch.setenv('PRETTYNB_SETTINGS', 'off')
     monkeypatch.setenv('NOTE_PATH', str(tmp_path))
     (tmp_path / 'note.md').write_text('Original.\n')
     note = Notebook().notes['note']

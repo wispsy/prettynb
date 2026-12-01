@@ -11,7 +11,7 @@ def note_root(monkeypatch, tmp_path):
 	note_path = tmp_path / "notes"
 	note_path.mkdir()
 	monkeypatch.setenv("NOTE_PATH", str(note_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return note_path
 
 

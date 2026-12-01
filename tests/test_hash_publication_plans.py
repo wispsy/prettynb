@@ -82,7 +82,7 @@ def test_plan_hashes_exact_bytes_and_is_immutable_redacted_and_read_only(local, 
     assert page.rendered_hash == plans.digest(page.content.encode())
     assert plan.server_notebook_id == SERVER_ID and plan.notebook_id is None
     assert plan.root == str(root) and plan.target == local.API_BASE
-    assert not (root / ".pnbp").exists()
+    assert not (root / ".prettynb").exists()
     assert before == {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()}
     serialized = json.dumps(plan.preview())
     assert "private-token" not in serialized and "Hello." not in serialized

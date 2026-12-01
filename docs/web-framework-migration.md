@@ -7,7 +7,7 @@ Python 3.14+ is required. Tortoise 1.1.7, Pydantic, caller-owned Jinja2 and the
 qualified local SQLite topology remain application-owned. PostgreSQL is deferred
 entirely to a future session.
 
-The published `pretty-notebook==0.12.0` and metadata alias `pnbp==0.12.0` are
+The published `prettynb==0.12.0` and metadata alias `prettynb==0.12.0` are
 immutable and retain their historical source baseline. The repository web app
 is separate from those wheels. Supporting releases `expose-api==0.2.0`,
 `enforce-type==0.2.0` and `backpack-store==0.2.0` were published and verified
@@ -18,7 +18,7 @@ change that library contract.
 ## Runtime and upgrade selection
 
 `create_app()` and `create_app(framework='expose-api')` select the native
-application. `PNBP_WEB_FRAMEWORK` can be omitted or set to `expose-api`.
+application. `PRETTYNB_WEB_FRAMEWORK` can be omitted or set to `expose-api`.
 Remove a temporary `fastapi` selection from staged migration checkouts; other
 values fail during construction. Use the whole reviewed checkout and its locks
 for upgrades and stopped-site rollback. No new package version or live deployment

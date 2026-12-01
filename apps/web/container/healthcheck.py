@@ -6,8 +6,8 @@ from urllib.request import Request, urlopen
 
 
 def check():
-    port = int(os.environ.get('PNBP_PORT', '8000'))
-    host = os.environ.get('PNBP_ALLOWED_HOSTS', '127.0.0.1').split(',')[0].strip()
+    port = int(os.environ.get('PRETTYNB_PORT', '8000'))
+    host = os.environ.get('PRETTYNB_ALLOWED_HOSTS', '127.0.0.1').split(',')[0].strip()
     with urlopen(Request(f'http://127.0.0.1:{port}/healthz', headers={'Host': host}), timeout=3) as response:
         if response.status != 200 or json.loads(response.read(4096)) != {'status': 'ok'}:
             raise ValueError('Unhealthy storage.')

@@ -22,7 +22,7 @@ LOCAL_SCHEMA = '''CREATE TABLE IF NOT EXISTS operation_events (
 
 
 def _path(root):
-    state = Path(root).absolute() / '.pnbp'
+    state = Path(root).absolute() / '.prettynb'
     path = state / 'operations.sqlite3'
     if state.is_symlink() or path.is_symlink():
         raise ValueError('Operation logs must not use symlinks.')

@@ -15,7 +15,7 @@ CDN_HOSTS = {"cdn.jsdelivr.net", "cdnjs.cloudflare.com"}
 class AssetResolver:
     def __init__(self, root, *, mode="auto"):
         if mode not in MODES:
-            raise RuntimeError("PNBP_ASSET_MODE must be auto, local, or cdn.")
+            raise RuntimeError("PRETTYNB_ASSET_MODE must be auto, local, or cdn.")
         self.root, self.mode = Path(root), mode
         manifest = json.loads((self.root / "asset-manifest.json").read_text(encoding="utf-8"))
         if manifest.get("schema_version") != 1 or not isinstance(manifest.get("assets"), dict):

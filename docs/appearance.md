@@ -15,7 +15,7 @@ surrounding page background (`--color-bg`). The preferences preview uses an
 inset note card with the same surface treatment.
 
 Set `APPEARANCE` in portable notebook settings, then publish it with
-`pnbp commit-settings`. The same validated contract is used by the library and
+`prettynb commit-settings`. The same validated contract is used by the library and
 `POST /api/layout`:
 
 ```json

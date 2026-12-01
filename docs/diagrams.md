@@ -29,8 +29,8 @@ The existing trusted-editor boundary still applies to published HTML.
 
 Repeated initialization reuses the loaded library and original sources. Theme
 changes redraw once; unchanged content is skipped. Future navigation can call
-`window.pnbpDiagrams.render()` or dispatch `pnbp:content`; theme changes can call
-`setTheme(theme)` or dispatch `pnbp:theme` with `{theme}` in the event detail. A
+`window.prettynbDiagrams.render()` or dispatch `prettynb:content`; theme changes can call
+`setTheme(theme)` or dispatch `prettynb:theme` with `{theme}` in the event detail. A
 full page refresh retries failed asset loading. No Node installation is needed
 to deploy or run the Python app. CI uses Node only for the controller's regression
 tests; real browser checks verify both local and CDN diagram rendering.

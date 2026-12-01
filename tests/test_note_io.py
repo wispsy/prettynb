@@ -8,7 +8,7 @@ from prettynb import Notebook
 @pytest.fixture
 def note_root(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	return tmp_path
 
 

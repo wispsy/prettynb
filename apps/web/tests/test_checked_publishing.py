@@ -149,7 +149,7 @@ def test_precondition_is_rechecked_in_the_revision_transaction(client, auth_head
     old = put(client, auth_headers).headers["etag"]
     original = catalog.PublicationStore._commit_publication
     async def intervene(self, *args, **kwargs):
-        await connections.get("default").execute_query("UPDATE pnbp_notes SET title='Intervening change'")
+        await connections.get("default").execute_query("UPDATE prettynb_notes SET title='Intervening change'")
         return await original(self, *args, **kwargs)
     monkeypatch.setattr(catalog.PublicationStore, "_commit_publication", intervene)
     assert put(client, auth_headers, payload(content="Must not commit"), old).status_code == 412

@@ -35,8 +35,8 @@ def test_two_owners_identical_names_images_and_scoped_pruning(client, auth_heade
     b_id, b = writer(client, auth_headers, 'beta-writer')
     alpha = create(client, auth_headers, 'alpha', a_id)
     beta = create(client, auth_headers, 'beta', b_id)
-    a = {**a, 'X-PNBP-Notebook': 'alpha'}
-    b = {**b, 'X-PNBP-Notebook': 'beta'}
+    a = {**a, 'X-PRETTYNB-Notebook': 'alpha'}
+    b = {**b, 'X-PRETTYNB-Notebook': 'beta'}
     for headers, slug, text in ((a, 'alpha', 'Alpha body'), (b, 'beta', 'Beta body')):
         result = client.put('/api/publishing/publication', headers={**headers, 'If-None-Match': '*'}, json=payload('n/' + slug + '/same', text))
         assert result.status_code == 201, result.text
@@ -47,7 +47,7 @@ def test_two_owners_identical_names_images_and_scoped_pruning(client, auth_heade
     assert [entry['pub_name'] for entry in inventory['pages']] == ['n/alpha/same.html']
     assert [entry['name'] for entry in inventory['images']] == ['same.png']
     assert 'Beta body' not in str(inventory)
-    assert client.get('/api/publishing/inventory', headers={**a, 'X-PNBP-Notebook': 'beta'}).status_code == 403
+    assert client.get('/api/publishing/inventory', headers={**a, 'X-PRETTYNB-Notebook': 'beta'}).status_code == 403
     assert client.post('/api/publishment', headers=a, json={'name': 'n/beta/same', 'content': 'hijack'}).status_code == 409
     assert client.delete('/api/publishment/n/beta/same.html', headers=a).status_code == 409
     assert client.delete('/api/publishing/publication/n/beta/same', headers={**a, 'If-Match': inventory['pages'][0]['etag']}).status_code == 409
@@ -70,12 +70,12 @@ def test_notebook_claim_validation_namespace_aliases_and_unknown_notebook(client
     assert client.post('/api/notebooks', headers=auth_headers, json={'slug': 'default', 'owner_id': 1}).status_code == 409
     assert client.post('/api/notebooks', headers=auth_headers, json={'slug': 'alpha', 'owner_id': 999}).status_code == 422
     assert client.post('/api/notebooks', headers=auth_headers, json={'slug': '../escape', 'owner_id': 1}).status_code == 422
-    assert client.get('/api/publishing/inventory', headers={**auth_headers, 'X-PNBP-Notebook': 'unknown'}).status_code == 404
+    assert client.get('/api/publishing/inventory', headers={**auth_headers, 'X-PRETTYNB-Notebook': 'unknown'}).status_code == 404
     assert client.post('/api/publishment', headers=auth_headers, json={'name': 'n/legacy/old', 'content': 'existing'}).status_code == 201
     assert client.post('/api/notebooks', headers=auth_headers, json={'slug': 'legacy', 'owner_id': user_id}).status_code == 409
     create(client, auth_headers, 'alpha', user_id)
     assert client.post('/api/notebooks', headers=auth_headers, json={'slug': 'alpha', 'owner_id': user_id}).status_code == 409
-    scoped = {**headers, 'X-PNBP-Notebook': 'alpha'}
+    scoped = {**headers, 'X-PRETTYNB-Notebook': 'alpha'}
     for change in ({'name': 'outside'}, {'name': 'n/alpha/same', 'aliases': ['/outside']}, {'name': 'n/alpha/same', 'previous_name': 'outside'}):
         assert client.post('/api/publishment', headers=scoped, json={'content': 'body', **change}).status_code == 409
     preview = client.post('/api/routes/preview', headers=scoped, json=[{'name': 'outside'}])
@@ -93,7 +93,7 @@ def test_notebook_storage_failures_and_symlinks_do_not_claim_ownership(client, a
     assert len(client.get('/api/notebooks', headers=auth_headers).json()) == 1
     (web_storage.images / 'n').unlink()
     create(client, auth_headers, 'alpha', 1)
-    scoped = {**auth_headers, 'X-PNBP-Notebook': 'alpha'}
+    scoped = {**auth_headers, 'X-PRETTYNB-Notebook': 'alpha'}
     (web_storage.images / 'n/alpha').rmdir()
     assert client.get('/api/publishing/inventory', headers=scoped).json()['images'] == []
     assert client.get('/api/images', headers=scoped).json() == []
@@ -110,7 +110,7 @@ def test_ownership_and_partial_publications_survive_restart(tmp_path, web_storag
         owner = {'Authorization': 'Bearer ' + token}
         user_id, headers = writer(client, owner, 'writer')
         record = create(client, owner, 'alpha', user_id)
-        scoped = {**headers, 'X-PNBP-Notebook': 'alpha'}
+        scoped = {**headers, 'X-PRETTYNB-Notebook': 'alpha'}
         assert client.post('/api/publishment', headers=scoped, json={'name': 'n/alpha/one', 'content': 'Saved before interruption'}).status_code == 201
         assert client.post('/api/publishment', headers=scoped, json={'name': 'bad', 'content': 'Rejected'}).status_code == 409
     with TestClient(create_app(db_url=f'sqlite://{database}')) as client:
@@ -118,7 +118,7 @@ def test_ownership_and_partial_publications_survive_restart(tmp_path, web_storag
         assert len(client.get('/api/publishments', headers=scoped).json()) == 1
         assert client.get('/api/publishments', headers=headers).status_code == 403
         assert 'Saved before interruption' in client.get('/n/alpha/one').text
-        assert sql(client, "SELECT owner_id FROM pnbp_notebooks WHERE slot='default'")[0]['owner_id'] == 1
+        assert sql(client, "SELECT owner_id FROM prettynb_notebooks WHERE slot='default'")[0]['owner_id'] == 1
 
 
 def test_upgrade_existing_catalog_preserves_ids_revisions_and_references(tmp_path, web_storage, root_credentials):
@@ -132,18 +132,18 @@ def test_upgrade_existing_catalog_preserves_ids_revisions_and_references(tmp_pat
                 connection.execute(statement)
         connection.execute(schema.HISTORY_SCHEMA)
         for version in range(1, 4):
-            connection.execute('INSERT INTO pnbp_schema_migrations (version,name,applied_at) VALUES (?,?,?)', [version, schema.MIGRATION_NAMES[version], '2026-10-18'])
-        connection.execute('INSERT INTO pnbp_notebooks VALUES (?,?)', ['default', identity])
+            connection.execute('INSERT INTO prettynb_schema_migrations (version,name,applied_at) VALUES (?,?,?)', [version, schema.MIGRATION_NAMES[version], '2026-10-18'])
+        connection.execute('INSERT INTO prettynb_notebooks VALUES (?,?)', ['default', identity])
         digest = catalog._write_blob(web_storage.pages / '.blobs', 'Legacy body')
-        connection.execute("INSERT INTO pnbp_notes VALUES ('note-id',?,'/legacy','[]','Legacy','public',1)", [identity])
-        connection.execute("INSERT INTO pnbp_revisions VALUES ('note-id',1,?,NULL,?,NULL,'[]','2026-10-18')", [digest, digest])
+        connection.execute("INSERT INTO prettynb_notes VALUES ('note-id',?,'/legacy','[]','Legacy','public',1)", [identity])
+        connection.execute("INSERT INTO prettynb_revisions VALUES ('note-id',1,?,NULL,?,NULL,'[]','2026-10-18')", [digest, digest])
         connection.commit()
     with TestClient(create_app(db_url=f'sqlite://{database}')) as client:
         assert client.app.state.schema_migration['version'] == schema.CURRENT_VERSION
         assert sql(client, 'PRAGMA foreign_key_check') == []
         assert sql(client, 'PRAGMA foreign_keys') == [{'foreign_keys': 1}]
-        assert sql(client, "SELECT * FROM pnbp_notebooks WHERE slot='default'")[0] == {'slot': 'default', 'id': identity, 'owner_id': 1}
-        assert sql(client, 'SELECT id,current_revision FROM pnbp_notes') == [{'id': 'note-id', 'current_revision': 1}]
+        assert sql(client, "SELECT * FROM prettynb_notebooks WHERE slot='default'")[0] == {'slot': 'default', 'id': identity, 'owner_id': 1}
+        assert sql(client, 'SELECT id,current_revision FROM prettynb_notes') == [{'id': 'note-id', 'current_revision': 1}]
         assert 'Legacy body' in client.get('/legacy').text
         create(client, {'Authorization': 'Bearer ' + token('existing-token-state')}, 'alpha', 4)
 
@@ -153,7 +153,7 @@ def test_installed_client_publishes_and_prunes_only_its_notebook(tmp_path, clien
     user_id, headers = writer(client, auth_headers, 'writer')
     create(client, auth_headers, 'alpha', user_id)
     create(client, auth_headers, 'beta', 1)
-    assert client.post('/api/publishment', headers={**auth_headers, 'X-PNBP-Notebook': 'beta'}, json={'name': 'n/beta/same', 'content': 'Preserve beta'}).status_code == 201
+    assert client.post('/api/publishment', headers={**auth_headers, 'X-PRETTYNB-Notebook': 'beta'}, json={'name': 'n/beta/same', 'content': 'Preserve beta'}).status_code == 201
     root = tmp_path / 'local'
     root.mkdir()
     (root / 'same.md').write_text('#public\nAlpha client body')
@@ -162,4 +162,4 @@ def test_installed_client_publishes_and_prunes_only_its_notebook(tmp_path, clien
     assert 'Alpha client body' in client.get('/n/alpha/same').text
     assert 'Preserve beta' in client.get('/n/beta/same').text
     nb.post_commits_to_web_api(mode='checked', prune=True)
-    assert sql(client, "SELECT current_revision FROM pnbp_notes WHERE canonical_route='/n/alpha/same'") == [{'current_revision': 1}]
+    assert sql(client, "SELECT current_revision FROM prettynb_notes WHERE canonical_route='/n/alpha/same'") == [{'current_revision': 1}]

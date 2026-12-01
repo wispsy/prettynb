@@ -22,7 +22,7 @@ def run(*arguments):
 
 
 def smoke(revision):
-    with tempfile.TemporaryDirectory(prefix='pnbp-container-smoke-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='prettynb-container-smoke-') as temporary:
         root = Path(temporary)
         state = root / 'state'
         state.mkdir(mode=0o700)
@@ -30,24 +30,24 @@ def smoke(revision):
             listener.bind(('127.0.0.1', 0))
             port = listener.getsockname()[1]
         environment = root / 'environment'
-        environment.write_text(f'''PNBP_DATA_DIR=/var/lib/pretty-notebook
-PNBP_DATABASE_URL=sqlite:///var/lib/pretty-notebook/db.sqlite3
-PNBP_ALLOWED_HOSTS=notes.example.com,127.0.0.1
-PNBP_ASSET_MODE=local
-PNBP_URL_PREFIX=
-PNBP_PORT={port}
-PNBP_WORKERS=4
+        environment.write_text(f'''PRETTYNB_DATA_DIR=/var/lib/prettynb
+PRETTYNB_DATABASE_URL=sqlite:///var/lib/prettynb/db.sqlite3
+PRETTYNB_ALLOWED_HOSTS=notes.example.com,127.0.0.1
+PRETTYNB_ASSET_MODE=local
+PRETTYNB_URL_PREFIX=
+PRETTYNB_PORT={port}
+PRETTYNB_WORKERS=4
 JWT_ALGO=HS256
 JWT_SECRET=synthetic-container-jwt-secret-32-bytes
-PNBP_BOOTSTRAP_TOKEN=synthetic-container-bootstrap-32-bytes
+PRETTYNB_BOOTSTRAP_TOKEN=synthetic-container-bootstrap-32-bytes
 ''')
         environment.chmod(0o600)
         spec = DeploySpec(revision, 'notes.example.com', checkout=Path.cwd(), data_dir=state,
                           env_file=environment, backup_dir=root / 'backups', port=port,
-                          service='pnbp-smoke-' + str(os.getpid()))
+                          service='prettynb-smoke-' + str(os.getpid()))
         output = root / 'bundle'
         write_bundle(spec, output, profile='container')
-        image = 'pretty-notebook:' + revision
+        image = 'prettynb:' + revision
         run('docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'python', image,
             '-c', "from importlib.util import find_spec; from importlib.metadata import version; "
             "assert all(find_spec(name) is None for name in ('fastapi', 'starlette')); "
@@ -83,7 +83,7 @@ PNBP_BOOTSTRAP_TOKEN=synthetic-container-bootstrap-32-bytes
             except HTTPError as error:
                 assert error.code == 400
             request('/api/users', data=json.dumps({'username': 'owner', 'password_hash': 'synthetic-password-123'}).encode(),
-                    headers={'Content-Type': 'application/json', 'X-PNBP-Bootstrap-Token': 'synthetic-container-bootstrap-32-bytes'})
+                    headers={'Content-Type': 'application/json', 'X-PRETTYNB-Bootstrap-Token': 'synthetic-container-bootstrap-32-bytes'})
             token = json.loads(request('/api/token', data=urlencode({'username': 'owner', 'password': 'synthetic-password-123'}).encode(),
                                        headers={'Content-Type': 'application/x-www-form-urlencoded'}))['access_token']
             revoked = token

@@ -84,7 +84,7 @@ def test_exact_spans_preserve_whitespace_fragment_label_and_line_endings():
 
 
 def test_metadata_titles_aliases_ids_and_alias_collisions(tmp_path, monkeypatch):
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	(tmp_path / "one.md").write_text("# Header")
 	(tmp_path / "two.md").write_text("Other")
 	_identities.initialize_identities(tmp_path)
@@ -103,7 +103,7 @@ def test_metadata_titles_aliases_ids_and_alias_collisions(tmp_path, monkeypatch)
 
 
 def test_graph_covers_nested_notes_and_pending_text_without_writes(tmp_path, monkeypatch):
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	(tmp_path / "one.md").write_text("[[missing]]")
 	(tmp_path / "nested").mkdir()
 	(tmp_path / "nested" / "two.md").write_text("Two")
@@ -115,4 +115,4 @@ def test_graph_covers_nested_notes_and_pending_text_without_writes(tmp_path, mon
 	assert not graph.diagnostics()
 	assert Link("nested/two").resolve(nb).source_path == "nested/two.md"
 	assert (tmp_path / "one.md").read_text() == "[[missing]]"
-	assert not (tmp_path / ".pnbp").exists()
+	assert not (tmp_path / ".prettynb").exists()

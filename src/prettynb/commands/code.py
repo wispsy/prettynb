@@ -126,7 +126,7 @@ def _collect_code_blocked(nb=None):
 		if any(codeblock.extn for codeblock in note.codeblocks):
 			ns += f'[[{note.name}]]\n'
 
-	nb.generate_note('all code blocked', ns, overwrite=True, pnbp=True)
+	nb.generate_note('all code blocked', ns, overwrite=True, prettynb=True)
 
 
 @pass_nb

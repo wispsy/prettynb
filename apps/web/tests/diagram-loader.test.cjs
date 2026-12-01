@@ -94,7 +94,7 @@ test("plain legacy content and ordinary code never request Mermaid", async () =>
   const pre = new Element("pre");
   pre.appendChild(new Element("code", "graph TD; A-->B", ["language-python"]));
   const page = browser([new Element("p", "Plain"), pre]);
-  await page.window.pnbpDiagrams.render();
+  await page.window.prettynbDiagrams.render();
   assert.equal(page.scripts.length, 0);
   assert.equal(page.rendered.length, 0);
 });
@@ -102,10 +102,10 @@ test("plain legacy content and ordinary code never request Mermaid", async () =>
 test("diagrams load one reviewed asset and repeated navigation does not render twice", async () => {
   const node = new Element("pre", "graph TD; A-->B", ["mermaid"]);
   const page = browser([node]);
-  await Promise.all([page.window.pnbpDiagrams.render(), page.window.pnbpDiagrams.render()]);
+  await Promise.all([page.window.prettynbDiagrams.render(), page.window.prettynbDiagrams.render()]);
   page.events.pageshow();
-  page.events["pnbp:content"]();
-  await page.window.pnbpDiagrams.render();
+  page.events["prettynb:content"]();
+  await page.window.prettynbDiagrams.render();
   assert.equal(page.scripts.length, 1);
   assert.equal(page.scripts[0].src, "/reviewed/mermaid.js");
   assert.equal(page.scripts[0].integrity, "sha384-reviewed");
@@ -125,17 +125,17 @@ test("legacy language fences render once and theme changes reuse original source
   const pre = new Element("pre");
   pre.appendChild(new Element("code", "graph TD; A-->B", ["language-mermaid"]));
   const page = browser([pre]);
-  await page.window.pnbpDiagrams.render();
-  assert.equal(page.window.pnbpDiagrams.setTheme("unreviewed"), false);
-  assert.equal(page.window.pnbpDiagrams.setTheme("dark"), true);
-  await page.window.pnbpDiagrams.render();
+  await page.window.prettynbDiagrams.render();
+  assert.equal(page.window.prettynbDiagrams.setTheme("unreviewed"), false);
+  assert.equal(page.window.prettynbDiagrams.setTheme("dark"), true);
+  await page.window.prettynbDiagrams.render();
   assert.equal(page.scripts.length, 1);
   assert.equal(page.rendered.length, 2);
   assert.equal(page.rendered[1].source, "graph TD; A-->B");
   assert.equal(page.configurations.at(-1).theme, "dark");
   pre.textContent = "graph TD; Changed-->Source";
-  page.events["pnbp:content"]();
-  await page.window.pnbpDiagrams.render();
+  page.events["prettynb:content"]();
+  await page.window.prettynbDiagrams.render();
   assert.equal(page.rendered.at(-1).source, "graph TD; Changed-->Source");
 });
 
@@ -143,7 +143,7 @@ test("oversized diagrams stay as source without loading the library", async () =
   const source = "x".repeat(50001);
   const node = new Element("pre", source, ["mermaid"]);
   const page = browser([node]);
-  await page.window.pnbpDiagrams.render();
+  await page.window.prettynbDiagrams.render();
   assert.equal(page.scripts.length, 0);
   assert.equal(node.dataset.diagramState, "source");
   assert.equal(node.querySelector("pre code").textContent, source);
@@ -155,11 +155,11 @@ for (const mode of ["malformed", "blocked", "renderFailure"]) {
     const node = new Element("pre", source, ["mermaid"]);
     const navigation = new Element("a", "Home");
     const page = browser([navigation, node], { blocked: mode === "blocked", renderFailure: mode === "renderFailure" });
-    await page.window.pnbpDiagrams.render();
+    await page.window.prettynbDiagrams.render();
     assert.equal(node.querySelector("pre code").textContent, source);
     assert.equal(node.dataset.diagramState, "source");
     assert.equal(navigation.textContent, "Home");
-    await page.window.pnbpDiagrams.render();
+    await page.window.prettynbDiagrams.render();
     assert.equal(page.scripts.length, 1);
   });
 }
@@ -167,10 +167,10 @@ for (const mode of ["malformed", "blocked", "renderFailure"]) {
 test("legacy detection and rendering have finite node and diagram limits", async () => {
   const nodes = Array.from({ length: 40 }, () => new Element("pre", "graph TD; A-->B", ["mermaid"]));
   const page = browser(nodes);
-  await page.window.pnbpDiagrams.render();
+  await page.window.prettynbDiagrams.render();
   assert.equal(page.rendered.length, 32);
   assert.equal(nodes[39].textContent, "graph TD; A-->B");
   const large = browser([...Array.from({ length: 10001 }, () => new Element("p")), new Element("pre", "graph TD; A-->B", ["mermaid"])]);
-  await large.window.pnbpDiagrams.render();
+  await large.window.prettynbDiagrams.render();
   assert.equal(large.scripts.length, 0);
 });

@@ -27,7 +27,7 @@ def git(checkout, *arguments):
 def site(tmp_path, monkeypatch):
     checkout = tmp_path / 'checkout'
     checkout.mkdir()
-    fixture_version = version('pretty-notebook')
+    fixture_version = version('prettynb')
     (checkout / 'pyproject.toml').write_text(f'[project]\nversion="{fixture_version}"\n')
     git(checkout, 'init', '-q')
     git(checkout, 'add', 'pyproject.toml')
@@ -62,7 +62,7 @@ def test_preview_and_private_round_trip_preserve_complete_state(site, tmp_path):
     assert (state / 'images/fixture.png').read_bytes() == (site.data_dir / 'images/fixture.png').read_bytes()
     assert (state / 'web-settings.json').read_bytes() == (site.data_dir / 'web-settings.json').read_bytes()
     assert (restored / 'environment.original').read_bytes() == site.env_file.read_bytes()
-    assert f'PNBP_DATA_DIR={state}' in (restored / 'environment').read_text()
+    assert f'PRETTYNB_DATA_DIR={state}' in (restored / 'environment').read_text()
     with closing(sqlite3.connect(state / 'db.sqlite3')) as connection:
         assert connection.execute('SELECT tok_uuid FROM user').fetchone()[0] == 'synthetic-revocation-uuid'
         assert 'Synthetic message' in connection.execute('SELECT payload FROM formsubmission').fetchone()[0]

@@ -17,7 +17,7 @@ from prettynb.commands.logs import operation_logs
 
 def test_read_is_bounded_and_does_not_create_state(tmp_path):
     assert logs.read(tmp_path) == []
-    assert not (tmp_path / '.pnbp').exists()
+    assert not (tmp_path / '.prettynb').exists()
     for kwargs in ({'limit': 0}, {'limit': 101}, {'before': -1}, {'before': True}):
         with pytest.raises(ValueError):
             logs.read(tmp_path, **kwargs)
@@ -38,8 +38,8 @@ def test_success_failure_interruption_order_pagination_and_permissions(tmp_path)
     assert len({row['operation_id'] for row in rows}) == 3
     assert 'private text' not in str(rows) and 'bearer' not in str(rows)
     assert logs.read(tmp_path, limit=1, before=rows[0]['id']) == rows[1:2]
-    assert S_IMODE((tmp_path / '.pnbp/operations.sqlite3').stat().st_mode) == 0o600
-    assert S_IMODE((tmp_path / '.pnbp').stat().st_mode) == 0o700
+    assert S_IMODE((tmp_path / '.prettynb/operations.sqlite3').stat().st_mode) == 0o600
+    assert S_IMODE((tmp_path / '.prettynb').stat().st_mode) == 0o700
 
 
 def test_retention_caps_history_and_removes_old_receipts(tmp_path, monkeypatch):
@@ -49,7 +49,7 @@ def test_retention_caps_history_and_removes_old_receipts(tmp_path, monkeypatch):
             pass
     rows = logs.read(tmp_path)
     assert len(rows) == 3 and rows[0]['id'] == 5
-    with closing(sqlite3.connect(tmp_path / '.pnbp/operations.sqlite3')) as connection:
+    with closing(sqlite3.connect(tmp_path / '.prettynb/operations.sqlite3')) as connection:
         connection.execute('UPDATE operation_events SET started_at=?', [(datetime.now(UTC) - timedelta(days=31)).isoformat()])
         connection.commit()
     logs.start(tmp_path, 'collect')
@@ -59,12 +59,12 @@ def test_retention_caps_history_and_removes_old_receipts(tmp_path, monkeypatch):
 def test_symlinks_nonfiles_and_finalization_failures_fail_safely(tmp_path, monkeypatch, caplog):
     target = tmp_path / 'outside'
     target.mkdir()
-    (tmp_path / '.pnbp').symlink_to(target, target_is_directory=True)
+    (tmp_path / '.prettynb').symlink_to(target, target_is_directory=True)
     with pytest.raises(ValueError):
         logs.start(tmp_path, 'publish')
-    (tmp_path / '.pnbp').unlink()
-    (tmp_path / '.pnbp').mkdir()
-    path = tmp_path / '.pnbp/operations.sqlite3'
+    (tmp_path / '.prettynb').unlink()
+    (tmp_path / '.prettynb').mkdir()
+    path = tmp_path / '.prettynb/operations.sqlite3'
     path.symlink_to(target / 'log')
     with pytest.raises(ValueError):
         logs.read(tmp_path)
@@ -89,7 +89,7 @@ def test_notebook_flush_publication_and_cli_collect_are_recorded(tmp_path, monke
     (tmp_path / 'private-name.md').write_text('Private source contents')
     nb = Notebook(tmp_path, settings_file='off')
     assert nb.save_all_notes() == []
-    assert not (tmp_path / '.pnbp').exists()
+    assert not (tmp_path / '.prettynb').exists()
     nb.notes['private-name'].md_out = 'Private replacement contents'
     nb.save_all_notes()
     assert logs.read(tmp_path)[0]['operation'] == 'flush'

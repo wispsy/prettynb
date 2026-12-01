@@ -6,7 +6,7 @@ from prettynb import Notebook
 @pytest.fixture
 def publication_root(monkeypatch, tmp_path):
 	monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-	monkeypatch.setenv("PNBP_SETTINGS", "off")
+	monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
 	monkeypatch.setenv("HTML_PATH", str(tmp_path / "html"))
 	(tmp_path / "html").mkdir()
 	return tmp_path

@@ -1,5 +1,7 @@
 # Development roadmap
 
+> Current naming decision: the sole namespace is `prettynb`. [NAME-01 #215](https://github.com/wispsy/prettynb/issues/215), [NAME-02 #216](https://github.com/wispsy/prettynb/issues/216) and [REL-13 #217](https://github.com/wispsy/prettynb/issues/217) supersede the naming and compatibility decisions in this historical planning record.
+
 [GitHub Project](https://github.com/orgs/wispsy/projects/1) tracks the
 development queue. The [roadmap register](https://github.com/wispsy/prettynb/issues/81) retains the reviewed
 planning context, release boundaries, source-idea coverage, and technical
