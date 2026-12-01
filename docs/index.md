@@ -26,6 +26,7 @@ identities
 links
 routes
 checked-publishing
+publication-performance
 markdown
 markdown-migration
 markdown-extraction

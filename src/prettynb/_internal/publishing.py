@@ -23,11 +23,11 @@ def _remote_route_preview(notebook):
 	return preview
 
 
-def publication_plan(notebook, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False, progress=None):
+def publication_plan(notebook, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False, progress=None, directory=None):
 	from prettynb._internal import publication_plan as _publication_plan
 	if type(limit) is not int or not 1 <= limit <= 200:
 		raise ValueError("Publication plan limit must be 1-200.")
-	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress)
+	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress, directory=directory)
 	if plan is not None:
 		return plan.preview(limit)
 	return _legacy_publication_plan(notebook, prune=prune, refresh_images=refresh_images, limit=limit)
@@ -220,9 +220,9 @@ def delete_unlisted_post(notebook, rname):
 	return r
 
 
-def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=False, mode="auto", accept_remote=False, progress=None):
+def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=False, mode="auto", accept_remote=False, progress=None, directory=None):
 	from prettynb._internal import publication_plan as _publication_plan, publication_execute as _publication_execute
-	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress)
+	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress, directory=directory)
 	if plan is None:
 		return _legacy_post_commits(notebook, stage_only, prune=prune, refresh_images=refresh_images)
 	if stage_only:

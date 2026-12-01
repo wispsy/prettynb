@@ -92,3 +92,8 @@ def plan_routes(notebook, notes):
 			and alias is not None and alias != entry.route and alias not in ambiguous) else ()
 		result.append(PublicationRoute(entry.source_path, entry.note_id, entry.title, entry.route, aliases))
 	return {"routes": [asdict(entry) for entry in result], "legacy_collisions": ambiguous}
+
+
+def claimed_publications(entries):
+	"""Include canonical and alias claims when protecting local pages from prune."""
+	return {route[1:] + ".html" for entry in entries for route in (entry["route"], *entry["aliases"])}

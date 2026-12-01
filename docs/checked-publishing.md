@@ -100,6 +100,34 @@ Planning reads capabilities, inventory, and the non-mutating route preview. It
 does not create identities, sync receipts, output directories, or remote content.
 The legacy preview retains its timestamp limits and cannot promise checked writes.
 
+## Directory selection
+
+Use `directory="python"` with the planning or publishing methods, or pass
+`--directory python` to `commit-stage`, `commit-remote`, or `commit-local`:
+
+```bash
+prettynb --notebook ~/notes commit-stage --directory python --mode checked --json
+prettynb --notebook ~/notes commit-remote --directory python --mode checked
+```
+
+The directory is relative to the notebook root and must already exist inside it.
+Selection uses discovered notes, so configure `NOTE_NESTED="recurs"` or `"all"`
+to discover nested sources. Links and local route collisions retain the full
+discovered notebook context; only selected pages and their images are rendered
+and submitted. The plan binds its directory and discovery policy for execution.
+Directory selection requires checked publishing and cannot fall back to legacy.
+
+Remote pages outside the selection are preserved. With `--prune`, a directory
+plan may delete only pages whose previous successful receipt records a source
+inside that directory. This also handles custom routes. Unknown ownership and
+older receipts lacking a source path preserve the remote page. Excluded sources
+remain preserved even when they lie inside the selected directory. Configuring
+`NOTE_EXCLUDE` refuses pruning without a directory selection, so temporarily
+omitting a large directory cannot authorize deleting its published pages.
+
+See [publication performance](publication-performance.md) for measurements and
+cache behavior.
+
 ## Execution and recovery
 
 `nb.execute_publication(plan)` revalidates the plan's root, target, notebook,
@@ -116,6 +144,8 @@ notebook identity. Each successful action is recorded by atomic replacement unde
 a short exclusive local write lock; failed actions never get successful receipts.
 Successful no-op execution can adopt matching remote representations. Dry-run
 does not write this state.
+New page receipts also record the notebook-relative source path for scoped
+pruning; existing receipts remain readable and gain it on successful execution.
 
 After partial success, retry with a fresh plan. Matching acknowledged content is
 skipped. A committed write whose response or local checkpoint was lost can also be

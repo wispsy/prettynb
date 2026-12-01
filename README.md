@@ -37,6 +37,10 @@ reverse proxy. The web application is run from a checkout and is separate from
 the core wheel. Read the [deployment contract](docs/web.md) before exposing it.
 The experimental macOS URL handlers remain unsupported.
 
+Large notebooks share publication graph work, reuse dependency-checked rendered
+pages, and report planning progress. See [publication performance](docs/publication-performance.md)
+for directory selection, discovery exclusions and measured scale results.
+
 [Documentation](docs/index.md) · [Tutorial](docs/tutorials.md) · [API and CLI](docs/reference.md) · [0.13.0 release notes](docs/release-0.13.0.md) · [Versions](docs/versions.md) · [Roadmap](docs/roadmap.md)
 
 ```mermaid

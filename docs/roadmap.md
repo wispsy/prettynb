@@ -99,3 +99,16 @@ the parent acceptance gate.
 
 The released [0.9.0 baseline](https://github.com/wispsy/prettynb/releases/tag/v0.9.0) and its completed
 release, dependency, and web safety gates remain in the Project history.
+
+## Publication scalability
+
+[PERF-01](https://github.com/wispsy/prettynb/issues/116) selects shared graph and
+route work, exact-source reload reuse, planning progress, dependency-aware HTML
+caching, directory-scoped publication and discovery exclusions. The focused
+implementation is tracked in [PERF-01A](https://github.com/wispsy/prettynb/issues/223),
+[PERF-01B](https://github.com/wispsy/prettynb/issues/224),
+[PERF-01C](https://github.com/wispsy/prettynb/issues/227) and
+[PERF-01D](https://github.com/wispsy/prettynb/issues/228) in the current
+[prettynb Project](https://github.com/orgs/wispsy/projects/20).
+The [performance guide](publication-performance.md) records the reproducible
+1k, 3k, 10k and 50k-note measurements and validation boundaries.
