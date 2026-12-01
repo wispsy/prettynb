@@ -4,7 +4,7 @@ from pathlib import Path
 
 from prettynb._internal import http
 
-from prettynb._internal import publication_plan as plans, publication_state as state, rendering
+from prettynb._internal import publication_plan as plans, publication_state as state, publication_cache, rendering
 
 
 @rendering.render_batch
@@ -124,4 +124,5 @@ def execute(notebook, plan):
             state.record(plan, "delete", page)
         if page.action in {"delete", "preserve"}:
             result["pages"].append({"name": page.name, "action": page.action})
+    publication_cache.for_notebook(notebook).write(plan.root)
     return result

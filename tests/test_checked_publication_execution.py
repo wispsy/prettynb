@@ -157,6 +157,33 @@ def test_execution_reuses_clean_parsed_sources(local, remote, monkeypatch):
     assert remote.writes
 
 
+def test_successful_execution_persists_cache_for_the_next_process(local, remote, monkeypatch):
+    local.post_commits_to_web_api()
+    cache_path = Path(local.NOTE_PATH) / ".prettynb/render-cache.json"
+    assert cache_path.exists() and S_IMODE(cache_path.stat().st_mode) == 0o600
+    reopened = Notebook(local.NOTE_PATH, settings={"API_BASE": local.API_BASE}, settings_file="off")
+    def unexpected(note):
+        raise AssertionError("A verified cached page should not render during preview")
+    monkeypatch.setattr(reopened, "convert_to_html", unexpected)
+    assert reopened.prepare_publication().pages[0].action == "unchanged"
+
+
+def test_cached_html_cannot_bypass_execution_render_validation(local, remote):
+    local.post_commits_to_web_api()
+    cache_path = Path(local.NOTE_PATH) / ".prettynb/render-cache.json"
+    data = json.loads(cache_path.read_text())
+    data["entries"][0][1] = "Forged cached HTML"
+    data["entries"][0][2] = plans.digest(b"Forged cached HTML")
+    cache_path.write_text(json.dumps(data))
+    reopened = Notebook(local.NOTE_PATH, settings={"API_BASE": local.API_BASE}, settings_file="off")
+    plan = reopened.prepare_publication()
+    assert plan.pages[0].content == "Forged cached HTML"
+    before = list(remote.writes)
+    with pytest.raises(ValueError, match="rendered pages"):
+        reopened.execute_publication(plan)
+    assert remote.writes == before
+
+
 @pytest.mark.parametrize("change", ["source", "target", "settings", "image", "content"])
 def test_snapshot_binding_changes_stop_before_remote_mutation(local, remote, change):
     if change == "image":

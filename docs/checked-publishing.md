@@ -82,6 +82,18 @@ are silent by default; pass `progress=callback` to the planning or publishing
 methods to receive `(phase, completed, total)` events. Progress does not weaken
 validation or authorize writes.
 
+Planning reuses rendered HTML when exact source hashes, the renderer fingerprint,
+and wiki-link resolution dependencies still match. Adding a formerly missing
+target, changing ambiguity, identity aliases, routes or publication eligibility
+invalidates the affected page. Unrelated note body edits do not invalidate its
+links. The cache is bounded to 10,000 entries and 32 MiB with oldest entries
+evicted first. Preview calls only populate memory; successful checked execution
+saves private derived HTML in `.prettynb/render-cache.json` for the next process.
+Execution independently renders every local page before remote writes, so cached
+HTML cannot bypass immutable-plan verification. Invalid, oversized, obsolete or
+symlinked cache files are ignored. The cache can be deleted without losing
+receipts or source data; cache-write failures do not fail successful publication.
+
 Planning reads capabilities, inventory, and the non-mutating route preview. It
 does not create identities, sync receipts, output directories, or remote content.
 The legacy preview retains its timestamp limits and cannot promise checked writes.

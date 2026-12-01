@@ -253,7 +253,7 @@ def _image_bytes(path):
 
 @_rendering.render_batch
 def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_remote=False, progress=None):
-    from prettynb._internal import publication_state as state
+    from prettynb._internal import publication_state as state, publication_cache as cache
     if any(type(flag) is not bool for flag in (prune, refresh_images, accept_remote)):
         raise ValueError("Publication control flags must be booleans.")
     notebook._require_clean_notes("plan remote publishing")
@@ -282,7 +282,7 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
         entry = routes[note.source_path]
         name = entry["route"][1:] + ".html"
         local_names.add(name)
-        content = notebook.convert_to_html(note)
+        content = cache.render(notebook, note, source_hashes[note.source_path], fingerprint)
         if len(content) > 2_000_000:
             raise ValueError("Rendered publication exceeds the server's 2,000,000 character limit.")
         rendered_hash = digest(content.encode("utf-8"))
