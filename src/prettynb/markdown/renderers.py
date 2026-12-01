@@ -6,6 +6,8 @@ from html import escape
 import re
 from urllib.parse import quote
 
+from prettynb._internal.wiki import unescape_wiki_pipes
+
 from parse_md.renderers import (
     DiagramInfo, HeadingInfo, RenderedMarkdown, Renderer,
     RendererContext as _Context, TypedRenderer as _TypedRenderer,
@@ -21,6 +23,7 @@ def _dialect(value):
 
 def _resolve(notebook, target, source_path, dialect, *, graph=None, notes_by_path=None):
     from .dialect import slugify
+    target = unescape_wiki_pipes(target)
     address = target.split('|', 1)[0].strip()
     if address.startswith('#'):
         return '#' + quote(slugify(address[1:].strip()))
@@ -117,7 +120,7 @@ class PythonMarkdownRenderer:
             if isinstance(node, RawHtml) and context.trust != 'trusted':
                 return Text(node.value).to_markdown()
             if isinstance(node, NotebookLink):
-                address, _, label = node.target.partition('|')
+                address, _, label = unescape_wiki_pipes(node.target).partition('|')
                 label = label.strip() or address.strip()
                 url = context.resolve(node.target)
                 return Link(url, label).to_markdown() if url is not None else Text(label).to_markdown()
@@ -146,16 +149,20 @@ class Source(Node):
 _LINK_MARKER = 'data-prettynb-external'
 
 
-def _publication_links(node):
-    """Mark only typed links on copied values; keep caller source/state intact."""
+def _publication_links(node, mark_external=True):
+    """Adapt wiki escapes and ordinary links without changing source values."""
     children = getattr(node, 'children', ())
-    adapted = tuple(_publication_links(child) for child in children)
-    if not isinstance(node, Link) and all(a is b for a, b in zip(children, adapted)):
+    adapted = tuple(_publication_links(child, mark_external) for child in children)
+    target = unescape_wiki_pipes(node.target) if isinstance(node, NotebookLink) else None
+    changed_wiki = target is not None and target != node.target
+    if not (mark_external and isinstance(node, Link)) and not changed_wiki and all(a is b for a, b in zip(children, adapted)):
         return node
     result = copy(node)
     if children:
         object.__setattr__(result, 'children', adapted)
-    if isinstance(node, Link):
+    if changed_wiki:
+        object.__setattr__(result, 'target', target)
+    if mark_external and isinstance(node, Link):
         values = tuple((key, value) for key, value in node.attributes if key != _LINK_MARKER)
         object.__setattr__(result, 'attributes', (*values, (_LINK_MARKER, '1')))
     return result
@@ -178,7 +185,7 @@ class TypedRenderer(_TypedRenderer):
         elif dialect == 'notebook':
             context = replace(context, dialect='extended')
         extended = context.dialect == 'extended'
-        result = super().render_document(_publication_links(document) if extended else document, context)
+        result = super().render_document(_publication_links(document, extended), context)
         if extended:
             # The typed marker distinguishes ordinary links from wiki/TOC/footnote links.
             result = replace(result, html=re.sub(r'<a\s[^>]*>', _external_attributes, result.html))
