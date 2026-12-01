@@ -9,10 +9,10 @@ from stat import S_IMODE
 
 import pytest
 from cli_runner import CliRunner
-from pretty_notebook import Notebook
-from pretty_notebook.cli import cli
-from pretty_notebook._internal import operation_logs as logs
-from pretty_notebook.commands.logs import operation_logs
+from prettynb import Notebook
+from prettynb.cli import cli
+from prettynb._internal import operation_logs as logs
+from prettynb.commands.logs import operation_logs
 
 
 def test_read_is_bounded_and_does_not_create_state(tmp_path):
@@ -93,7 +93,7 @@ def test_notebook_flush_publication_and_cli_collect_are_recorded(tmp_path, monke
     nb.notes['private-name'].md_out = 'Private replacement contents'
     nb.save_all_notes()
     assert logs.read(tmp_path)[0]['operation'] == 'flush'
-    from pretty_notebook._internal import publishing
+    from prettynb._internal import publishing
     def failed_publish(*args, **kwargs):
         raise RuntimeError('secret connection error')
     monkeypatch.setattr(publishing, 'post_commits', failed_publish)
@@ -115,10 +115,7 @@ def test_notebook_flush_publication_and_cli_collect_are_recorded(tmp_path, monke
     assert CliRunner().invoke(cli, ['--notebook', str(tmp_path), 'logs', '--limit', '101']).exit_code != 0
 
 
-def test_compatibility_client_and_remote_response_contract(tmp_path, monkeypatch):
-    import pnbp.commands.logs as compatibility
-    import pretty_notebook.commands.logs as canonical
-    assert compatibility is canonical
+def test_remote_response_contract(tmp_path, monkeypatch):
     nb = Notebook(tmp_path, settings_file='off')
     with pytest.raises(ValueError):
         operation_logs(nb, limit=101)

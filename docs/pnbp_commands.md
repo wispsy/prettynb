@@ -7,8 +7,8 @@ arguments exit 2; expected operation failures exit 1. Editor commands use
 `VISUAL`, then `EDITOR`, then the platform editor; closing an unchanged document
 leaves the note untouched.
 
-Python callers can use `pretty_notebook.cli.app.invoke([...])` for native
-invocation or `pretty_notebook.cli.cli([...])` for the console exit boundary.
+Python callers can use `prettynb.cli.app.invoke([...])` for native
+invocation or `prettynb.cli.cli([...])` for the console exit boundary.
 The command registry and exceptions now follow `expose_interface`. The core
 installation no longer requires Click; the optional web server still includes
 it as a dependency of Uvicorn.

@@ -6,8 +6,8 @@ import subprocess
 
 import pytest
 from cli_runner import CliRunner
-from pretty_notebook.cli import cli
-from pretty_notebook._internal.deployment import DeploySpec, bundle, write_bundle
+from prettynb.cli import cli
+from prettynb._internal.deployment import DeploySpec, bundle, write_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 specification = importlib.util.spec_from_file_location('container_start', ROOT / 'apps/web/container/start.py')

@@ -1,9 +1,9 @@
 import pytest
 
-from pretty_notebook.appearance import validate_appearance, appearance_tokens
-from pretty_notebook.settings import NotebookSettings, SettingsError
-from pretty_notebook import Notebook
-from pretty_notebook._internal import publishing
+from prettynb.appearance import validate_appearance, appearance_tokens
+from prettynb.settings import NotebookSettings, SettingsError
+from prettynb import Notebook
+from prettynb._internal import publishing
 
 
 @pytest.mark.parametrize('value', [

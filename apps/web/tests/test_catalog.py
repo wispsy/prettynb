@@ -1,4 +1,4 @@
-from pretty_notebook._internal.web_state import CURRENT_VERSION
+from prettynb._internal.web_state import CURRENT_VERSION
 import hashlib
 import json
 import os

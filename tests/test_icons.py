@@ -2,8 +2,8 @@ from xml.etree import ElementTree
 
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook._internal.icons import render_icon, replace_legacy_icons
+from prettynb import Notebook
+from prettynb._internal.icons import render_icon, replace_legacy_icons
 
 
 @pytest.mark.parametrize('name', ['sun', 'moon', 'book', 'globe', 'external'])

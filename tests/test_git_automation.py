@@ -3,8 +3,8 @@ import subprocess
 from expose_interface import CommandError
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook.commands import commit as commit_commands
+from prettynb import Notebook
+from prettynb.commands import commit as commit_commands
 
 
 def _git(path, *args, check=True):

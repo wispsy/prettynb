@@ -5,9 +5,9 @@ from stat import S_IMODE
 import pytest
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook
-from pretty_notebook.cli import app, cli, BUILTIN_COMMANDS
-from pretty_notebook.settings import initialize_notebook
+from prettynb import Notebook
+from prettynb.cli import app, cli, BUILTIN_COMMANDS
+from prettynb.settings import initialize_notebook
 
 
 @pytest.fixture
@@ -63,7 +63,7 @@ def test_show_requires_an_exact_note_and_never_writes(notes):
 
 def test_editor_cancel_does_not_write(notes, monkeypatch):
 	(notes / "example.md").write_text("Original")
-	monkeypatch.setattr("pnbp.cli.edit_text", lambda *args, **kwargs: None)
+	monkeypatch.setattr("prettynb.cli.edit_text", lambda *args, **kwargs: None)
 	result = CliRunner().invoke(cli, ["note", "edit", "example"])
 	assert result.exit_code == 0, result.output
 	assert (notes / "example.md").read_text() == "Original"
@@ -77,7 +77,7 @@ def test_editor_external_change_refuses_save_and_retains_draft(notes, monkeypatc
 		assert text == "Original"
 		source.write_text("External edit")
 		return "Our editor draft\n"
-	monkeypatch.setattr("pnbp.cli.edit_text", edit)
+	monkeypatch.setattr("prettynb.cli.edit_text", edit)
 	result = CliRunner().invoke(cli, ["note", "edit", "example"])
 	assert result.exit_code != 0
 	assert "changed on disk" in result.output
@@ -135,7 +135,7 @@ def test_search_and_status_json_are_quiet_bounded_and_redacted(notes, monkeypatc
 
 
 def test_legacy_publication_json_reads_only_and_reports_truncation(notes, monkeypatch):
-	from pretty_notebook._internal import http
+	from prettynb._internal import http
 	monkeypatch.setenv("API_BASE", "https://publish.example")
 	def legacy_capabilities(self, method, path, **kwargs):
 		assert method is http.get and path == "/api/publishing/capabilities"
@@ -155,8 +155,8 @@ def test_legacy_publication_json_reads_only_and_reports_truncation(notes, monkey
 	monkeypatch.setattr(Notebook, "get_img_commits", images)
 	def unexpected_write(*args, **kwargs):
 		raise AssertionError("Dry-run must not write")
-	monkeypatch.setattr("pnbp.models.notebook.http.post", unexpected_write)
-	monkeypatch.setattr("pnbp.models.notebook.http.delete", unexpected_write)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", unexpected_write)
+	monkeypatch.setattr("prettynb.models.notebook.http.delete", unexpected_write)
 	before = (notes / "example.md").read_bytes()
 	result = CliRunner().invoke(cli, ["commit-stage", "--json", "--limit", "1"])
 	assert result.exit_code == 0, result.output

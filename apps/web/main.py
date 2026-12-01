@@ -6,7 +6,7 @@ from api import layout_api, publish_api
 from api.atomic_io import create_text_once
 from api.process_lock import ProcessLock
 from expose_web import ExposedApplication
-from pretty_notebook._internal.routes import validate_prefix
+from prettynb._internal.routes import validate_prefix
 from types import SimpleNamespace
 
 DEFAULT_DATABASE_URL = web_config.DATABASE_URL

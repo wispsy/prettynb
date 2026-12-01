@@ -12,7 +12,7 @@ from tortoise import connections
 from .auth_api import get_current_user
 from .notebooks import notebook_record
 from .permissions import authorize
-from pretty_notebook._internal.operation_logs import MAX_EVENTS, RETENTION_DAYS
+from prettynb._internal.operation_logs import MAX_EVENTS, RETENTION_DAYS
 
 OPERATIONS_SCHEMA = (
     '''CREATE TABLE pnbp_operation_events (

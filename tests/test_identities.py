@@ -7,9 +7,9 @@ from uuid import UUID
 import pytest
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook, IdentityError
-from pretty_notebook.cli import cli
-from pretty_notebook._internal import identities as _identities
+from prettynb import Notebook, IdentityError
+from prettynb.cli import cli
+from prettynb._internal import identities as _identities
 
 
 @pytest.fixture
@@ -174,7 +174,7 @@ def test_failed_index_replacement_preserves_previous_index_and_lock_is_cleaned(r
 	original = path.read_bytes()
 	def fail_replace(*args):
 		raise OSError("simulated identity write failure")
-	monkeypatch.setattr("pnbp._identities.os.replace", fail_replace)
+	monkeypatch.setattr("prettynb._internal.identities.os.replace", fail_replace)
 	with pytest.raises(OSError, match="simulated"):
 		_identities.fork_identities(root)
 	assert path.read_bytes() == original

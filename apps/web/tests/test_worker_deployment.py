@@ -13,7 +13,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 import pytest
-from pretty_notebook._internal import http
+from prettynb._internal import http
 from api import schema
 
 WEB_ROOT = Path(__file__).resolve().parents[1]

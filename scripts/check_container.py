@@ -13,8 +13,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from pretty_notebook._internal.deployment import DeploySpec, write_bundle
-from pretty_notebook._internal.backups import backup_site, restore_site
+from prettynb._internal.deployment import DeploySpec, write_bundle
+from prettynb._internal.backups import backup_site, restore_site
 
 
 def run(*arguments):

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import aiofiles
 from pydantic import BaseModel, Field, field_validator
 from web_config import SETTINGS_PATH
-from pretty_notebook.appearance import validate_appearance
+from prettynb.appearance import validate_appearance
 
 from .atomic_io import atomic_write_text
 

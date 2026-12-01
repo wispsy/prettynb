@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 from cli_runner import CliRunner
-from pretty_notebook.cli import cli
-from pretty_notebook._internal.deployment import DeploySpec, bundle, write_bundle, check_environment, check_deployment
+from prettynb.cli import cli
+from prettynb._internal.deployment import DeploySpec, bundle, write_bundle, check_environment, check_deployment
 
 REVISION = 'a' * 40
 
@@ -50,7 +50,7 @@ def test_bundle_is_deterministic_and_preserves_owner_edits(tmp_path):
 
 def test_cli_planning_never_opens_a_notebook_and_upgrade_only_writes_a_bundle(tmp_path, monkeypatch):
     def unexpected(): raise AssertionError('No notebook should be opened')
-    monkeypatch.setattr('pretty_notebook.cli._open_notebook', unexpected)
+    monkeypatch.setattr('prettynb.cli._open_notebook', unexpected)
     runner = CliRunner()
     args = ['--revision', REVISION, '--domain', 'notes.example.com']
     planned = runner.invoke(cli, ['deploy', 'plan', *args])

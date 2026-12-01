@@ -7,10 +7,10 @@ from pathlib import Path
 import parse_md
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook._internal import publication_plan, rendering
-from pretty_notebook.markdown import Document, Paragraph, RendererContext, SourceSpan, parse_notebook, render_notebook
-from pretty_notebook.markdown.nodes import NotebookLink
+from prettynb import Notebook
+from prettynb._internal import publication_plan, rendering
+from prettynb.markdown import Document, Paragraph, RendererContext, SourceSpan, parse_notebook, render_notebook
+from prettynb.markdown.nodes import NotebookLink
 
 
 def test_shared_values_and_compatibility_document_preserve_source_spans():

@@ -1,7 +1,7 @@
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook.commands.correct import (
+from prettynb import Notebook
+from prettynb.commands.correct import (
 	_collect_unlinked_mentions,
 	_link_unlinked_mentions,
 )

@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from pretty_notebook import Notebook
+from prettynb import Notebook
 
 
 @pytest.fixture
@@ -56,7 +56,7 @@ def test_generate_note_uses_exclusive_creation(note_root, monkeypatch) -> None:
 		destination.write_text("Created elsewhere.\n", encoding="utf-8")
 		return real_open(path, flags, mode)
 
-	monkeypatch.setattr("pnbp.models.note.os.open", race_open)
+	monkeypatch.setattr("prettynb.models.note.os.open", race_open)
 
 	with pytest.raises(FileExistsError):
 		notebook.generate_note("raced", "Our content.\n")
@@ -78,7 +78,7 @@ def test_save_uses_atomic_replacement(note_root, monkeypatch) -> None:
 		replacements.append((source, destination))
 		return real_replace(source, destination)
 
-	monkeypatch.setattr("pnbp.models.note.os.replace", observe_replace)
+	monkeypatch.setattr("prettynb.models.note.os.replace", observe_replace)
 
 	saved = note.save(notebook)
 
@@ -98,7 +98,7 @@ def test_failed_atomic_replace_preserves_file_and_pending_text(note_root, monkey
 	def fail_replace(source, destination):
 		raise OSError("simulated replacement failure")
 
-	monkeypatch.setattr("pnbp.models.note.os.replace", fail_replace)
+	monkeypatch.setattr("prettynb.models.note.os.replace", fail_replace)
 
 	with pytest.raises(OSError, match="simulated replacement failure"):
 		note.save(notebook)

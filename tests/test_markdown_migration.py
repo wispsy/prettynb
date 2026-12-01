@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from pretty_notebook import Notebook, NotebookSettings, SettingsError
-from pretty_notebook._internal import publication_plan
-from pretty_notebook._internal.legacy_rendering import render_note as legacy_render
-from pretty_notebook.markdown import RendererContext, parse_notebook, render_notebook
+from prettynb import Notebook, NotebookSettings, SettingsError
+from prettynb._internal import publication_plan
+from prettynb._internal.legacy_rendering import render_note as legacy_render
+from prettynb.markdown import RendererContext, parse_notebook, render_notebook
 
 
 class _Html(HTMLParser):
@@ -135,7 +135,7 @@ def test_backend_and_implementation_are_bound_to_publication_plans(notebook, mon
     pytest.importorskip('markdown')
     assert publication_plan.renderer_fingerprint(notebook) != initial
     notebook.config['MARKDOWN_BACKEND'] = 'typed'
-    from pretty_notebook._internal import rendering
+    from prettynb._internal import rendering
     original = rendering.backend_identity
     monkeypatch.setattr(rendering, 'backend_identity', lambda nb: {**original(nb), 'implementation': 'changed'})
     assert publication_plan.renderer_fingerprint(notebook) != initial
@@ -151,9 +151,9 @@ class BlockMarkdown(importlib.abc.MetaPathFinder):
         if fullname.split('.')[0] == 'markdown':
             raise ModuleNotFoundError('Python-Markdown deliberately unavailable', name='markdown')
 sys.meta_path.insert(0, BlockMarkdown())
-from pretty_notebook import Notebook
-from pretty_notebook.markdown import Document, Paragraph, PythonMarkdownRenderer
-from pretty_notebook._internal.publication_plan import renderer_fingerprint
+from prettynb import Notebook
+from prettynb.markdown import Document, Paragraph, PythonMarkdownRenderer
+from prettynb._internal.publication_plan import renderer_fingerprint
 root = Path(sys.argv[1])
 (root / 'note.md').write_text('# Heading\n\n**bold** [[#Heading]]\n')
 nb = Notebook(root)
@@ -177,7 +177,7 @@ for operation in [lambda: Document(Paragraph('x')).to_html(renderer=PythonMarkdo
 
 
 def test_render_failure_keeps_pending_state(notebook):
-    from pretty_notebook.markdown import ParseLimitError
+    from prettynb.markdown import ParseLimitError
     note = notebook.notes['Source']
     note.md_out = 'x' * 2_000_001
     with pytest.raises(ParseLimitError, match='character limit'):

@@ -5,12 +5,12 @@ from stat import S_IMODE
 from uuid import uuid4
 
 import pytest
-from pretty_notebook._internal import http
+from prettynb._internal import http
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook
-from pretty_notebook._internal import publication_plan as plans, publication_state as state
-from pretty_notebook.cli import cli
+from prettynb import Notebook
+from prettynb._internal import publication_plan as plans, publication_state as state
+from prettynb.cli import cli
 
 SERVER_ID = "a02a9862-f303-41b8-baa0-ef6c1eb04e3f"
 

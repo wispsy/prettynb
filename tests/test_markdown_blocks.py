@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from pretty_notebook.markdown import (
+from prettynb.markdown import (
     BlockQuote, BulletList, CodeBlock, Document, Heading, ListItem, OrderedList,
     Paragraph, ParseLimitError, ParseOptions, Text, ThematicBreak, parse_blocks,
 )
@@ -125,7 +125,7 @@ def test_long_input_and_unknown_syntax_stay_source_preserving():
 
 
 def test_parsing_pending_markdown_does_not_mutate_a_note(monkeypatch, tmp_path):
-    from pretty_notebook import Notebook
+    from prettynb import Notebook
     monkeypatch.setenv('PNBP_SETTINGS', 'off')
     monkeypatch.setenv('NOTE_PATH', str(tmp_path))
     (tmp_path / 'note.md').write_text('Original.\n')

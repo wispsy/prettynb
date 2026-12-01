@@ -14,7 +14,7 @@ from .permissions import PERMISSION_SCHEMA
 from .notebooks import OWNERSHIP_SCHEMA
 from .operation_logs import OPERATIONS_SCHEMA
 
-from pretty_notebook._internal.web_state import CURRENT_VERSION, BASE_COLUMNS, CATALOG_COLUMNS, MIGRATION_NAMES, PERMISSION_COLUMNS
+from prettynb._internal.web_state import CURRENT_VERSION, BASE_COLUMNS, CATALOG_COLUMNS, MIGRATION_NAMES, PERMISSION_COLUMNS
 BASE_SCHEMA = (
     '''CREATE TABLE IF NOT EXISTS "user" (
         "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

@@ -21,7 +21,7 @@ temporary directory; substitute your own existing path when keeping the notes:
 ```{doctest} workflow
 >>> from pathlib import Path
 >>> from tempfile import TemporaryDirectory
->>> from pretty_notebook import Notebook
+>>> from prettynb import Notebook
 >>> workspace = TemporaryDirectory()
 >>> root = Path(workspace.name)
 >>> nb = Notebook.open(root, settings={"NOTE_NESTED": "recurs"})
@@ -39,7 +39,7 @@ The equivalent Python steps are explicit settings initialization followed by
 identity initialization. A dry run leaves the scratch directory untouched:
 
 ```{doctest} workflow
->>> from pnbp.settings import initialize_notebook
+>>> from prettynb.settings import initialize_notebook
 >>> plan = initialize_notebook(root, dry_run=True)
 >>> assert list(root.iterdir()) == []
 >>> _ = initialize_notebook(root)
@@ -267,7 +267,7 @@ documentation publication remain separate from notebook publishing.
 import json
 from contextlib import redirect_stdout
 from io import StringIO
-from pnbp.cli import app
+from prettynb.cli import app
 
 def run_cli(args):
     output = StringIO()

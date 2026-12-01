@@ -20,7 +20,7 @@ python -m pip install --editable '.[legacy-markdown]'
 ```
 
 ```python
-from pretty_notebook import Notebook
+from prettynb import Notebook
 
 native = Notebook.open("~/notes", settings={"MARKDOWN_BACKEND": "typed"})
 legacy = Notebook.open("~/notes", settings={"MARKDOWN_BACKEND": "python-markdown"})

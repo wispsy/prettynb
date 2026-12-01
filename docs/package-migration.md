@@ -4,10 +4,10 @@ Version 0.12.0 requires Python 3.14+. See the
 [dependency migration](dependency-migration.md) for the upstream package changes.
 
 Since 0.10, the canonical distribution is `pretty-notebook`, with the import
-package `pretty_notebook`. The executable remains `pnbp`:
+package `prettynb`. The executable remains `pnbp`:
 
 ```python
-from pretty_notebook import Notebook, Note
+from prettynb import Notebook, Note
 ```
 
 The release version is `0.12.0`. Remove an old `pnbp` installation
@@ -40,7 +40,7 @@ the same classes, exceptions and leaf modules, so a notebook is not maintained
 twice. Prefer the canonical import in new code. No import initializes notebook
 settings, identities, Git or server state.
 
-Private implementation helpers now live in `pretty_notebook._internal`, with
+Private implementation helpers now live in `prettynb._internal`, with
 ordinary descriptive module names. The underscore marks a private package;
 applications should use the documented public API. The compatibility package
 retains old private module spellings for the transition.

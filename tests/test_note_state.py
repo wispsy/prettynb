@@ -1,8 +1,8 @@
 import pytest
 
-from pretty_notebook.commands.correct import _collect_unlinked_mentions
-from pretty_notebook.commands.pprint import get_rich_note
-from pretty_notebook import Notebook
+from prettynb.commands.correct import _collect_unlinked_mentions
+from prettynb.commands.pprint import get_rich_note
+from prettynb import Notebook
 
 
 @pytest.fixture

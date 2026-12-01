@@ -2,10 +2,10 @@ from dataclasses import replace
 
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook._internal import identities as _identities
-from pretty_notebook._internal.links import GraphIndex, wiki_targets
-from pretty_notebook.models.components import Link
+from prettynb import Notebook
+from prettynb._internal import identities as _identities
+from prettynb._internal.links import GraphIndex, wiki_targets
+from prettynb.models.components import Link
 
 
 @pytest.fixture

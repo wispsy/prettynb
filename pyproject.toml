@@ -3,7 +3,7 @@ requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pretty-notebook"
+name = "prettynb"
 version = "0.12.0"
 description = "Python tools for parsing and querying wiki-linked, tagged Markdown notebooks."
 readme = "docs/pnbp.md"
@@ -37,23 +37,23 @@ legacy-markdown = ["markdown>=3.3.4"]
 
 [project.urls]
 Homepage = "https://wispsy.com"
-Repository = "https://github.com/wispsy/pretty-notebook"
-Documentation = "https://github.com/wispsy/pretty-notebook/tree/v0.12.0/docs"
-Issues = "https://github.com/wispsy/pretty-notebook/issues"
+Repository = "https://github.com/wispsy/prettynb"
+Documentation = "https://github.com/wispsy/prettynb/tree/v0.12.0/docs"
+Issues = "https://github.com/wispsy/prettynb/issues"
 
 [project.scripts]
-pnbp = "pretty_notebook.cli:cli"
+prettynb = "prettynb.cli:cli"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["pretty_notebook*", "pnbp*"]
+include = ["prettynb*"]
 namespaces = false
 
 [tool.setuptools.package-data]
-pretty_notebook = ["resources/deploy/*.tmpl"]
+prettynb = ["resources/deploy/*.tmpl"]
 
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-config", "--strict-markers"]

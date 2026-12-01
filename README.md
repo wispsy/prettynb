@@ -6,7 +6,7 @@ Version 0.12.0 requires Python 3.14+. See the
 A Python toolkit for interconnected Markdown notebooks. The repository also
 contains an Expose API publisher with a constrained public-deployment profile.
 
-The `0.12.0` release supports the `pretty_notebook` Python package and its `pnbp`
+The `0.12.0` release supports the `prettynb` Python package and its `pnbp`
 command-line interface on Python 3.14 or newer:
 
 ```bash
@@ -36,7 +36,7 @@ no implementation modules. [0.12 release notes](docs/release-0.12.0.md) and
 [versions/support](docs/versions.md) define the supported scope. Tagged GitHub
 documentation is the release reference; hosted documentation remains separate.
 
-New code uses `from pretty_notebook import Notebook, Note`; existing `pnbp`
+New code uses `from prettynb import Notebook, Note`; existing `pnbp`
 imports and the `pnbp` executable remain compatible. See the
 [package migration](docs/package-migration.md) before upgrading old installations.
 

@@ -1,48 +1,30 @@
-"""Both import spellings must resolve to the same implementation objects."""
+"""The public API uses one namespace without initializing notebook state."""
 
 import importlib
 import pickle
 
 import pytest
 
-import pnbp
-import pretty_notebook
+import prettynb
 
 
-def test_public_exports_and_legacy_note_identity():
-    from pnbp.models.note import Note as LegacyNote
-    from pretty_notebook.models.note import Note
+def test_public_exports_have_canonical_identity():
+    from prettynb.models.note import Note
+    from prettynb.models.notebook import Notebook
 
-    assert pnbp.Notebook is pretty_notebook.Notebook
-    assert pnbp.Note is pretty_notebook.Note is LegacyNote is Note
-    assert pnbp.SettingsError is pretty_notebook.SettingsError
-    assert pnbp.IdentityError is pretty_notebook.IdentityError
+    assert prettynb.Note is Note
+    assert prettynb.Notebook is Notebook
     assert pickle.loads(pickle.dumps(Note)) is Note
+    assert Note.__module__ == "prettynb.models.note"
 
 
-@pytest.mark.parametrize("legacy,canonical", [
-    ("models.notebook", "models.notebook"),
-    ("models.components.link", "models.components.link"),
-    ("helpers.wrappers", "helpers.wrappers"),
-    ("settings", "settings"),
-    ("cli", "cli"),
-    ("commands.collect", "commands.collect"),
-    ("_identities", "_internal.identities"),
-    ("_publication_plan", "_internal.publication_plan"),
-    ("_storage", "_internal.storage"),
-])
-def test_legacy_module_aliases_share_mutations(monkeypatch, legacy, canonical):
-    old = importlib.import_module(f"pnbp.{legacy}")
-    new = importlib.import_module(f"pretty_notebook.{canonical}")
-    assert old is new
-    marker = object()
-    monkeypatch.setattr(old, "compatibility_probe", marker, raising=False)
-    assert new.compatibility_probe is marker
+@pytest.mark.parametrize("name", ["pnbp", "pretty_notebook"])
+def test_legacy_namespaces_are_not_installed(name):
+    assert importlib.util.find_spec(name) is None
 
 
-def test_imports_do_not_initialize_a_notebook(tmp_path, monkeypatch):
+def test_import_does_not_initialize_a_notebook(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("NOTE_PATH", str(tmp_path))
-    importlib.reload(pnbp)
-    importlib.reload(pretty_notebook)
+    importlib.reload(prettynb)
     assert list(tmp_path.iterdir()) == []

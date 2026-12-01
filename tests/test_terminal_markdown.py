@@ -7,8 +7,8 @@ from urllib.parse import quote
 import pytest
 from expose_interface import CommandError
 
-from pretty_notebook import Notebook
-from pretty_notebook.commands.pprint import _pprint, get_rich_note, get_terminal_note
+from prettynb import Notebook
+from prettynb.commands.pprint import _pprint, get_rich_note, get_terminal_note
 
 
 @pytest.fixture

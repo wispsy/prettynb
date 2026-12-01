@@ -149,7 +149,7 @@ def test_upgrade_existing_catalog_preserves_ids_revisions_and_references(tmp_pat
 
 
 def test_installed_client_publishes_and_prunes_only_its_notebook(tmp_path, client, auth_headers, publishing_transport):
-    from pretty_notebook import Notebook
+    from prettynb import Notebook
     user_id, headers = writer(client, auth_headers, 'writer')
     create(client, auth_headers, 'alpha', user_id)
     create(client, auth_headers, 'beta', 1)

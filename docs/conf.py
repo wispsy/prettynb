@@ -40,7 +40,7 @@ class CliHelp(SphinxDirective):
         from contextlib import redirect_stdout
         from io import StringIO
         from expose_interface import UsageError
-        from pretty_notebook.cli import app
+        from prettynb.cli import app
 
         output = StringIO()
         try:

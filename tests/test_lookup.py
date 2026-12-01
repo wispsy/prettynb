@@ -1,10 +1,10 @@
 import pytest
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook
-from pretty_notebook.cli import cli
-from pretty_notebook.helpers import pass_nb
-from pretty_notebook.models.components import Link
+from prettynb import Notebook
+from prettynb.cli import cli
+from prettynb.helpers import pass_nb
+from prettynb.models.components import Link
 
 
 @pytest.fixture

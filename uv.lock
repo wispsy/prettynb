@@ -54,7 +54,7 @@ wheels = [
 ]
 
 [[package]]
-name = "pretty-notebook"
+name = "prettynb"
 version = "0.12.0"
 source = { editable = "." }
 dependencies = [

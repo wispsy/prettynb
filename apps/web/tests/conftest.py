@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
-from pretty_notebook.appearance import DEFAULT_APPEARANCE
+from prettynb.appearance import DEFAULT_APPEARANCE
 
 WEB_ROOT = Path(__file__).resolve().parents[1]
 if str(WEB_ROOT) not in sys.path:

@@ -2,7 +2,7 @@ import html
 
 import pytest
 
-from pretty_notebook.markdown import (
+from prettynb.markdown import (
     FootnoteDefinition, ImageEmbed, Mermaid, NotebookLink, RendererContext,
     StrikethroughText, Table, TagText, TaskListItem, parse, parse_notebook, render_notebook,
 )
@@ -96,7 +96,7 @@ def test_mermaid_and_code_metadata_are_structured_and_literal():
 
 @pytest.fixture
 def notebook(tmp_path, monkeypatch):
-    from pretty_notebook import Notebook
+    from prettynb import Notebook
     monkeypatch.setenv('PNBP_SETTINGS', 'off')
     monkeypatch.setenv('NOTE_PATH', str(tmp_path))
     (tmp_path / 'Target.md').write_text('#public\n# Section\n')

@@ -73,12 +73,11 @@ jobs:
 
       - name: Build wheel and source distribution
         run: |
-          python -m build --outdir dist/pretty-notebook
-          python -m build packages/pnbp-transition --outdir dist/pnbp
+          python -m build --outdir dist/prettynb
           python scripts/check_release_distributions.py
 
       - name: Check distribution metadata
-        run: python -m twine check --strict dist/pretty-notebook/* dist/pnbp/*
+        run: python -m twine check --strict dist/prettynb/*
 
       - name: Test the installed wheel
         shell: bash
@@ -88,13 +87,12 @@ jobs:
 
           python -m venv "$test_venv"
           "$test_venv/bin/python" -m pip install --upgrade pip
-          "$test_venv/bin/python" -m pip install dist/pretty-notebook/*.whl
-          "$test_venv/bin/python" -m pip install --no-deps dist/pnbp/*.whl
+          "$test_venv/bin/python" -m pip install dist/prettynb/*.whl
           "$test_venv/bin/python" -m pip check
           "$test_venv/bin/python" -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('markdown', 'click', 'fastapi'))"
-          "$test_venv/bin/python" -c "import pretty_notebook, pnbp; assert pretty_notebook.Notebook is pnbp.Notebook"
-          "$test_venv/bin/pnbp" --help
-          "$test_venv/bin/pnbp" deploy plan --domain notes.example.com \
+          "$test_venv/bin/python" -c "import prettynb; assert prettynb.Notebook.__module__ == 'prettynb.models.notebook'"
+          "$test_venv/bin/prettynb" --help
+          "$test_venv/bin/prettynb" deploy plan --domain notes.example.com \
             --revision aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > "${RUNNER_TEMP}/deployment-plan.json"
 
           "$test_venv/bin/python" scripts/exercise_release.py "$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
@@ -104,7 +102,7 @@ jobs:
 
           NOTE_PATH="$note_path" PNBP_SETTINGS=off \
             "$test_venv/bin/python" -c \
-            'from pretty_notebook import Notebook; nb = Notebook(); assert "example" in nb.notes'
+            'from prettynb import Notebook; nb = Notebook(); assert "example" in nb.notes'
 
   web-test:
     name: Web API (Python ${{ matrix.python-version }})

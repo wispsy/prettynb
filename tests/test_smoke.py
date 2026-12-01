@@ -1,7 +1,7 @@
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook
-from pretty_notebook.cli import app, cli
+from prettynb import Notebook
+from prettynb.cli import app, cli
 
 
 def test_registered_command_help() -> None:

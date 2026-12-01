@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from pretty_notebook.markdown import (
+from prettynb.markdown import (
     Code, Link, ParseLimitError, ParseOptions, RendererContext, Text, TypedRenderer, parse,
 )
-from pretty_notebook.markdown.nodes import safe_url
+from prettynb.markdown.nodes import safe_url
 
 CASES = json.loads((Path(__file__).parent / 'fixtures/markdown/commonmark-inlines.json').read_text())
 
@@ -71,7 +71,7 @@ def test_inline_limits_and_long_unmatched_delimiters_are_bounded():
 
 
 def test_native_renderer_also_accepts_builder_nodes():
-    from pretty_notebook.markdown import Document, Paragraph
+    from prettynb.markdown import Document, Paragraph
     assert Document(Paragraph(Text('<safe>'), Code('x < y'), Link('/safe', 'label'))).to_html(renderer=TypedRenderer()) == '<p>&lt;safe&gt;<code>x &lt; y</code><a href="/safe">label</a></p>'
 
 
@@ -82,7 +82,7 @@ def test_block_cases_with_native_inline_rendering(case):
 
 
 def test_raw_html_builders_obey_both_renderer_policies():
-    from pretty_notebook.markdown import Document, Paragraph, RawHtml, PythonMarkdownRenderer
+    from prettynb.markdown import Document, Paragraph, RawHtml, PythonMarkdownRenderer
     for renderer in (PythonMarkdownRenderer(), TypedRenderer()):
         assert '<script>' not in Document(Paragraph(RawHtml('<script>'))).to_html(renderer=renderer)
         assert '<script>' in Document(Paragraph(RawHtml('<script>'))).to_html(renderer=renderer, context=RendererContext(trust='trusted'))

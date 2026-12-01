@@ -1,6 +1,6 @@
-from pretty_notebook import Notebook
-from pretty_notebook.commands.correct import _delete_all_empty, _delete_all_pnbp
-from pretty_notebook.commands.graph import _delete_all_graph_dash_name
+from prettynb import Notebook
+from prettynb.commands.correct import _delete_all_empty, _delete_all_pnbp
+from prettynb.commands.graph import _delete_all_graph_dash_name
 
 
 def make_notebook(monkeypatch, tmp_path, files):

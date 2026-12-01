@@ -11,8 +11,8 @@ from api import layout_api, publish_api
 from test_notebook_ownership import writer, create
 from test_permissions import sql
 from main import create_app
-from pretty_notebook._internal import backups
-from pretty_notebook._internal.deployment import DeploySpec, bundle
+from prettynb._internal import backups
+from prettynb._internal.deployment import DeploySpec, bundle
 
 
 def test_verified_restore_retains_all_persistent_behavior(tmp_path, monkeypatch, web_storage,

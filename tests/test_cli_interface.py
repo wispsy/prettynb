@@ -8,8 +8,8 @@ import sys
 import pytest
 
 from cli_runner import CliRunner
-from pretty_notebook._internal.cli_tools import edit_text
-from pretty_notebook.cli import app, cli
+from prettynb._internal.cli_tools import edit_text
+from prettynb.cli import app, cli
 
 
 @pytest.mark.parametrize("arguments", [
@@ -19,7 +19,7 @@ from pretty_notebook.cli import app, cli
     ["note", "show"], ["deploy", "plan", "--revision", "a" * 40],
 ])
 def test_invalid_inputs_exit_two_without_loading_notebook(monkeypatch, arguments):
-    monkeypatch.setattr("pretty_notebook.cli.Notebook", lambda **kwargs: pytest.fail("opened a notebook"))
+    monkeypatch.setattr("prettynb.cli.Notebook", lambda **kwargs: pytest.fail("opened a notebook"))
     result = CliRunner().invoke(cli, arguments)
     assert result.exit_code == 2, (result.output, result.exception)
     assert "error" in result.output.lower()

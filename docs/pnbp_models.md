@@ -4,9 +4,9 @@ Import the notebook and settings from the package, note types from its models,
 and components from their dedicated module:
 
 ```python
-from pretty_notebook import Notebook, NotebookSettings, SearchHit
-from pretty_notebook import Note
-from pnbp.models.components import Link, Tag, CodeBlock, Url
+from prettynb import Notebook, NotebookSettings, SearchHit
+from prettynb import Note
+from prettynb.models.components import Link, Tag, CodeBlock, Url
 ```
 
 The [generated API reference](reference.md) provides selected current signatures;

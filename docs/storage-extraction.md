@@ -3,7 +3,7 @@
 This inventory is based on `32c0bda` and preserves the supported one-host Linux
 profile: up to four Gunicorn workers, one local SQLite database, one persistent
 state root and one application version at a time. It defines the first consumer
-for [PN-STORAGE-02](https://github.com/wispsy/pretty-notebook/issues/187),
+for [PN-STORAGE-02](https://github.com/wispsy/prettynb/issues/187),
 not an ORM replacement or a database-format change.
 
 ## Current ownership and coupling
@@ -18,7 +18,7 @@ not an ORM replacement or a database-format change.
 | [auth_api.py](../apps/web/api/auth_api.py), [forms.py](../apps/web/api/forms.py), [permissions.py](../apps/web/api/permissions.py), [notebooks.py](../apps/web/api/notebooks.py), [operation_logs.py](../apps/web/api/operation_logs.py) | ORM models and application SQL; token revocation, roles, hashed credentials, notebook ownership, scoped receipts | No extraction of authorization, identity or retention policy into a generic store |
 | [atomic_io.py](../apps/web/api/atomic_io.py), layout/site APIs | Atomic complete settings/assets replacement; private create-if-absent defaults; shared writer lock | Filesystem publication policy remains here; a SQL transaction cannot roll back already-written files |
 | [public_index.py](../apps/web/api/public_index.py), `PublicIndex.snapshot` | Re-queries committed public rows and computes revision/blob fingerprints before reusing process-local documents | Database remains authoritative; preserve refresh across workers, rather than promise shared in-memory caches |
-| [backups.py](../src/pretty_notebook/_internal/backups.py), [web_state.py](../src/pretty_notebook/_internal/web_state.py) | Stopped-site snapshots/restores, service-stop evidence, lock, consistent database copy, whole-tree inventory, receipts and code/schema compatibility validation | Database snapshot primitive can be shared later; whole-site recovery policy and application integrity checks stay local |
+| [backups.py](../src/prettynb/_internal/backups.py), [web_state.py](../src/prettynb/_internal/web_state.py) | Stopped-site snapshots/restores, service-stop evidence, lock, consistent database copy, whole-tree inventory, receipts and code/schema compatibility validation | Database snapshot primitive can be shared later; whole-site recovery policy and application integrity checks stay local |
 
 Tortoise connections are asynchronous and owned by its backend. A future
 Backpack Store connection cannot be substituted into `in_transaction`, used on
@@ -32,7 +32,7 @@ The existing `pnbp_schema_migrations` table keeps contiguous versions, exact
 names, UTC application times and backup path/SHA-256 receipts. Its five names
 are `base-schema`, `publication-catalog`, `scoped-permissions`,
 `notebook-ownership` and `operation-logs`. Consumer-owned definitions in
-[web_state.py](../src/pretty_notebook/_internal/web_state.py) also drive recovery
+[web_state.py](../src/prettynb/_internal/web_state.py) also drive recovery
 validation; do not create a second authoritative schema inventory in a library.
 Unknown future versions, gaps, renamed steps and malformed current tables stop
 startup without rewriting history. Fresh/current databases avoid extra backups.

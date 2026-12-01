@@ -3,7 +3,7 @@
 The 0.10 API exposes a read-only graph and shared resolver:
 
 ```python
-from pretty_notebook import Notebook
+from prettynb import Notebook
 
 nb = Notebook.open("/path/to/notes")
 graph = nb.graph_index()

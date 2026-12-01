@@ -11,9 +11,9 @@ import subprocess
 import pytest
 
 from cli_runner import CliRunner
-from pretty_notebook.cli import cli
-from pretty_notebook._internal import backups
-from pretty_notebook._internal.deployment import DeploySpec, bundle
+from prettynb.cli import cli
+from prettynb._internal import backups
+from prettynb._internal.deployment import DeploySpec, bundle
 from web_state_fixture import create_state
 
 REQUIRE_STOPPED = backups._require_stopped

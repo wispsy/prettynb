@@ -2,7 +2,7 @@
 
 import ast
 from contextlib import closing
-from pretty_notebook._internal.web_state import MIGRATION_NAMES
+from prettynb._internal.web_state import MIGRATION_NAMES
 import hashlib
 from pathlib import Path
 import sqlite3

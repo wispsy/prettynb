@@ -45,7 +45,7 @@ production environment. See [framework migration](web-framework-migration.md). S
 tag retains its historical single-worker contract.
 
 ```bash
-git clone https://github.com/wispsy/pretty-notebook.git pnbp
+git clone https://github.com/wispsy/prettynb.git pnbp
 cd pnbp
 : "${PNBP_REVISION:?Set a reviewed current web commit SHA}"
 git checkout --detach "$PNBP_REVISION"
@@ -161,7 +161,7 @@ Configure a notebook client's `API_BASE` with the public HTTPS URL and leave
 `API_TOKEN` empty. Then create the initial owner:
 
 ```py
-import pnbp
+import prettynb
 
 nb = pnbp.Notebook()
 nb.create_api_user(username="alice")  # asks for password and bootstrap token
@@ -474,4 +474,4 @@ attempts record the same redacted lifecycle in the private
 `.pnbp/operations.sqlite3` database. Dry-run publication, empty flushes and log
 reads create no log state. Local logs follow the same retention/count limits;
 local database access follows the notebook filesystem's ownership permissions.
-The compatibility client is also available as `pnbp.commands.logs`.
+The compatibility client is also available as `prettynb.commands.logs`.

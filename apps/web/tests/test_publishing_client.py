@@ -4,10 +4,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from pretty_notebook._internal import http
+from prettynb._internal import http
 from api import publishing_api
-from pretty_notebook import Notebook
-from pretty_notebook._internal import publication_plan as plans
+from prettynb import Notebook
+from prettynb._internal import publication_plan as plans
 
 
 class ClientResponse:

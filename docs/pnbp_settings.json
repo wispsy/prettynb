@@ -11,7 +11,7 @@
 		"about": "/about/",
 		"contact": [
 			{
-				"github": "https://github.com/wispsy/pretty-notebook"
+				"github": "https://github.com/wispsy/prettynb"
 			},
 			{
 				"subname2": "/subroute2/"

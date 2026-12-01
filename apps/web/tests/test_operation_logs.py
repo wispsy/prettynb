@@ -101,8 +101,8 @@ def test_events_survive_restart_and_remote_client_pagination(tmp_path, web_stora
     with TestClient(create_app(db_url=f'sqlite://{database}')) as client:
         rows = client.get('/api/logs', headers=headers).json()
         assert len(rows) == 1 and rows[0]['outcome'] == 'succeeded'
-        from pretty_notebook import Notebook
-        from pretty_notebook.commands.logs import operation_logs as read_logs
+        from prettynb import Notebook
+        from prettynb.commands.logs import operation_logs as read_logs
         nb = Notebook(tmp_path, settings_file='off')
         monkeypatch.setattr(nb, '_api_request', lambda method, path, **kwargs: client.get(path, headers=headers, params=kwargs['params']))
         assert read_logs(nb, remote=True, limit=1) == rows

@@ -1,8 +1,8 @@
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook.commands.tasks import _task_settle
-from pretty_notebook.models import Note
+from prettynb import Notebook
+from prettynb.commands.tasks import _task_settle
+from prettynb.models import Note
 
 
 @pytest.fixture

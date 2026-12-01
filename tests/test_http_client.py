@@ -8,8 +8,8 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from pretty_notebook import Notebook
-from pretty_notebook._internal import http
+from prettynb import Notebook
+from prettynb._internal import http
 
 
 @pytest.fixture

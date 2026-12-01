@@ -1,4 +1,4 @@
-from pretty_notebook.models import Note
+from prettynb.models import Note
 
 
 def empty_note():

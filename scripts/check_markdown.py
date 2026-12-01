@@ -10,8 +10,8 @@ import sys
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-from pretty_notebook import Notebook
-from pretty_notebook.markdown import ParseLimitError, render_notebook
+from prettynb import Notebook
+from prettynb.markdown import ParseLimitError, render_notebook
 
 SAMPLES = {
     'ordinary-100k': 'ordinary text ' * 8000,
@@ -44,7 +44,7 @@ def measure(name, legacy=False):
     report = {'case': name, 'characters': len(source), 'outcome': outcome,
               'typed_seconds': round(perf_counter() - start, 6), 'html_characters': output_size}
     if legacy and name == 'repository-guides':
-        from pretty_notebook._internal.legacy_rendering import render_note
+        from prettynb._internal.legacy_rendering import render_note
         with TemporaryDirectory() as temporary:
             Path(temporary, 'guide.md').write_text(source)
             notebook = Notebook(temporary)

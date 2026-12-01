@@ -3,9 +3,9 @@ from stat import S_IMODE
 
 from cli_runner import CliRunner
 
-import pretty_notebook.cli as cli_module
-from pretty_notebook import Notebook
-from pretty_notebook.cli import cli
+import prettynb.cli as cli_module
+from prettynb import Notebook
+from prettynb.cli import cli
 
 
 def test_settings_off_ignores_existing_settings_file(monkeypatch, tmp_path):
@@ -105,7 +105,7 @@ def test_refresh_token_redacts_token_output(monkeypatch, tmp_path, capsys):
 
 	monkeypatch.setattr("builtins.input", lambda prompt="": "ella")
 	monkeypatch.setattr("getpass.getpass", lambda prompt="": "password")
-	monkeypatch.setattr("pnbp.models.notebook.http.post", post)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", post)
 
 	nb.refresh_token()
 	output = capsys.readouterr().out
@@ -149,7 +149,7 @@ def test_initial_user_creation_sends_bootstrap_secret_without_bearer_none(
 		captured.update({"url": url, **kwargs})
 		return Response()
 
-	monkeypatch.setattr("pnbp.models.notebook.http.post", post)
+	monkeypatch.setattr("prettynb.models.notebook.http.post", post)
 
 	nb.create_api_user(username="ella", bootstrap_token="bootstrap-secret")
 

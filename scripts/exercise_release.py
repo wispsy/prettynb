@@ -6,14 +6,12 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import pnbp
-from pretty_notebook import Notebook
-from pretty_notebook.settings import initialize_notebook
+from prettynb import Notebook
+from prettynb.settings import initialize_notebook
 
 
 def exercise(root, expected_version):
-    assert version("pretty-notebook") == expected_version
-    assert pnbp.Notebook is Notebook
+    assert version("prettynb") == expected_version
     if not (root / "first.md").exists():
         (root / "first.md").write_text("# Overview\n\nA café idea. #public #work\n", encoding="utf-8")
         (root / "index.md").write_text("# Index\n\n[[first#overview]] #public #work\n", encoding="utf-8")

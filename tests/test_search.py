@@ -4,8 +4,8 @@ from dataclasses import replace
 import pytest
 from cli_runner import CliRunner
 
-from pretty_notebook import Notebook, SearchHit
-from pretty_notebook.cli import cli
+from prettynb import Notebook, SearchHit
+from prettynb.cli import cli
 
 
 @pytest.fixture

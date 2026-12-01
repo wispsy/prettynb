@@ -1,6 +1,6 @@
 import pytest
 
-from pretty_notebook import Notebook
+from prettynb import Notebook
 
 
 @pytest.fixture
