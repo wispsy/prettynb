@@ -58,6 +58,23 @@ Indented lines are conservatively opaque, including indented list content.
 This boundary is intended for safe source editing; it is not a replacement
 Markdown engine.
 
+## Wiki aliases in Markdown tables
+
+Escape an alias separator inside a table cell:
+
+```markdown
+| Function | Description |
+| --- | --- |
+| [[__builtins__/zip\|zip]] | Combine iterables. |
+```
+
+The escaped pipe still separates the note address from its display alias; it
+does not start a table column. Escape literal pipes in the alias too, for example
+`[[target\|Name\|with pipe]]`. Unescaped pipes remain ordinary table column
+separators. The notebook decodes these wiki escapes for lookup and display while
+retaining the original Markdown, source spans and escaped spelling during moves.
+Code spans and fenced code remain literal.
+
 ## Rename and move
 
 Initialize identities explicitly before moving notes. Renaming takes a filename
