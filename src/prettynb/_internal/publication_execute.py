@@ -4,18 +4,21 @@ from pathlib import Path
 
 from prettynb._internal import http
 
-from prettynb._internal import publication_plan as plans, publication_state as state, rendering
+from prettynb._internal import publication_plan as plans, publication_state as state, publication_cache, rendering, discovery, routes
 
 
 @rendering.render_batch
 def _validate_local(notebook, plan):
     notebook._require_clean_notes("execute a publication plan")
+    discovery.publication_directory(notebook, plan.directory, plan.prune)
+    if discovery.policy(notebook) != plan.discovery:
+        raise ValueError("Publication plan no longer matches notebook discovery settings.")
     snapshot = plans.refresh_sources(notebook)
     if (str(Path(notebook.NOTE_PATH).resolve()) != plan.root or notebook.notebook_id != plan.notebook_id
         or plans.api_target(notebook) != plan.target or plans.renderer_fingerprint(notebook) != plan.fingerprint
         or snapshot != (plan.sources, plan.identity_hash)):
         raise ValueError("Publication plan no longer matches the notebook, target, settings, or source snapshot.")
-    notes, images = notebook._publication_preflight(include_images=True)
+    notes, images = notebook._publication_preflight(include_images=True, directory=plan.directory)
     entries = {entry["source_path"]: entry for entry in notebook.publication_routes()["routes"]}
     local_pages = [page for page in plan.pages if page.source_path is not None]
     if {page.source_path for page in local_pages} != {note.source_path for note in notes} or len(local_pages) != len(notes):
@@ -50,6 +53,12 @@ def _validate_local(notebook, plan):
             raise ValueError("A create action cannot carry an update precondition.")
         if action.action != "preserve":
             _headers(notebook, action)
+    checkpoints, _ = state.read(plan.root)
+    saved = state.binding(checkpoints, plan)
+    claimed = routes.claimed_publications(entries.values())
+    for page in plan.pages:
+        if page.action == "delete" and (page.name in claimed or not discovery.may_prune(notebook, plan.directory, saved["pages"] if saved else {}, page.name)):
+            raise ValueError("Publication plan cannot prune a page outside its acknowledged source directory.")
 
 
 def _validate_remote(notebook, plan):
@@ -124,4 +133,5 @@ def execute(notebook, plan):
             state.record(plan, "delete", page)
         if page.action in {"delete", "preserve"}:
             result["pages"].append({"name": page.name, "action": page.action})
+    publication_cache.for_notebook(notebook).write(plan.root)
     return result

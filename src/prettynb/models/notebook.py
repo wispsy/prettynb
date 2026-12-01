@@ -9,7 +9,7 @@ from pathlib import Path
 from prettynb._internal import http
 
 from prettynb.settings import load_settings
-from prettynb._internal import storage as _storage, rendering as _rendering, search as _search, publishing as _publishing, identities as _identities, links as _links, moves as _moves, journal as _journal, routes as _routes, navigation as _navigation
+from prettynb._internal import storage as _storage, rendering as _rendering, search as _search, publishing as _publishing, identities as _identities, links as _links, moves as _moves, journal as _journal, routes as _routes, navigation as _navigation, discovery
 
 from .note import Note
 
@@ -79,7 +79,7 @@ class Notebook:
 	def graph_index(self):
 		"""Rebuild a read-only graph over all notes, including current pending text."""
 		pending = {note.source_path: note.current_md for note in self.notes.values() if note.md_out is not None and note.source_path}
-		return _links.GraphIndex.from_root(self.NOTE_PATH, pending=pending)
+		return _links.GraphIndex.from_root(self.NOTE_PATH, pending=pending, exclude=discovery.exclusions(self.config))
 
 	def resolve_link(self, target, *, source=None):
 		"""Resolve a target without fuzzy matching; inspect state before using path."""
@@ -358,11 +358,12 @@ class Notebook:
 
 		return target, content_type
 
-	def _publication_preflight(self, *, include_images=False):
+	def _publication_preflight(self, *, include_images=False, directory=None):
 		"""Validate all publication inputs before writes or HTTP http."""
 		_journal.ensure_clear(self.NOTE_PATH)
 		notes = tuple(note for note in self.notes.values() if self.is_publishable(note))
 		_routes.plan_routes(self, notes)
+		notes = tuple(note for note in notes if discovery.selected(note.source_path, directory))
 
 		images = {}
 		if include_images:
@@ -590,6 +591,7 @@ class Notebook:
 		mode="auto",
 		accept_remote=False,
 		progress=None,
+		directory=None,
 	):
 		""" the main POST method
 
@@ -598,19 +600,19 @@ class Notebook:
 		:param refresh_images: resend referenced images even when names exist remotely
 		"""
 		if stage_only:
-			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress)
+			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress, directory=directory)
 		from prettynb._internal.operation_logs import operation
 		with operation(self.NOTE_PATH, "publish"):
-			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress)
+			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress, directory=directory)
 
-	def publication_plan(self, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False, progress=None):
+	def publication_plan(self, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False, progress=None, directory=None):
 		"""Preview negotiated publication actions without writing local or remote state."""
-		return _publishing.publication_plan(self, prune=prune, refresh_images=refresh_images, limit=limit, mode=mode, accept_remote=accept_remote, progress=progress)
+		return _publishing.publication_plan(self, prune=prune, refresh_images=refresh_images, limit=limit, mode=mode, accept_remote=accept_remote, progress=progress, directory=directory)
 
-	def prepare_publication(self, *, prune=False, refresh_images=False, mode="checked", accept_remote=False, progress=None):
+	def prepare_publication(self, *, prune=False, refresh_images=False, mode="checked", accept_remote=False, progress=None, directory=None):
 		"""Build an immutable checked plan; auto/legacy may return None for a legacy server."""
 		from prettynb._internal import publication_plan as _publication_plan
-		return _publication_plan.prepare(self, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress)
+		return _publication_plan.prepare(self, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress, directory=directory)
 
 	def execute_publication(self, plan):
 		"""Revalidate and execute one immutable plan with checked writes and receipts."""

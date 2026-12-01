@@ -56,6 +56,13 @@ def _validate_config(config):
 			if not isinstance(value, dict) or any(not isinstance(k, str) or not k.endswith(".md") or k.startswith("/") or any(part in {"", ".", ".."} for part in k.split("/")) or "\\" in k or not isinstance(v, str) for k, v in value.items()):
 				raise SettingsError("PUBLICATION_ROUTES must map relative Markdown source paths to routes.")
 			continue
+		elif key == "NOTE_EXCLUDE":
+			from ._internal.discovery import exclusions
+			try:
+				exclusions(config)
+			except ValueError as error:
+				raise SettingsError(str(error)) from error
+			continue
 		if key in _BOOL_KEYS and type(value) is not bool:
 			raise SettingsError(f"{key} must be a boolean.")
 		if key in _OPTIONAL_KEYS and value is not None and not isinstance(value, str):
@@ -123,6 +130,7 @@ class NotebookSettings:
 	api_base: str | None = None
 	markdown_backend: Literal["typed", "python-markdown"] = "typed"
 	note_nested: Literal["flat", "single", "recurs", "all"] = "flat"
+	note_exclude: list[str] = field(default_factory=list)
 	route_mode: Literal["flat", "hierarchical", "namespaced"] = "flat"
 	notebook_slug: str = ""
 	server_notebook: str = "default"
@@ -274,11 +282,11 @@ def load_settings(path=None, settings=None, *, profile=None, settings_file=None,
 				if value.lower() not in {"true", "false", "1", "0"}:
 					raise SettingsError(f"{key} must be true, false, 1, or 0 in the environment.")
 				value = value.lower() in {"true", "1"}
-			elif key == "NAV_PAGES":
+			elif key in {"NAV_PAGES", "NOTE_EXCLUDE"}:
 				try:
 					value = json.loads(value)
 				except ValueError as error:
-					raise SettingsError("NAV_PAGES must be JSON in the environment.") from error
+					raise SettingsError(f"{key} must be JSON in the environment.") from error
 			config[key] = value
 	if settings is not None:
 		explicit = settings.to_dict() if isinstance(settings, NotebookSettings) else settings

@@ -11,7 +11,7 @@ from uuid import UUID
 
 from prettynb._internal import http
 
-from prettynb._internal import identities as _identities, rendering as _rendering, routes as _routes
+from prettynb._internal import identities as _identities, rendering as _rendering, routes as _routes, discovery
 
 DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 ETAG = re.compile(r'"[A-Za-z0-9:_-]{1,96}"\Z')
@@ -151,11 +151,13 @@ class PublicationPlan:
     images: tuple[ImageAction, ...]
     prune: bool
     checkpoint_hash: str | None = None
+    directory: str | None = None
+    discovery: tuple = ()
 
     def preview(self, limit=200):
         if type(limit) is not int or not 1 <= limit <= 200:
             raise ValueError("Publication plan limit must be 1-200.")
-        return {"mode": "revision-1", "dry_run": True, "prune": self.prune,
+        return {"mode": "revision-1", "dry_run": True, "prune": self.prune, "directory": self.directory,
                 "target": self.target, "notebook_id": self.notebook_id,
                 "server_notebook_id": self.server_notebook_id, "renderer_fingerprint": self.fingerprint,
                 "pages": [page.preview() for page in self.pages[:limit]],
@@ -252,25 +254,31 @@ def _image_bytes(path):
 
 
 @_rendering.render_batch
-def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_remote=False, progress=None):
-    from prettynb._internal import publication_state as state
+def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_remote=False, progress=None, directory=None):
+    from prettynb._internal import publication_state as state, publication_cache as cache
     if any(type(flag) is not bool for flag in (prune, refresh_images, accept_remote)):
         raise ValueError("Publication control flags must be booleans.")
     notebook._require_clean_notes("plan remote publishing")
+    directory = discovery.publication_directory(notebook, directory, prune)
+    discovery_policy = discovery.policy(notebook)
     report(progress, "discovering")
     sources, identity_hash = refresh_sources(notebook)
     report(progress, "discovered", len(notebook.notes), len(notebook.notes))
-    notes, images = notebook._publication_preflight(include_images=True)
+    notes, images = notebook._publication_preflight(include_images=True, directory=directory)
     report(progress, "validated", len(notes), len(notes))
     report(progress, "capabilities")
     if not negotiate(notebook, mode):
+        if directory is not None:
+            raise ValueError("Directory-scoped publication requires checked publishing; legacy fallback is unavailable.")
         report(progress, "legacy")
         return None
     source_hashes = dict(sources)
     fingerprint = renderer_fingerprint(notebook)
     checkpoints, checkpoint_hash = state.read(notebook.NOTE_PATH)
     entries = notebook.publication_routes()["routes"]
+    claimed = _routes.claimed_publications(entries)
     routes = {entry["source_path"]: entry for entry in entries}
+    entries = [entry for entry in entries if discovery.selected(entry["source_path"], directory)]
     report(progress, "inventory")
     server_id, remote, remote_images = read_inventory(notebook)
     report(progress, "inventory-ready", len(remote), len(remote))
@@ -282,7 +290,7 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
         entry = routes[note.source_path]
         name = entry["route"][1:] + ".html"
         local_names.add(name)
-        content = notebook.convert_to_html(note)
+        content = cache.render(notebook, note, source_hashes[note.source_path], fingerprint)
         if len(content) > 2_000_000:
             raise ValueError("Rendered publication exceeds the server's 2,000,000 character limit.")
         rendered_hash = digest(content.encode("utf-8"))
@@ -299,9 +307,11 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
         pages.append(PageAction(name, action, current.get("etag") if current else None, note.source_path,
                                 source_hashes[note.source_path], rendered_hash, fingerprint, entry["title"], aliases, reason, content))
         report(progress, "rendering", position, len(notes))
+    receipts = checkpoints["targets"].get(api_target(notebook), {}).get("pages", {})
     for name in sorted(set(remote) - local_names):
         etag = remote[name].get("etag")
-        action = "conflict" if prune and etag is None else "delete" if prune else "preserve"
+        remove = prune and name not in claimed and discovery.may_prune(notebook, directory, receipts, name)
+        action = "conflict" if remove and etag is None else "delete" if remove else "preserve"
         pages.append(PageAction(name, action, etag, detail="Legacy publication needs catalog import." if action == "conflict" else None))
     image_actions = []
     report(progress, "images", 0, len(images))
@@ -314,8 +324,11 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
         report(progress, "images", len(image_actions), len(images))
     if source_snapshot(notebook) != (sources, identity_hash):
         raise ValueError("Notebook changed during publication planning; reload and retry.")
+    if discovery.policy(notebook) != discovery_policy or renderer_fingerprint(notebook) != fingerprint:
+        raise ValueError("Notebook settings changed during publication planning; reload and retry.")
     plan = PublicationPlan(str(Path(notebook.NOTE_PATH).resolve()), notebook.notebook_id, identity_hash,
-                           api_target(notebook), server_id, fingerprint, sources, tuple(pages), tuple(image_actions), prune, checkpoint_hash)
+                           api_target(notebook), server_id, fingerprint, sources, tuple(pages), tuple(image_actions), prune,
+                           checkpoint_hash, directory, discovery_policy)
     saved = state.binding(checkpoints, plan)
     if saved and not accept_remote:
         pages = [replace(page, action="conflict", detail="Remote page changed since its last successful receipt; review before accepting remote changes.")
