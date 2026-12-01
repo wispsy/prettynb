@@ -88,15 +88,15 @@ def _validate_config(config):
 		raise SettingsError("MARKDOWN_BACKEND must be typed or python-markdown.")
 	if config.get("NOTE_NESTED", "flat") not in {"flat", "single", "recurs", "all"}:
 		raise SettingsError("NOTE_NESTED must be flat, single, recurs, or all.")
-	from prettynb._internal.routes import SEGMENT, validate_prefix, validate_route
+	from prettynb._internal.routes import NOTEBOOK_SEGMENT, validate_prefix, validate_route
 	mode = config.get("ROUTE_MODE", "flat")
 	if mode not in {"flat", "hierarchical", "namespaced"}:
 		raise SettingsError("ROUTE_MODE must be flat, hierarchical, or namespaced.")
-	if not SEGMENT.fullmatch(config.get("SERVER_NOTEBOOK", "default")):
+	if not NOTEBOOK_SEGMENT.fullmatch(config.get("SERVER_NOTEBOOK", "default")):
 		raise SettingsError("SERVER_NOTEBOOK must be a lowercase notebook slug.")
 	if config.get("SERVER_NOTEBOOK", "default") != "default" and (mode != "namespaced" or config.get("NOTEBOOK_SLUG") != config["SERVER_NOTEBOOK"]):
 		raise SettingsError("Independent notebooks require matching SERVER_NOTEBOOK, NOTEBOOK_SLUG and namespaced routes.")
-	if mode == "namespaced" and not SEGMENT.fullmatch(config.get("NOTEBOOK_SLUG", "")):
+	if mode == "namespaced" and not NOTEBOOK_SEGMENT.fullmatch(config.get("NOTEBOOK_SLUG", "")):
 		raise SettingsError("Namespaced routes require a lowercase NOTEBOOK_SLUG.")
 	try:
 		validate_prefix(config.get("URL_PREFIX", ""))

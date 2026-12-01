@@ -7,7 +7,11 @@ Note UUIDs, source paths, display titles, and public routes remain distinct.
 
 Use `PUBLICATION_ROUTES: {"研究.md": "/research"}` for an explicit route when
 a source name cannot produce an ASCII slug. Each route segment accepts lowercase
-ASCII letters, digits, and separating hyphens. Traversal, encoded separators,
+ASCII letters, digits, underscores, and separating hyphens. Underscores retain
+both their position and multiplicity: `__builtins__`, `_builtins`, `builtins_`,
+and `builtins` have different canonical routes. Independent notebook identifiers
+retain their existing lowercase letter/digit and separating-hyphen contract.
+Traversal, encoded separators,
 empty segments, reserved application prefixes, and duplicate canonical routes
 fail before local writes or remote publication requests.
 
@@ -28,6 +32,30 @@ exports use contained subdirectories matching their canonical routes.
 independent notebook ownership and grant-scoped pruning are supported when
 `SERVER_NOTEBOOK` selects a registered notebook. See
 [independent notebooks](web.md#independent-notebooks).
+
+## Underscore routes and existing URLs
+
+The development checkout preserves underscores in both flat and hierarchical
+note slugs. For example, `tuts/python3/__builtins__.md` maps to
+`/tuts/python3/__builtins__` in hierarchical mode. The source path, title and
+identity remain distinct from the route. Markdown still interprets `__text__`
+as emphasis in prose and headings; use backticks in a heading to show literal
+underscores. That formatting does not rename the note.
+
+Route previews include prior underscore-collapsed routes as candidate aliases.
+They omit any alias shared by multiple notes or claimed by another canonical
+route and report it in `legacy_collisions`. Review these collisions before
+publishing. Separately owned notebooks retain their existing no-automatic-alias
+policy.
+
+Updating the package does not migrate a live catalog. To keep an existing URL,
+set `PUBLICATION_ROUTES` explicitly, for example
+`{"tuts/python3/__builtins__.md": "/tuts/python3/builtins"}`. To adopt the new
+route, use the explicit server migration below with the old `previous_name`;
+this preserves its identity/history and redirects. A proposed alias cannot claim
+an already catalogued old route as a new publication. Checked publication stops
+for that conflict until it is deliberately migrated. Do not prune the old route
+to work around ownership checks.
 
 ## Server migration
 

@@ -139,3 +139,40 @@ def test_prefix_deployment_routes_assets_navigation_forms_and_redirects(web_stor
 @pytest.mark.parametrize("path", ["/missing/nested", "/a%2fb", "/a%252fb", "/a%5cb", "/docs/note", "/static/no-such-file", "/n/books/missing"])
 def test_unknown_and_encoded_routes_keep_real_404(client, path):
     assert client.get(path).status_code == 404
+
+
+def test_underscore_route_migration_preserves_identity_redirect_and_directory(client, auth_headers):
+    old = 'tuts/python3/builtins'
+    new = 'tuts/python3/__builtins__'
+    assert client.post('/api/publishment', headers=auth_headers, json={'name': old, 'content': '<p>Original</p>'}).status_code == 201
+    original_id = notes(client)[0]['id']
+    response = client.post('/api/publishment', headers=auth_headers, json={
+        'name': new, 'previous_name': old, 'title': '__builtins__',
+        'content': '<p><a href="/' + new + '/zip">zip</a></p>',
+    })
+    assert response.status_code == 201
+    assert notes(client)[0]['id'] == original_id
+    redirect = client.get('/' + old, follow_redirects=False)
+    assert redirect.status_code == 308 and redirect.headers['location'] == '/' + new
+    assert client.get('/' + new).status_code == 200
+    assert client.post('/api/publishment', headers=auth_headers, json={'name': new + '/zip', 'content': '<p>Zip</p>'}).status_code == 201
+    directory = client.get('/n', params={'directory': new})
+    assert directory.status_code == 200
+    assert [entry['route'] for entry in directory.context['notebook_index']['items']] == ['/' + new + '/zip']
+
+
+def test_distinct_underscore_routes_cannot_claim_each_others_aliases(client, auth_headers):
+    names = ['__builtins__', '_builtins', 'builtins_', 'builtins']
+    for name in names:
+        assert client.post('/api/publishment', headers=auth_headers, json={'name': name, 'content': '<p>Doc ' + name + '</p>'}).status_code == 201
+    assert {note['canonical_route'] for note in notes(client)} == {'/' + name for name in names}
+    collision = client.post('/api/publishment', headers=auth_headers, json={'name': '__builtins__', 'content': 'Wrong', 'aliases': ['/builtins']})
+    assert collision.status_code == 409
+    assert 'Doc __builtins__' in client.get('/__builtins__').text
+
+
+def test_underscore_legacy_html_is_imported_without_renaming(web_storage):
+    (web_storage.pages / '__builtins__.html').write_text('<p>Original underscore page</p>')
+    with TestClient(create_app(db_url='sqlite://:memory:')) as client:
+        assert 'Original underscore page' in client.get('/__builtins__').text
+        assert notes(client)[0]['canonical_route'] == '/__builtins__'
