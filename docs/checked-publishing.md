@@ -93,6 +93,8 @@ Execution independently renders every local page before remote writes, so cached
 HTML cannot bypass immutable-plan verification. Invalid, oversized, obsolete or
 symlinked cache files are ignored. The cache can be deleted without losing
 receipts or source data; cache-write failures do not fail successful publication.
+Notebook Git commands and generated ignore rules exclude this derived cache and
+its temporary files.
 
 Planning reads capabilities, inventory, and the non-mutating route preview. It
 does not create identities, sync receipts, output directories, or remote content.

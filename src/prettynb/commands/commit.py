@@ -23,6 +23,8 @@ _GITIGNORE_PATTERNS = (
 	"/.prettynb/drafts/",
 	"/.prettynb/metadata.lock",
 	"/.prettynb/.metadata-*.tmp",
+	"/.prettynb/render-cache.json",
+	"/.prettynb/.render-*.tmp",
 	"/.prettynb/operations/",
 	"**/.prettynb-change-*.tmp",
 	".env",
@@ -103,11 +105,13 @@ def _notebook_pathspecs(relative_note_path):
 	private_paths = tuple((relative_note_path / path).as_posix() for path in (
 		".pnbp", "pnbp_settings.json",
 		".prettynb/secrets.json", ".prettynb/drafts", ".prettynb/metadata.lock", ".prettynb/operations",
+		".prettynb/render-cache.json",
 	))
 	include = "." if root == "." else f":(top,literal){root}"
 	excludes = tuple(f":(top,literal,exclude){path}" for path in private_paths) + (
 		":(top,glob,exclude)**/.prettynb/.secrets-*.tmp",
 		":(top,glob,exclude)**/.prettynb/.metadata-*.tmp",
+		":(top,glob,exclude)**/.prettynb/.render-*.tmp",
 		":(top,glob,exclude)**/.prettynb-change-*.tmp",
 	)
 	return include, excludes, private_paths
