@@ -233,3 +233,192 @@ def test_json_preview_is_bounded(local, remote):
     (Path(local.NOTE_PATH) / "second.md").write_text("#public\nSecond")
     preview = local.publication_plan(limit=1)
     assert len(preview["pages"]) == 1 and preview["page_count"] == 2 and preview["truncated"]
+
+
+@pytest.mark.parametrize("backend", ["typed", "python-markdown"])
+def test_linked_publications_share_one_graph_and_later_batches_refresh(local, remote, monkeypatch, backend):
+    local.config["MARKDOWN_BACKEND"] = backend
+    root = Path(local.NOTE_PATH)
+    for name in ("first", "second", "third"):
+        (root / f"{name}.md").write_text("#public\n[[target]]")
+    original = local.graph_index
+    graphs = []
+    def graph_index():
+        result = original()
+        graphs.append(result)
+        return result
+    monkeypatch.setattr(local, "graph_index", graph_index)
+    before = local.prepare_publication()
+    assert len(graphs) == 1
+    assert all("href=" not in page.content for page in before.pages)
+    (root / "target.md").write_text("#public\nTarget")
+    after = local.prepare_publication()
+    assert len(graphs) == 2
+    assert all("href='/target'" in page.content for page in after.pages if page.name in {"first.html", "second.html", "third.html"})
+    assert graphs[0] is not graphs[1]
+    assert all(note.md_out is None for note in local.notes.values())
+
+
+def test_failed_batch_does_not_leak_a_stale_graph(local, remote, monkeypatch):
+    root = Path(local.NOTE_PATH)
+    (root / "note.md").write_text("#public\n[[target]]")
+    convert = local.convert_to_html
+    def fail_after_render(note):
+        convert(note)
+        raise ValueError("render failed")
+    monkeypatch.setattr(local, "convert_to_html", fail_after_render)
+    with pytest.raises(ValueError, match="render failed"):
+        local.prepare_publication()
+    monkeypatch.setattr(local, "convert_to_html", convert)
+    (root / "target.md").write_text("#public\nTarget")
+    local.reload()
+    assert "href='/target'" in local.convert_to_html(local.notes["note"])
+
+
+def test_typed_batch_without_cross_note_links_does_not_build_graph(local, remote, monkeypatch):
+    def unexpected():
+        raise AssertionError("No graph needed for plain text or local headings")
+    monkeypatch.setattr(local, "graph_index", unexpected)
+    (Path(local.NOTE_PATH) / "note.md").write_text("#public\n# Heading\n[[#Heading]]")
+    assert "href='#heading'" in local.prepare_publication().pages[0].content
+
+
+def test_checked_planning_reuses_loaded_notes_without_reparsing(local, remote, monkeypatch):
+    original = local.notes["note"]
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Unchanged parsed sources should be reused")
+    monkeypatch.setattr(local, "open_md", unexpected)
+    local.prepare_publication()
+    local.publication_plan()
+    assert local.notes["note"] is original
+
+
+@pytest.mark.parametrize("change", ["add", "remove", "edit", "identity", "discovery"])
+def test_checked_planning_refreshes_changed_notebook_state(local, remote, monkeypatch, change):
+    root = Path(local.NOTE_PATH)
+    if change == "add":
+        (root / "second.md").write_text("#public\nSecond")
+    elif change == "remove":
+        (root / "note.md").unlink()
+    elif change == "edit":
+        path = root / "note.md"
+        stamp = path.stat()
+        path.write_text("#public\nChanged")
+        os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    elif change == "identity":
+        from prettynb._internal.identities import initialize_identities
+        initialize_identities(root)
+    else:
+        (root / "nested").mkdir()
+        (root / "nested/second.md").write_text("#public\nSecond")
+        local.config["NOTE_NESTED"] = "all"
+    original = local.open_md
+    calls = []
+    def reload(*args, **kwargs):
+        calls.append(True)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(local, "open_md", reload)
+    plan = local.prepare_publication()
+    assert len(calls) == 1
+    if change in {"add", "discovery"}:
+        assert len(plan.pages) == 2
+    elif change == "remove":
+        assert plan.pages == ()
+    elif change == "edit":
+        assert "Changed" in plan.pages[0].content
+    else:
+        assert plan.notebook_id is not None
+
+
+@pytest.mark.parametrize("change", ["add", "remove", "identity"])
+def test_progress_callback_mutations_invalidate_planning(local, remote, change):
+    root = Path(local.NOTE_PATH)
+    events = []
+    def progress(phase, completed, total):
+        events.append((phase, completed, total))
+        if phase == "rendering" and completed == total:
+            if change == "add":
+                (root / "new.md").write_text("#public\nNew")
+            elif change == "remove":
+                (root / "note.md").unlink()
+            else:
+                from prettynb._internal.identities import initialize_identities
+                initialize_identities(root)
+    with pytest.raises(ValueError, match="changed"):
+        local.prepare_publication(progress=progress)
+    assert ("rendering", 0, 1) in events and ("rendering", 1, 1) in events
+    assert not any(phase == "complete" for phase, _, _ in events)
+
+
+@pytest.mark.parametrize("backend", ["typed", "python-markdown"])
+def test_render_cache_reuses_pages_and_ignores_unrelated_body_edits(local, remote, monkeypatch, backend):
+    root = Path(local.NOTE_PATH)
+    (root / "note.md").write_text("#public\n[[target]]")
+    (root / "target.md").write_text("#public\nTarget")
+    (root / "private.md").write_text("Private")
+    local.config["MARKDOWN_BACKEND"] = backend
+    convert = local.convert_to_html
+    rendered = []
+    def render(note):
+        rendered.append(note.name)
+        return convert(note)
+    monkeypatch.setattr(local, "convert_to_html", render)
+    original = local.prepare_publication()
+    assert set(rendered) == {"note", "target"}
+    rendered.clear()
+    assert local.prepare_publication().pages == original.pages
+    assert rendered == []
+    (root / "target.md").write_text("#public\nChanged body")
+    local.prepare_publication()
+    assert rendered == ["target"]
+    rendered.clear()
+    (root / "private.md").write_text("Different private body")
+    local.prepare_publication()
+    assert rendered == []
+    assert not (root / ".prettynb").exists()
+
+
+@pytest.mark.parametrize("change", ["missing", "removed", "ambiguous", "public", "alias", "route"])
+def test_render_cache_invalidates_link_resolution_dependencies(local, remote, monkeypatch, change):
+    root = Path(local.NOTE_PATH)
+    target = root / "target.md"
+    (root / "note.md").write_text("#public\n[[target]]")
+    if change == "ambiguous":
+        target = root / "a/target.md"
+        target.parent.mkdir()
+        local.config["NOTE_NESTED"] = "all"
+    if change != "missing":
+        target.write_text("Private" if change == "public" else "#public\nTarget")
+    if change == "public":
+        local.PUB_LNK_ONLY = True
+    if change == "alias":
+        target.rename(root / "destination.md")
+        local.initialize_identities()
+        metadata = root / ".prettynb/metadata.json"
+        data = json.loads(metadata.read_text())
+        next(item for item in data["notes"] if item["path"] == "destination.md")["aliases"] = ["target"]
+        metadata.write_text(json.dumps(data))
+    before = next(page for page in local.prepare_publication().pages if page.name == "note.html")
+    if change in {"missing", "public"}:
+        target.write_text("#public\nTarget")
+    elif change == "removed":
+        target.unlink()
+    elif change == "ambiguous":
+        (root / "b").mkdir()
+        (root / "b/target.md").write_text("#public\nAnother")
+    elif change == "alias":
+        next(item for item in data["notes"] if item["path"] == "destination.md")["aliases"] = []
+        metadata.write_text(json.dumps(data))
+    else:
+        local.config["PUBLICATION_ROUTES"] = {"target.md": "/new-target"}
+    after = next(page for page in local.prepare_publication().pages if page.name == "note.html")
+    assert before.source_hash == after.source_hash
+    assert before.content != after.content
+
+
+def test_cache_does_not_validate_routes_for_hidden_private_targets(local, remote):
+    root = Path(local.NOTE_PATH)
+    (root / "note.md").write_text("#public\n[[研究]]")
+    (root / "研究.md").write_text("Private")
+    local.PUB_LNK_ONLY = True
+    assert "href=" not in local.prepare_publication().pages[0].content

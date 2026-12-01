@@ -1,8 +1,47 @@
 """Production rendering dispatch and reproducible backend fingerprints."""
 
+from contextvars import ContextVar
+from functools import wraps
 from pathlib import Path
+from types import MappingProxyType
 
 from prettynb.markdown import RendererContext, render_notebook
+
+
+_batch = ContextVar('prettynb_render_batch', default=None)
+
+
+class _RenderBatch:
+    def __init__(self, notebook):
+        self.notebook = notebook
+        self.index = None
+
+    def links(self):
+        if self.index is None:
+            self.index = (self.notebook.graph_index(), MappingProxyType({
+                note.source_path: note for note in self.notebook.notes.values()
+            }))
+        return self.index
+
+
+def link_index(notebook):
+    """Share link resolution only within the current notebook render batch."""
+    batch = _batch.get()
+    if batch is None or batch.notebook is not notebook:
+        batch = _RenderBatch(notebook)
+    return batch.links()
+
+
+def render_batch(function):
+    """Discard the lazy graph snapshot on return, including failed batches."""
+    @wraps(function)
+    def invoke(notebook, *args, **kwargs):
+        token = _batch.set(_RenderBatch(notebook))
+        try:
+            return function(notebook, *args, **kwargs)
+        finally:
+            _batch.reset(token)
+    return invoke
 
 
 def render_note(notebook, note):
@@ -23,7 +62,9 @@ def backend_identity(notebook):
     from prettynb import markdown
     backend = notebook.config.get('MARKDOWN_BACKEND', 'typed')
     directory = Path(markdown.__file__).parent
-    files = [Path(__file__), *sorted(directory.glob('*.py'))]
+    files = [Path(__file__), *(Path(__file__).with_name(name) for name in (
+        'links.py', 'routes.py', 'publication_cache.py',
+    )), *sorted(directory.glob('*.py'))]
     identity = {'backend': backend, 'dialect': 'notebook-1', 'engine': engine_identity()}
     if backend == 'python-markdown':
         from importlib.metadata import PackageNotFoundError, version

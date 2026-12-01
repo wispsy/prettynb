@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from prettynb.helpers import _convert_datetime
 from prettynb.models.components import Link, Tag, Url, CodeBlock
+from . import discovery
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,9 @@ def iter_note_files(notebook) -> Iterator[Path]:
 	root = Path(notebook.NOTE_PATH).expanduser().resolve()
 	mode = notebook.config.get("NOTE_NESTED", "flat")
 	include_hidden = mode == "all"
+	exclusions = discovery.exclusions(notebook.config)
+	def excluded(path):
+		return discovery.excluded(path.relative_to(root).as_posix(), exclusions)
 
 	if mode not in {"flat", "single", "recurs", "all"}:
 		raise ValueError(f"Unknown NOTE_NESTED mode: {mode!r}")
@@ -71,7 +75,7 @@ def iter_note_files(notebook) -> Iterator[Path]:
 		return sorted(
 			path
 			for path in directory.iterdir()
-			if path.is_file() and path.suffix.lower() == ".md"
+			if not excluded(path) and path.is_file() and path.suffix.lower() == ".md"
 		)
 
 	def child_directories(directory: Path) -> list[Path]:
@@ -79,7 +83,7 @@ def iter_note_files(notebook) -> Iterator[Path]:
 			path
 			for path in directory.iterdir()
 			if (
-				path.is_dir()
+				not excluded(path) and path.is_dir()
 				and not path.is_symlink()
 				and path.name not in notebook.SKIP_DIRECTORIES
 				and (include_hidden or not path.name.startswith("."))

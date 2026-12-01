@@ -28,6 +28,16 @@ def test_nested_route_preview_preserves_identity_and_reports_flat_collisions(tmp
 	assert not (tmp_path / ".prettynb").exists()
 
 
+def test_alias_claimed_by_another_canonical_route_is_omitted(tmp_path):
+	nb = notebook_at(tmp_path, {"nested/page.md": "#public", "other.md": "#public"},
+		ROUTE_MODE="hierarchical", PUBLICATION_ROUTES={"other.md": "/nested-page"})
+	plan = nb.publication_routes()
+	assert plan["legacy_collisions"] == {"/nested-page": ["nested/page.md"]}
+	by_path = {entry["source_path"]: entry for entry in plan["routes"]}
+	assert by_path["nested/page.md"]["aliases"] == ()
+	assert by_path["other.md"]["aliases"] == ("/other",)
+
+
 def test_canonical_collision_stops_local_publication_before_writes(tmp_path):
 	output = tmp_path / "output"
 	output.mkdir()

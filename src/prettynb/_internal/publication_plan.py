@@ -11,7 +11,7 @@ from uuid import UUID
 
 from prettynb._internal import http
 
-from prettynb._internal import rendering as _rendering, routes as _routes
+from prettynb._internal import identities as _identities, rendering as _rendering, routes as _routes, discovery
 
 DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 ETAG = re.compile(r'"[A-Za-z0-9:_-]{1,96}"\Z')
@@ -69,6 +69,9 @@ def renderer_fingerprint(notebook):
 
 def source_snapshot(notebook):
     root = Path(notebook.NOTE_PATH).resolve()
+    paths = {path.resolve().relative_to(root).as_posix() for path in notebook._iter_note_files()}
+    if paths != {note.source_path for note in notebook.notes.values()}:
+        raise ValueError("Notebook sources changed during publication planning; reload and retry.")
     sources = []
     for note in notebook.notes.values():
         path = (root / note.source_path).resolve()
@@ -81,7 +84,23 @@ def source_snapshot(notebook):
     metadata = root / ".prettynb" / "metadata.json"
     if metadata.parent.is_symlink() or metadata.is_symlink():
         raise ValueError("Publication state must not use symlinks.")
+    if _identities.load_index(root) != notebook._identity_index:
+        raise ValueError("Notebook identities changed during publication planning; reload and retry.")
     return tuple(sorted(sources)), digest(metadata.read_bytes()) if metadata.exists() else None
+
+
+def refresh_sources(notebook):
+    """Reuse parsed notes only after exact disk content and discovery checks."""
+    try:
+        return source_snapshot(notebook)
+    except (ValueError, FileNotFoundError):
+        notebook.open_md()
+        return source_snapshot(notebook)
+
+
+def report(progress, phase, completed=0, total=0):
+    if progress is not None:
+        progress(phase, completed, total)
 
 
 @dataclass(frozen=True)
@@ -132,11 +151,13 @@ class PublicationPlan:
     images: tuple[ImageAction, ...]
     prune: bool
     checkpoint_hash: str | None = None
+    directory: str | None = None
+    discovery: tuple = ()
 
     def preview(self, limit=200):
         if type(limit) is not int or not 1 <= limit <= 200:
             raise ValueError("Publication plan limit must be 1-200.")
-        return {"mode": "revision-1", "dry_run": True, "prune": self.prune,
+        return {"mode": "revision-1", "dry_run": True, "prune": self.prune, "directory": self.directory,
                 "target": self.target, "notebook_id": self.notebook_id,
                 "server_notebook_id": self.server_notebook_id, "renderer_fingerprint": self.fingerprint,
                 "pages": [page.preview() for page in self.pages[:limit]],
@@ -200,8 +221,9 @@ def read_inventory(notebook):
     return data["notebook_id"], result["pages"], result["images"]
 
 
-def _route_conflicts(notebook, entries):
+def _route_conflicts(notebook, entries, progress=None):
     conflicts = {}
+    report(progress, "routes", 0, len(entries))
     for start in range(0, len(entries), 200):
         claims = [{"name": entry["route"][1:], "aliases": entry["aliases"]} for entry in entries[start:start + 200]]
         result = notebook._api_request(http.post, "/api/routes/preview", json=claims, headers=notebook.get_headers()).json()
@@ -214,6 +236,7 @@ def _route_conflicts(notebook, entries):
             conflicts[conflict["name"] + ".html"] = "Remote route or alias collision; review the route preview."
         if result["valid"] != (not result["conflicts"]):
             raise ValueError("Inconsistent read-only route preview.")
+        report(progress, "routes", min(start + 200, len(entries)), len(entries))
     return conflicts
 
 
@@ -230,30 +253,44 @@ def _image_bytes(path):
     return data
 
 
-def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_remote=False):
-    from prettynb._internal import publication_state as state
+@_rendering.render_batch
+def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_remote=False, progress=None, directory=None):
+    from prettynb._internal import publication_state as state, publication_cache as cache
     if any(type(flag) is not bool for flag in (prune, refresh_images, accept_remote)):
         raise ValueError("Publication control flags must be booleans.")
     notebook._require_clean_notes("plan remote publishing")
-    notebook.open_md()
-    notes, images = notebook._publication_preflight(include_images=True)
+    directory = discovery.publication_directory(notebook, directory, prune)
+    discovery_policy = discovery.policy(notebook)
+    report(progress, "discovering")
+    sources, identity_hash = refresh_sources(notebook)
+    report(progress, "discovered", len(notebook.notes), len(notebook.notes))
+    notes, images = notebook._publication_preflight(include_images=True, directory=directory)
+    report(progress, "validated", len(notes), len(notes))
+    report(progress, "capabilities")
     if not negotiate(notebook, mode):
+        if directory is not None:
+            raise ValueError("Directory-scoped publication requires checked publishing; legacy fallback is unavailable.")
+        report(progress, "legacy")
         return None
-    sources, identity_hash = source_snapshot(notebook)
     source_hashes = dict(sources)
     fingerprint = renderer_fingerprint(notebook)
     checkpoints, checkpoint_hash = state.read(notebook.NOTE_PATH)
     entries = notebook.publication_routes()["routes"]
+    claimed = _routes.claimed_publications(entries)
     routes = {entry["source_path"]: entry for entry in entries}
+    entries = [entry for entry in entries if discovery.selected(entry["source_path"], directory)]
+    report(progress, "inventory")
     server_id, remote, remote_images = read_inventory(notebook)
-    conflicts = _route_conflicts(notebook, entries)
+    report(progress, "inventory-ready", len(remote), len(remote))
+    conflicts = _route_conflicts(notebook, entries, progress)
     pages = []
     local_names = set()
-    for note in notes:
+    report(progress, "rendering", 0, len(notes))
+    for position, note in enumerate(notes, 1):
         entry = routes[note.source_path]
         name = entry["route"][1:] + ".html"
         local_names.add(name)
-        content = notebook.convert_to_html(note)
+        content = cache.render(notebook, note, source_hashes[note.source_path], fingerprint)
         if len(content) > 2_000_000:
             raise ValueError("Rendered publication exceeds the server's 2,000,000 character limit.")
         rendered_hash = digest(content.encode("utf-8"))
@@ -269,21 +306,29 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
         aliases = tuple(sorted(set(entry["aliases"]) | set(current.get("aliases", [])))) if current else tuple(entry["aliases"])
         pages.append(PageAction(name, action, current.get("etag") if current else None, note.source_path,
                                 source_hashes[note.source_path], rendered_hash, fingerprint, entry["title"], aliases, reason, content))
+        report(progress, "rendering", position, len(notes))
+    receipts = checkpoints["targets"].get(api_target(notebook), {}).get("pages", {})
     for name in sorted(set(remote) - local_names):
         etag = remote[name].get("etag")
-        action = "conflict" if prune and etag is None else "delete" if prune else "preserve"
+        remove = prune and name not in claimed and discovery.may_prune(notebook, directory, receipts, name)
+        action = "conflict" if remove and etag is None else "delete" if remove else "preserve"
         pages.append(PageAction(name, action, etag, detail="Legacy publication needs catalog import." if action == "conflict" else None))
     image_actions = []
+    report(progress, "images", 0, len(images))
     for name, (path, content_type) in sorted(images.items()):
         data = _image_bytes(path)
         image_hash = digest(data)
         current = remote_images.get(name)
         action = "create" if current is None else "unchanged" if current["source_hash"] == image_hash and not refresh_images else "update"
         image_actions.append(ImageAction(name, action, image_hash, current["etag"] if current else None, path, content_type, data))
+        report(progress, "images", len(image_actions), len(images))
     if source_snapshot(notebook) != (sources, identity_hash):
         raise ValueError("Notebook changed during publication planning; reload and retry.")
+    if discovery.policy(notebook) != discovery_policy or renderer_fingerprint(notebook) != fingerprint:
+        raise ValueError("Notebook settings changed during publication planning; reload and retry.")
     plan = PublicationPlan(str(Path(notebook.NOTE_PATH).resolve()), notebook.notebook_id, identity_hash,
-                           api_target(notebook), server_id, fingerprint, sources, tuple(pages), tuple(image_actions), prune, checkpoint_hash)
+                           api_target(notebook), server_id, fingerprint, sources, tuple(pages), tuple(image_actions), prune,
+                           checkpoint_hash, directory, discovery_policy)
     saved = state.binding(checkpoints, plan)
     if saved and not accept_remote:
         pages = [replace(page, action="conflict", detail="Remote page changed since its last successful receipt; review before accepting remote changes.")
@@ -293,4 +338,5 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
                          if image.action != "unchanged" and image.name in saved["images"]
                          and image.expected_etag != saved["images"][image.name]["etag"] else image for image in image_actions]
         plan = replace(plan, pages=tuple(pages), images=tuple(image_actions))
+    report(progress, "complete", len(notes), len(notes))
     return plan

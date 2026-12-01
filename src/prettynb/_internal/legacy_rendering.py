@@ -98,6 +98,8 @@ def render_note(notebook, note):
 
 	:param note: a Note instance
 	"""
+	from .rendering import link_index
+	graph, notes_by_path = link_index(notebook)
 	previous_md_out = note.md_out
 
 	try:
@@ -110,8 +112,6 @@ def render_note(notebook, note):
 			note = notebook.hide_commit_tag(note)
 
 		prefix = notebook.config.get("URL_PREFIX", "")
-		graph = notebook.graph_index()
-		notes_by_path = {n.source_path: n for n in notebook.notes.values()}
 
 		def image(match):
 			name = match.group(1).strip()

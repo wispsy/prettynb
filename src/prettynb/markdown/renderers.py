@@ -48,8 +48,8 @@ def _context(notebook=None, source_path=None, trust='escape', dialect=None, soft
     def resolve(target, path):
         nonlocal graph, notes
         if notebook is not None and not target.split('|', 1)[0].strip().startswith('#') and graph is None:
-            graph = notebook.graph_index()
-            notes = {note.source_path: note for note in notebook.notes.values()}
+            from prettynb._internal.rendering import link_index
+            graph, notes = link_index(notebook)
         return _resolve(notebook, target, path, selected, graph=graph, notes_by_path=notes)
 
     def image(node, context):

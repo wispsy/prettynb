@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from prettynb.markdown.dialect import slugify
 
-from prettynb._internal import identities as _identities, storage as _storage
+from prettynb._internal import identities as _identities, storage as _storage, discovery
 
 
 def _escaped(text, position):
@@ -113,16 +113,16 @@ class GraphIndex:
 			for path, text in self.texts.items() for target in wiki_targets(text))
 
 	@classmethod
-	def from_root(cls, root, *, pending=None):
+	def from_root(cls, root, *, pending=None, exclude=()):
 		root = Path(root).expanduser().resolve()
-		adapter = SimpleNamespace(NOTE_PATH=str(root), config={"NOTE_NESTED": "all"}, SKIP_DIRECTORIES=_identities._SKIP_DIRECTORIES)
+		adapter = SimpleNamespace(NOTE_PATH=str(root), config={"NOTE_NESTED": "all", "NOTE_EXCLUDE": list(exclude)}, SKIP_DIRECTORIES=_identities._SKIP_DIRECTORIES | {".pnbp"})
 		texts = {}
 		for path in _storage.iter_note_files(adapter):
 			if path.is_symlink():
 				continue
 			with path.open(encoding="utf-8", newline="") as stream:
 				texts[path.relative_to(root).as_posix()] = stream.read()
-		texts.update(pending or {})
+		texts.update({path: text for path, text in (pending or {}).items() if not discovery.excluded(path, exclude)})
 		return cls(texts, _identities.load_index(root))
 
 	def _result(self, paths, fragment):

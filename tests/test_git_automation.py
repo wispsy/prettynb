@@ -134,6 +134,8 @@ def test_credentials_and_private_state_never_staged(monkeypatch, tmp_path, neste
 	(root / ".prettynb" / "drafts" / "edit.md").write_text("Private unsaved draft")
 	(root / ".prettynb" / "metadata.lock").write_text("")
 	(root / ".prettynb" / ".metadata-writing.tmp").write_text("Partial state")
+	(root / ".prettynb" / "render-cache.json").write_text("Derived HTML")
+	(root / ".prettynb" / ".render-writing.tmp").write_text("Partial derived HTML")
 	(root / ".prettynb" / "operations" / "private").mkdir(parents=True)
 	(root / ".prettynb" / "operations" / "private" / "original.md").write_text("Private original source")
 	(root / ".prettynb-change-writing.tmp").write_text("Partial note source")

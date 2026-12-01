@@ -64,9 +64,69 @@ preserved unless `prune=True`; missing checked revisions and route collisions
 produce explicit conflicts. `refresh_images=True` explicitly resends matching
 images. Image signatures and size limits are validated before mutation.
 
+Each planning, execution-validation, local-export, or legacy-upload batch lazily
+shares one read-only notebook graph and source-path lookup across its renderers.
+A later batch builds a fresh snapshot; standalone rendering also sees current
+notebook state. Route aliases use indexed ownership checks rather than comparing
+every route with every other route.
+
+Publication planning checks discovery, exact source bytes, and identity metadata
+before reusing loaded notes. External additions, removals, and content changes
+refresh the notebook; timestamps alone never authorize reuse. Planning checks the
+source set again after rendering, including files added during the operation.
+
+The publication CLI reports loading, remote reads, route validation, rendering
+counts, and completion on stderr, including when `commit-stage --json` sends the
+plan to stdout. Redirect stderr separately if saving a JSON plan. Library calls
+are silent by default; pass `progress=callback` to the planning or publishing
+methods to receive `(phase, completed, total)` events. Progress does not weaken
+validation or authorize writes.
+
+Planning reuses rendered HTML when exact source hashes, the renderer fingerprint,
+and wiki-link resolution dependencies still match. Adding a formerly missing
+target, changing ambiguity, identity aliases, routes or publication eligibility
+invalidates the affected page. Unrelated note body edits do not invalidate its
+links. The cache is bounded to 10,000 entries and 32 MiB with oldest entries
+evicted first. Preview calls only populate memory; successful checked execution
+saves private derived HTML in `.prettynb/render-cache.json` for the next process.
+Execution independently renders every local page before remote writes, so cached
+HTML cannot bypass immutable-plan verification. Invalid, oversized, obsolete or
+symlinked cache files are ignored. The cache can be deleted without losing
+receipts or source data; cache-write failures do not fail successful publication.
+Notebook Git commands and generated ignore rules exclude this derived cache and
+its temporary files.
+
 Planning reads capabilities, inventory, and the non-mutating route preview. It
 does not create identities, sync receipts, output directories, or remote content.
 The legacy preview retains its timestamp limits and cannot promise checked writes.
+
+## Directory selection
+
+Use `directory="python"` with the planning or publishing methods, or pass
+`--directory python` to `commit-stage`, `commit-remote`, or `commit-local`:
+
+```bash
+prettynb --notebook ~/notes commit-stage --directory python --mode checked --json
+prettynb --notebook ~/notes commit-remote --directory python --mode checked
+```
+
+The directory is relative to the notebook root and must already exist inside it.
+Selection uses discovered notes, so configure `NOTE_NESTED="recurs"` or `"all"`
+to discover nested sources. Links and local route collisions retain the full
+discovered notebook context; only selected pages and their images are rendered
+and submitted. The plan binds its directory and discovery policy for execution.
+Directory selection requires checked publishing and cannot fall back to legacy.
+
+Remote pages outside the selection are preserved. With `--prune`, a directory
+plan may delete only pages whose previous successful receipt records a source
+inside that directory. This also handles custom routes. Unknown ownership and
+older receipts lacking a source path preserve the remote page. Excluded sources
+remain preserved even when they lie inside the selected directory. Configuring
+`NOTE_EXCLUDE` refuses pruning without a directory selection, so temporarily
+omitting a large directory cannot authorize deleting its published pages.
+
+See [publication performance](publication-performance.md) for measurements and
+cache behavior.
 
 ## Execution and recovery
 
@@ -84,6 +144,8 @@ notebook identity. Each successful action is recorded by atomic replacement unde
 a short exclusive local write lock; failed actions never get successful receipts.
 Successful no-op execution can adopt matching remote representations. Dry-run
 does not write this state.
+New page receipts also record the notebook-relative source path for scoped
+pruning; existing receipts remain readable and gain it on successful execution.
 
 After partial success, retry with a fresh plan. Matching acknowledged content is
 skipped. A committed write whose response or local checkpoint was lost can also be

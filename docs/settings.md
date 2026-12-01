@@ -36,7 +36,7 @@ supplies every model field, including its defaults. A path argument overrides
 `NOTE_PATH`; passing both a path and profile is an error.
 
 Environment setting names match JSON keys. Boolean values accept `true`, `false`,
-`1`, and `0`; `NAV_PAGES` accepts JSON. Known types, discovery modes, publication
+`1`, and `0`; `NAV_PAGES` and `NOTE_EXCLUDE` accept JSON. Known types, discovery modes, publication
 tags, navigation structure, and the HTTP(S) API URL are validated. Invalid values
 raise `SettingsError` without printing their contents. Missing settings use
 defaults quietly; the default discovery mode is `flat`, and no remote API is
@@ -54,6 +54,16 @@ explicit model/mapping arguments and environment values. An explicit
 to the notebook. `NOTE_NESTED` accepts `flat`, `single`, `recurs`, or `all`.
 Every mode excludes `.prettynb/`, retired `.pnbp/` private state, `.git/`,
 `.obsidian/`, and `__pycache__/`.
+
+`NOTE_EXCLUDE` is a list of exact notebook-relative file or directory paths,
+for example `{"NOTE_NESTED": "recurs", "NOTE_EXCLUDE": ["tuts", "archive", "scratch.md"]}`.
+Directories exclude their descendants; `tuts` does not exclude `tuts-other`.
+Use lowercase `note_exclude` with `NotebookSettings`. Exclusions apply before
+reading Markdown in notebook discovery and graph construction. Paths must not
+be absolute or contain empty, dot, parent, or backslash segments. Patterns and
+globs are not interpreted. Exclusions hide sources from discovery without
+deleting files, identities or publications. Unscoped pruning is refused while
+exclusions are configured; see [directory publication](checked-publishing.md#directory-selection).
 
 ## Markdown backend
 

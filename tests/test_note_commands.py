@@ -160,7 +160,8 @@ def test_legacy_publication_json_reads_only_and_reports_truncation(notes, monkey
 	before = (notes / "example.md").read_bytes()
 	result = CliRunner().invoke(cli, ["commit-stage", "--json", "--limit", "1"])
 	assert result.exit_code == 0, result.output
-	plan = json.loads(result.output)
+	plan = json.loads(result.stdout)
+	assert "Using legacy timestamp publishing" in result.stderr
 	assert plan["mode"] == "legacy-0.9"
 	assert plan["dry_run"] is True
 	assert plan["pages"] == [{"name": "example.html", "note": "example", "action": "create"}]
