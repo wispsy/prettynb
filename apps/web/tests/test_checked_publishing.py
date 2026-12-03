@@ -38,6 +38,7 @@ def test_revision_api_requires_authentication(client, method, path):
 def test_checked_create_stores_actual_digests_features_and_inventory_etag(client, auth_headers):
     capabilities = client.get("/api/publishing/capabilities", headers=auth_headers)
     assert capabilities.json()["protocol"] == "revision-1"
+    assert capabilities.json()["route_segments"] == "ascii-underscore-1"
     data = payload(content='<div class="mermaid">graph TD; A-->B</div>')
     response = put(client, auth_headers, data)
     assert response.status_code == 201

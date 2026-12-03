@@ -51,7 +51,7 @@ def image_digest(path):
 
 async def capabilities():
     return {"protocol": "revision-1", "content_hashes": True, "checked_publications": True,
-            "checked_images": True, "legacy_mode": "0.9", "single_notebook": True, "independent_notebooks": True}
+            "checked_images": True, "route_segments": "ascii-underscore-1", "legacy_mode": "0.9", "single_notebook": True, "independent_notebooks": True}
 
 
 async def inventory(request: Request):

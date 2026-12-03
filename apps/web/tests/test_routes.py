@@ -54,6 +54,7 @@ def test_collision_preview_is_authenticated_read_only_and_checks_entire_plan(cli
     assert client.post("/api/routes/preview", json=claims).status_code == 401
     preview = client.post("/api/routes/preview", headers=auth_headers, json=claims).json()
     assert preview["valid"] is False and len(preview["conflicts"]) == 2
+    assert "identity" in preview["conflicts"][0]["detail"] and "\'/taken\'" in preview["conflicts"][0]["detail"]
     assert notes(client) == before
     assert len(list((web_storage.pages / ".blobs").glob("*.html"))) == 1
     collision = client.post("/api/publishment", headers=auth_headers, json={**claims[0], "content": "Never stored"})

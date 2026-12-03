@@ -167,3 +167,16 @@ publish with `prettynb commit-remote --mode checked`. After reviewing a remote c
 `--accept-remote` selects its current checked versions. `--prune` is always explicit
 and requires sole ownership of the target's page namespace. Legacy mode retains
 its 0.9 timestamp and concurrency limits.
+
+## Complete conflict reports
+
+Checked previews include action totals and `conflict_count` for the entire plan.
+Text staging summarizes the plan and shows up to 20 actionable entries with
+reasons. Read every conflict using `commit-stage --json --conflicts-only`, then
+advance `--offset` by `--limit` (1–200) until `truncated` is false. Filtering
+precedes pagination, so conflicts after the first 200 publications remain visible.
+
+Route previews preserve bounded, credential-redacted server diagnostics. Servers
+advertise `route_segments: "ascii-underscore-1"`; older servers rejecting
+underscores receive an explicit update diagnostic. Updating the client or clearing
+notes, receipts or public pages does not update a deployed server's validator.

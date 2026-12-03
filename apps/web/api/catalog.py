@@ -246,13 +246,14 @@ class PublicationStore:
             if note["canonical_route"] != route:
                 claimed.add(note["canonical_route"])
         claimed.discard(route)
-        rows = await connections.get("default").execute_query_dict("SELECT id, canonical_route, aliases FROM prettynb_notes")
+        rows = await connections.get("default").execute_query_dict("SELECT id, canonical_route, aliases, visibility FROM prettynb_notes")
         known = set()
         for row in rows:
             owned = {row["canonical_route"], *json.loads(row["aliases"])}
             known.update(owned)
             if (not note or row["id"] != note["id"]) and owned & {route, *claimed}:
-                raise RouteConflict("A canonical route or alias already belongs to another publication.")
+                collision = sorted(owned & {route, *claimed})[0]
+                raise RouteConflict(f"Route or alias {collision!r} belongs to {row['canonical_route']!r} (identity {row['id']}, {row['visibility']}).")
         for candidate in {route, *claimed} - known:
             if self._legacy(candidate[1:]) is not None:
                 # Ordinary legacy updates may import their existing original.
