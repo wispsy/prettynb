@@ -20,6 +20,7 @@ from .commands import pprint
 from .commands import subl
 from .commands import tasks
 from .commands.deploy import deploy
+from .commands.remote import remote
 
 from .models import Notebook
 from .helpers import arrow_call
@@ -42,6 +43,7 @@ def _setup(context: Context, notebook_path: Path | None = None, notebook_profile
 
 app = Interface("prettynb", setup=_setup)
 app.add_interface(deploy)
+app.add_interface(remote)
 cli = app.main
 
 
