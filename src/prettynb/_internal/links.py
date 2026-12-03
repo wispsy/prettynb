@@ -25,9 +25,10 @@ def _escaped(text, position):
 def active_source(text):
 	"""Mask literals without changing offsets or newline positions.
 
-	Indented lines are conservatively opaque, including indented list content.
-	Unclosed fences remain opaque through EOF. Raw HTML code and comments are
-	opaque too; this scanner is a source editing boundary, not a Markdown parser.
+	Indented code lines (4 spaces or a tab) are opaque, while indented Markdown
+	list items remain active. Unclosed fences remain opaque through EOF. Raw
+	HTML code and comments are opaque too; this scanner is a source editing
+	boundary, not a Markdown parser.
 	"""
 	spans, fence, start, offset = [], None, None, 0
 	for line in text.splitlines(keepends=True):
@@ -38,7 +39,7 @@ def active_source(text):
 				fence, start = None, None
 		elif marker:
 			fence, start = marker[1], offset
-		elif line.startswith(("    ", "\t")):
+		elif line.startswith(("    ", "\t")) and not re.match(r"^[ \t]+(?:[-*+]|\d+[.)])[ \t]+", line):
 			spans.append((offset, offset + len(line)))
 		offset += len(line)
 	if fence is not None:
@@ -112,8 +113,14 @@ class GraphIndex:
 				for alias in (*identity.aliases, *((identity.title,) if identity.title else ())):
 					self._names.setdefault(alias.casefold(), set()).add(path)
 		self._headings = {}
-		self.edges = tuple((path, target, self.resolve(target.target, source=path, fragment=target.fragment))
-			for path, text in self.texts.items() for target in wiki_targets(text))
+		self._edges = None
+
+	@property
+	def edges(self):
+		if self._edges is None:
+			self._edges = tuple((path, target, self.resolve(target.target, source=path, fragment=target.fragment))
+				for path, text in self.texts.items() for target in wiki_targets(text))
+		return self._edges
 
 	@classmethod
 	def from_root(cls, root, *, pending=None, exclude=()):
@@ -149,7 +156,7 @@ class GraphIndex:
 		return LinkResolution("resolved", path, identity.id if identity else None, paths, heading)
 
 	def resolve(self, target, *, source=None, fragment=None):
-		"""Try source-relative paths first; a leading / selects the root."""
+		"""Try source-relative, sibling-hub, ancestor, then root paths; a leading / selects the root."""
 		target = str(target).strip()
 		if target.startswith("[[") and target.endswith("]]"):
 			target = target[2:-2].strip()
@@ -172,8 +179,20 @@ class GraphIndex:
 		root_name = posixpath.normpath(address.lstrip("/"))
 		names = [root_name]
 		if source in self.texts and not address.startswith("/"):
-			local_name = posixpath.normpath(posixpath.join(posixpath.dirname(source), address))
-			names = [local_name] if relative else [local_name, root_name]
+			source_dir = posixpath.dirname(source)
+			local_name = posixpath.normpath(posixpath.join(source_dir, address))
+			if relative:
+				names = [local_name]
+			else:
+				hub_dir = PurePosixPath(source).with_suffix("").as_posix()
+				hub_name = posixpath.normpath(posixpath.join(hub_dir, address))
+				names = [local_name, hub_name]
+				ancestor = posixpath.dirname(source_dir)
+				while ancestor and ancestor != source_dir:
+					names.append(posixpath.normpath(posixpath.join(ancestor, address)))
+					source_dir = ancestor
+					ancestor = posixpath.dirname(source_dir)
+				names.append(root_name)
 		valid = False
 		for name in dict.fromkeys(names):
 			if name in {"..", "."} or name.startswith("../") or any(part in _identities._SKIP_DIRECTORIES for part in name.split("/")):
