@@ -99,3 +99,33 @@ def test_cached_render_changes_when_a_local_target_shadows_a_root_target(tmp_pat
     second = cache.render(nb, nb.notes['guides/index'], 'source-hash', 'fingerprint')
     assert "href='/guides/entry'>Read</a>" in second
     assert len(cache.for_notebook(nb).entries) == 2
+
+
+def test_hub_folder_and_ancestor_resolution_disambiguate_nested_hierarchies():
+    from prettynb._internal.links import wiki_targets
+
+    graph = GraphIndex({
+        'wiki/index.md': 'Wiki index',
+        'tuts/index.md': 'Tuts index',
+        'tuts/python3.md': '[[stdlib_module/os|os]]',
+        'tuts/python3/stdlib_module/os.md': 'OS hub',
+        'tuts/python3/stdlib_module/shelve.md': 'Shelve hub',
+        'tuts/python3/stdlib_module/shelve/open.md': '[[shelve/DbfilenameShelf]] [[shelve]] [[index]]',
+        'tuts/python3/stdlib_module/shelve/DbfilenameShelf.md': 'Shelf class',
+        'tuts/third_party/python3.md': 'Third-party Python',
+        'tuts/python3/__builtins__.md': '[[python3]]',
+    })
+    assert graph._edges is None
+    assert graph.resolve('stdlib_module/os', source='tuts/python3.md').path == 'tuts/python3/stdlib_module/os.md'
+    assert graph.resolve('shelve/DbfilenameShelf', source='tuts/python3/stdlib_module/shelve/open.md').path == 'tuts/python3/stdlib_module/shelve/DbfilenameShelf.md'
+    assert graph.resolve('shelve', source='tuts/python3/stdlib_module/shelve/open.md').path == 'tuts/python3/stdlib_module/shelve.md'
+    assert graph.resolve('index', source='tuts/python3/stdlib_module/shelve/open.md').path == 'tuts/index.md'
+    assert graph.resolve('python3', source='tuts/python3/__builtins__.md').path == 'tuts/python3.md'
+    assert graph.resolve('/wiki/index', source='tuts/python3/stdlib_module/shelve/open.md').path == 'wiki/index.md'
+    assert graph._edges is None
+    assert not graph.diagnostics()
+    assert graph._edges is not None
+
+    targets = [t.target for t in wiki_targets('1. Top\n    - Nested [[stdlib_module/os|os]]\n    [[code_block]]\n')]
+    assert targets == ['stdlib_module/os']
+
