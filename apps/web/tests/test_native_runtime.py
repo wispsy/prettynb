@@ -59,7 +59,7 @@ def test_application_models_match_the_public_schema():
     for model in (auth_api.PasswordInput, auth_api.UserInput, layout_api.PRETTYNBWebLayout,
                   notebooks.NotebookInput, permissions.RoleInput, permissions.GrantInput,
                   permissions.CredentialInput, publish_api.PublicationInput,
-                  publish_api.RouteClaim, publishing_api.CheckedPublication):
+                  publish_api.RouteClaim, publishing_api.CheckedPublication, publishing_api.MovePublication):
         assert annotations(model.model_json_schema()) == annotations(CONTRACT['components']['schemas'][model.__name__]), model.__name__
 
 

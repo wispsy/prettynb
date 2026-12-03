@@ -1138,6 +1138,67 @@
           }
         }
       }
+    },
+    "/api/publishing/catalog": {
+      "get": {
+        "summary": "Read public and deleted publication states",
+        "operationId": "catalog_inventory_api_publishing_catalog_get",
+        "responses": {
+          "200": {
+            "description": "Catalog states with strong lifecycle tokens"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/publishing/move": {
+      "post": {
+        "summary": "Move or restore a checked publication identity",
+        "operationId": "move_api_publishing_move_post",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovePublication"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Moved state and committed lifecycle token"
+          },
+          "409": {
+            "description": "Route ownership conflict"
+          },
+          "412": {
+            "description": "Stale lifecycle token"
+          },
+          "428": {
+            "description": "Missing precondition"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1732,6 +1793,32 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "MovePublication": {
+        "additionalProperties": false,
+        "properties": {
+          "previous_name": {
+            "maxLength": 499,
+            "title": "Previous Name",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 499,
+            "title": "Name",
+            "type": "string"
+          },
+          "restore": {
+            "default": false,
+            "title": "Restore",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "previous_name",
+          "name"
+        ],
+        "title": "MovePublication",
+        "type": "object"
       }
     },
     "securitySchemes": {
