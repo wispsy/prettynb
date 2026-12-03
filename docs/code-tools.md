@@ -1,7 +1,8 @@
 # Code presentation and copying
 
 Inline code has its own compact style. Fenced code stays in a scrollable,
-monospace block; published code blocks receive an optional language label and
+monospace block. Its background extends across the longest line when scrolling,
+and narrow layouts keep that scrolling inside the code block. Published code blocks receive an optional language label and
 a keyboard-operable **Copy code** button. Plain pages, home/contact/error pages,
 inline-only code, and Mermaid diagrams do not request Highlight.js. Mermaid
 continues to use its separate diagram renderer.
