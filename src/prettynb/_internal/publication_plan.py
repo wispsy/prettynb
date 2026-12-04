@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, field, replace
+from collections import Counter
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -54,7 +55,7 @@ def negotiate(notebook, mode="auto"):
         capabilities.get(key) is not True for key in ("content_hashes", "checked_publications", "checked_images", "single_notebook")
     ):
         raise ValueError("The server does not advertise the supported checked publishing contract.")
-    return True
+    return capabilities
 
 
 def renderer_fingerprint(notebook):
@@ -154,16 +155,25 @@ class PublicationPlan:
     directory: str | None = None
     discovery: tuple = ()
 
-    def preview(self, limit=200):
+    def preview(self, limit=200, *, offset=0, conflicts_only=False):
         if type(limit) is not int or not 1 <= limit <= 200:
             raise ValueError("Publication plan limit must be 1-200.")
+        if type(offset) is not int or offset < 0 or type(conflicts_only) is not bool:
+            raise ValueError("Publication offset must be nonnegative and conflicts_only must be boolean.")
+        pages = tuple(p for p in self.pages if not conflicts_only or p.action == "conflict")
+        images = tuple(p for p in self.images if not conflicts_only or p.action == "conflict")
         return {"mode": "revision-1", "dry_run": True, "prune": self.prune, "directory": self.directory,
                 "target": self.target, "notebook_id": self.notebook_id,
                 "server_notebook_id": self.server_notebook_id, "renderer_fingerprint": self.fingerprint,
-                "pages": [page.preview() for page in self.pages[:limit]],
-                "images": [image.preview() for image in self.images[:limit]],
+                "pages": [page.preview() for page in pages[offset:offset + limit]],
+                "images": [image.preview() for image in images[offset:offset + limit]],
+                "offset": offset, "limit": limit, "conflicts_only": conflicts_only,
+                "page_actions": dict(Counter(p.action for p in self.pages)),
+                "image_actions": dict(Counter(p.action for p in self.images)),
+                "conflict_count": sum(p.action == "conflict" for p in (*self.pages, *self.images)),
+                "selected_page_count": len(pages), "selected_image_count": len(images),
                 "page_count": len(self.pages), "image_count": len(self.images),
-                "truncated": len(self.pages) > limit or len(self.images) > limit}
+                "truncated": len(pages) > offset + limit or len(images) > offset + limit}
 
 
 def _uuid(value):
@@ -221,6 +231,13 @@ def read_inventory(notebook):
     return data["notebook_id"], result["pages"], result["images"]
 
 
+def diagnostic(notebook, text):
+    """Bound remote diagnostics and remove credentials and terminal controls."""
+    if notebook.API_TOKEN:
+        text = text.replace(notebook.API_TOKEN, "<redacted>")
+    return "".join(char if char.isprintable() else " " for char in text)[:2048]
+
+
 def _route_conflicts(notebook, entries, progress=None):
     conflicts = {}
     report(progress, "routes", 0, len(entries))
@@ -233,7 +250,11 @@ def _route_conflicts(notebook, entries, progress=None):
         for conflict in result["conflicts"]:
             if not isinstance(conflict, dict) or conflict.get("name") not in names or not isinstance(conflict.get("detail"), str):
                 raise ValueError("Invalid route conflict diagnostic.")
-            conflicts[conflict["name"] + ".html"] = "Remote route or alias collision; review the route preview."
+            detail = diagnostic(notebook, conflict["detail"])
+            claim = next(claim for claim in claims if claim["name"] == conflict["name"])
+            if "Invalid publication route segment" in detail and any("_" in value for value in (claim["name"], *claim["aliases"])):
+                detail += " The server rejects underscore routes; update the deployed server before publishing. Clearing notes or receipts cannot change its route support."
+            conflicts[conflict["name"] + ".html"] = detail
         if result["valid"] != (not result["conflicts"]):
             raise ValueError("Inconsistent read-only route preview.")
         report(progress, "routes", min(start + 200, len(entries)), len(entries))
@@ -267,7 +288,8 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
     notes, images = notebook._publication_preflight(include_images=True, directory=directory)
     report(progress, "validated", len(notes), len(notes))
     report(progress, "capabilities")
-    if not negotiate(notebook, mode):
+    capabilities = negotiate(notebook, mode)
+    if not capabilities:
         if directory is not None:
             raise ValueError("Directory-scoped publication requires checked publishing; legacy fallback is unavailable.")
         report(progress, "legacy")
@@ -283,6 +305,10 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
     server_id, remote, remote_images = read_inventory(notebook)
     report(progress, "inventory-ready", len(remote), len(remote))
     conflicts = _route_conflicts(notebook, entries, progress)
+    if capabilities.get("route_segments") == "ascii-hyphen-1":
+        for entry in entries:
+            if any("_" in value for value in (entry["route"], *entry["aliases"])):
+                conflicts[entry["route"][1:] + ".html"] = "The server does not support underscore routes; update the deployed server before publishing."
     pages = []
     local_names = set()
     report(progress, "rendering", 0, len(notes))

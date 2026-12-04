@@ -48,6 +48,7 @@ def register(app, services, overrides):
     publication = TypeAdapter(publish_api.PublicationInput)
     claims = TypeAdapter(Annotated[list[publish_api.RouteClaim], Field(max_length=200)])
     checked = TypeAdapter(publishing_api.CheckedPublication)
+    move_input = TypeAdapter(publishing_api.MovePublication)
     async def load_authentication(request):
         return await authentication(request, overrides)
     app.provide(Authentication, load_authentication)
@@ -103,6 +104,15 @@ def register(app, services, overrides):
     @app.route('/api/publishing/inventory', authorize=access())
     async def inventory(request):
         return response_for(await publishing_api.inventory(context(request)))
+
+    @app.route('/api/publishing/catalog', authorize=access())
+    async def catalog_inventory(request):
+        return response_for(await publishing_api.catalog_inventory(context(request)))
+
+    @app.route('/api/publishing/move', methods=('POST',), authorize=access(JSONBody))
+    async def move(request):
+        data = await model_input(request, move_input)
+        return response_for(await publishing_api.move(context(request), data))
 
     @app.route('/api/publishing/publication', methods=('PUT',), authorize=access(JSONBody))
     async def publish(request):

@@ -422,3 +422,42 @@ def test_cache_does_not_validate_routes_for_hidden_private_targets(local, remote
     (root / "研究.md").write_text("Private")
     local.PUB_LNK_ONLY = True
     assert "href=" not in local.prepare_publication().pages[0].content
+
+
+def test_route_diagnostics_preserve_reason_redact_credentials_and_remove_controls(local, remote):
+    local.API_TOKEN = 'private-test-token'
+    remote.routes = {'valid': False, 'conflicts': [{'name': 'note', 'detail': 'Owned by /old\n\x1b[31m private-test-token'}]}
+    page = local.prepare_publication().pages[0]
+    assert 'Owned by /old' in page.detail and '<redacted>' in page.detail
+    assert 'private-test-token' not in page.detail and '\x1b' not in page.detail and '\n' not in page.detail
+
+
+def test_conflict_pagination_reaches_beyond_first_two_hundred(local, remote):
+    from dataclasses import replace
+    page = local.prepare_publication().pages[0]
+    plan = local.prepare_publication()
+    pages = tuple(replace(page, name=f'page-{i}.html', action='create') for i in range(205)) + tuple(
+        replace(page, name=f'blocked-{i}.html', action='conflict', detail='Owned by /old') for i in range(203))
+    plan = replace(plan, pages=pages)
+    first = plan.preview(conflicts_only=True)
+    last = plan.preview(conflicts_only=True, offset=200)
+    assert first['conflict_count'] == 203 and first['page_actions'] == {'create': 205, 'conflict': 203}
+    assert len(first['pages']) == 200 and first['truncated']
+    assert len(last['pages']) == 3 and not last['truncated']
+    assert last['pages'][-1]['name'] == 'blocked-202.html'
+
+
+def test_old_server_underscore_rejection_explains_required_server_update(local, remote):
+    root = Path(local.NOTE_PATH)
+    (root / 'note.md').rename(root / '_note.md')
+    remote.routes = {'valid': False, 'conflicts': [{'name': '_note', 'detail': 'Invalid publication route segment; use lowercase ASCII letters, digits, and hyphens.'}]}
+    page = local.prepare_publication().pages[0]
+    assert page.action == 'conflict' and 'update the deployed server' in page.detail
+    assert 'Invalid publication route segment' in page.detail
+
+
+def test_explicit_route_capability_cannot_be_overridden_by_valid_preview(local, remote):
+    root = Path(local.NOTE_PATH)
+    (root / 'note.md').rename(root / '_note.md')
+    remote.capabilities['route_segments'] = 'ascii-hyphen-1'
+    assert local.prepare_publication().pages[0].action == 'conflict'

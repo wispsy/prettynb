@@ -64,10 +64,10 @@ class NotebookStore(PublicationStore):
             raise HTTPException(404, 'Publication not found.')
         return note
 
-    async def _claim(self, name, aliases=(), previous_name=None):
+    async def _claim(self, name, aliases=(), previous_name=None, **kwargs):
         for candidate in (name, *(alias.removeprefix('/') for alias in aliases), *((previous_name,) if previous_name else ())):
             await self.check_name(candidate)
-        return await super()._claim(name, aliases, previous_name)
+        return await super()._claim(name, aliases, previous_name, **kwargs)
 
     async def inventory(self, *, detailed=False):
         entries = await super().inventory(detailed=True)
@@ -75,6 +75,9 @@ class NotebookStore(PublicationStore):
         if detailed:
             return selected
         return [{key: entry[key] for key in ('pub_name', 'mod_date')} for entry in selected]
+
+    async def catalog_inventory(self):
+        return [entry for entry in await super().catalog_inventory() if entry["notebook_id"] == self.notebook_id]
 
     async def delete(self, name, **kwargs):
         await self.check_name(name)
