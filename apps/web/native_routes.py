@@ -7,7 +7,6 @@ from enforce_type import Length, Max, Min, compile_type
 
 from expose_api import JSONResponse, Response
 from expose_api import HTTPException
-from pydantic import TypeAdapter
 
 from prettynb_web.api import auth_api, forms as inbox, layout_api, notebooks, operation_logs, permissions, site_api
 from prettynb_web.api.search_api import SearchField
@@ -88,10 +87,10 @@ APPEARANCE_FORM = compile_type(AppearanceForm, coerce=True)
 
 
 def register(app, services):
-    adapters = {schema: TypeAdapter(schema) for schema in (auth_api.UserInput, auth_api.PasswordInput,
+    adapters = {schema: compile_type(schema) for schema in (auth_api.UserInput, auth_api.PasswordInput,
         permissions.RoleInput, permissions.GrantInput, permissions.CredentialInput,
         notebooks.NotebookInput, layout_api.PRETTYNBWebLayout)}
-    integer = TypeAdapter(int)
+    integer = compile_type(int, coerce=True)
 
     def context(request):
         return ApplicationRequest(request, services)

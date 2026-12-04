@@ -5,10 +5,11 @@ import asyncio
 import json
 import re
 from html import escape
-from typing import Literal
+from dataclasses import asdict, dataclass, field
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, field_validator
+from enforce_type import Length, compile_type
 from prettynb_web.web_config import SETTINGS_PATH
 from prettynb.appearance import validate_appearance
 
@@ -18,39 +19,30 @@ WEB_SETTINGS_PATH = SETTINGS_PATH
 STYLE_NAME = re.compile(r"[A-Za-z0-9_-]+\Z")
 
 
-class PRETTYNBWebLayout(BaseModel):
+@dataclass(frozen=True, slots=True)
+class PRETTYNBWebLayout:
     """Validated owner-controlled presentation settings."""
 
-    NAV_BRAND: str = Field(max_length=10_000)
+    NAV_BRAND: Annotated[str, Length(max=10_000)]
     NAV_PAGES: dict[str, str | list[dict[str, str]]]
-    FOOTER: str = Field(max_length=50_000)
-    TITLE: str = Field(max_length=500)
-
-    APPEARANCE: dict = Field(default_factory=dict)
-
-    @field_validator("APPEARANCE")
-    @classmethod
-    def valid_appearance(cls, value):
-        return validate_appearance(value)
-
+    FOOTER: Annotated[str, Length(max=50_000)]
+    TITLE: Annotated[str, Length(max=500)]
     darkmode: bool
-    hljs_light: str = Field(max_length=100)
-    hljs_dark: str = Field(max_length=100)
+    hljs_light: Annotated[str, Length(max=100)]
+    hljs_dark: Annotated[str, Length(max=100)]
     merm_light: Literal["default", "dark", "forest", "neutral", "base"]
     merm_dark: Literal["default", "dark", "forest", "neutral", "base"]
+    APPEARANCE: dict[str, str | bool | int | None] = field(default_factory=dict)
 
-    @field_validator("hljs_light", "hljs_dark")
-    @classmethod
-    def valid_style_name(cls, value: str) -> str:
-        if not STYLE_NAME.fullmatch(value):
-            raise ValueError(
-                "Highlight style names may contain letters, numbers, _ and -"
-            )
-        return value
+    def __post_init__(self):
+        object.__setattr__(self, "APPEARANCE", validate_appearance(self.APPEARANCE))
+        for style in (self.hljs_light, self.hljs_dark):
+            if not STYLE_NAME.fullmatch(style):
+                raise ValueError("Highlight style names may contain letters, numbers, _ and -")
+        self.valid_navigation(self.NAV_PAGES)
 
-    @field_validator("NAV_PAGES")
-    @classmethod
-    def valid_navigation(cls, pages: dict[str, str | list[dict[str, str]]]):
+    @staticmethod
+    def valid_navigation(pages):
         if len(pages) > 100:
             raise ValueError("Navigation may contain at most 100 top-level entries")
 
@@ -85,6 +77,9 @@ class PRETTYNBWebLayout(BaseModel):
         return pages
 
 
+LAYOUT = compile_type(PRETTYNBWebLayout)
+
+
 async def render_nav(pages: dict, prefix=""):
     """Render escaped links and native, keyboard-operable dropdowns."""
     def link(label, url):
@@ -111,8 +106,7 @@ async def render_nav(pages: dict, prefix=""):
 async def get_layout_content(prefix=""):
     """Read, validate, and prepare presentation settings for rendering."""
     content = await asyncio.to_thread(WEB_SETTINGS_PATH.read_text, encoding="utf-8")
-    settings = PRETTYNBWebLayout.model_validate_json(content).model_dump()
-    settings["APPEARANCE"] = validate_appearance(settings["APPEARANCE"])
+    settings = asdict(LAYOUT.load(json.loads(content)))
     settings["NAV_PAGES"] = await render_nav(settings["NAV_PAGES"], prefix)
 
     return settings
@@ -152,7 +146,7 @@ async def update_layout(
 async def layout_post(lout_in: PRETTYNBWebLayout, request: Request):
     """Post Layout"""
     try:
-        request.app.state.assets.validate_layout(lout_in.model_dump())
+        request.app.state.assets.validate_layout(asdict(lout_in))
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     nb = lout_in.NAV_BRAND

@@ -4,7 +4,10 @@ from prettynb_web.native_requests import ApplicationRequest as Request
 import datetime
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from dataclasses import asdict, dataclass, field
+from typing import Annotated
+
+from enforce_type import Length
 from prettynb_web.web_config import IMAGES_PATH, PAGES_PATH
 
 from .atomic_io import atomic_write_bytes
@@ -31,19 +34,23 @@ IMAGE_SIGNATURES = {
     ),
 }
 
-class Publishment(BaseModel):
-    name: str = Field(max_length=499)
-    content: str = Field(max_length=MAX_PUBLICATION_CHARS)
+@dataclass(frozen=True, slots=True)
+class Publishment:
+    name: Annotated[str, Length(max=499)]
+    content: Annotated[str, Length(max=MAX_PUBLICATION_CHARS)]
 
 
-class RouteClaim(BaseModel):
-    name: str = Field(max_length=499)
-    aliases: list[str] = Field(default_factory=list, max_length=100)
-    previous_name: str | None = Field(default=None, max_length=499)
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RouteClaim:
+    name: Annotated[str, Length(max=499)]
+    aliases: Annotated[list[str], Length(max=100)] = field(default_factory=list)
+    previous_name: Annotated[str, Length(max=499)] | None = None
 
 
-class PublicationInput(Publishment, RouteClaim):
-    title: str | None = Field(default=None, max_length=500)
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationInput(RouteClaim):
+    content: Annotated[str, Length(max=MAX_PUBLICATION_CHARS)]
+    title: Annotated[str, Length(max=500)] | None = None
 
 
 def publication_path(name: str) -> Path:
@@ -88,7 +95,7 @@ async def publishment_post(pub_submittal: PublicationInput, request: Request):
 
 
 async def routes_preview(request: Request, claims: list[RouteClaim]):
-    return await (await publication_store(request)).preview_routes([claim.model_dump() for claim in claims])
+    return await (await publication_store(request)).preview_routes([asdict(claim) for claim in claims])
 
 
 def image_path(filename: str | None, directory=None) -> Path:

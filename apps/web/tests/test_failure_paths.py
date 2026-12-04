@@ -27,7 +27,8 @@ def test_blank_account_names_and_unsupported_login_passwords_fail_closed(client,
 
 
 def test_account_removed_after_authentication_cannot_reset_password(client, root_user):
-    cached = auth_api.User_Pydantic.model_validate(root_user)
+    from prettynb_web.api.permissions import Principal
+    cached = Principal(**root_user, role="owner")
     async def deleted_after_authentication():
         await auth_api.User.filter(id=cached.id).delete()
         return cached

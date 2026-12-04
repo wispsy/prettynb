@@ -10,9 +10,11 @@ from os import getenv
 
 import jwt
 from passlib.hash import bcrypt
-from pydantic import BaseModel, Field, field_validator
+from dataclasses import dataclass
+from typing import Annotated
+
+from enforce_type import Length
 from tortoise import connections, fields
-from tortoise.contrib.pydantic import pydantic_model_creator
 from tortoise.models import Model
 from tortoise.transactions import in_transaction
 
@@ -47,34 +49,29 @@ class User(Model):
         return bcrypt.verify(password, self.password_hash)
 
 
-class PasswordInput(BaseModel):
-    password_hash: str = Field(min_length=MIN_PASSWORD_CHARACTERS, max_length=128)
+@dataclass(frozen=True, slots=True)
+class PasswordInput:
+    password_hash: Annotated[str, Length(min=MIN_PASSWORD_CHARACTERS, max=128)]
 
-    @field_validator("password_hash")
-    @classmethod
-    def supported_bcrypt_length(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
+    def __post_init__(self):
+        if not _password_supported(self.password_hash):
             raise ValueError("Password may contain at most 72 UTF-8 bytes")
-        return value
 
 
+@dataclass(frozen=True, slots=True)
 class UserInput(PasswordInput):
-    username: str = Field(min_length=1, max_length=50)
+    username: Annotated[str, Length(min=1, max=50)]
 
-    @field_validator("username")
-    @classmethod
-    def nonblank_username(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
+    def __post_init__(self):
+        PasswordInput.__post_init__(self)
+        username = self.username.strip()
+        if not username:
             raise ValueError("Username cannot be blank")
-        return value
+        object.__setattr__(self, "username", username)
 
 
-User_Pydantic = pydantic_model_creator(
-    User,
-    name="User",
-    exclude=("password_hash", "tok_uuid"),
-)
+def public_user(user):
+    return {"id": user.id, "username": user.username}
 
 
 async def get_optional_user(
@@ -114,7 +111,7 @@ def _require_bootstrap_token(request: Request) -> None:
         )
 
 
-async def _save_user(user: UserInput, *, role='reader') -> User_Pydantic:
+async def _save_user(user: UserInput, *, role='reader'):
     user_obj = User(
         username=user.username,
         password_hash=bcrypt.hash(user.password_hash),
@@ -124,13 +121,13 @@ async def _save_user(user: UserInput, *, role='reader') -> User_Pydantic:
         await connection.execute_query('INSERT INTO prettynb_roles VALUES (?,?)', [user_obj.id, role])
         if role == 'owner':
             await connection.execute_query("UPDATE prettynb_notebooks SET owner_id=? WHERE slot='default' AND owner_id IS NULL", [user_obj.id])
-    return await User_Pydantic.from_tortoise_orm(user_obj)
+    return public_user(user_obj)
 
 
 async def create_user(
     user: UserInput,
     request: Request,
-    curr_user: User_Pydantic | None,
+    curr_user,
 ):
     """Allow one secret-authorized owner claim, then owner-created accounts."""
     if curr_user is None:
@@ -243,13 +240,13 @@ async def get_current_user(token: str):
     return await principal_for(user)
 
 
-async def get_user(user: User_Pydantic):
+async def get_user(user):
     return {"id": user.id, "username": user.username}
 
 
 async def reset_password(
     password: PasswordInput,
-    user: User_Pydantic,
+    user,
 ):
     from .permissions import authorize
     orm_user = await User.get_or_none(id=user.id)
@@ -260,8 +257,8 @@ async def reset_password(
     orm_user.password_hash = bcrypt.hash(password.password_hash)
     orm_user.tok_uuid = secrets.token_urlsafe(32)
     await orm_user.save(update_fields=["password_hash", "tok_uuid"])
-    return await User_Pydantic.from_tortoise_orm(orm_user)
+    return public_user(orm_user)
 
 
-async def api_index(user: User_Pydantic):
+async def api_index(user):
     return {"authenticated": True, "username": user.username}
