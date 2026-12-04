@@ -12,7 +12,6 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
     "prettynb>=0.15,<0.16",
-    "aiofiles==25.1.0",
     "backpack-store==0.2.0",
     "bcrypt==3.2.0",
     "expose-api==0.2.0",

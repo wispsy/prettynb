@@ -1,6 +1,5 @@
 -c requirements.txt
 
-aiofiles
 aiosqlite
 bcrypt
 coverage==7.16.1
