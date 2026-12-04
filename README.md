@@ -31,10 +31,11 @@ configuration names and transition distributions are removed. Read the
 [package migration guide](docs/package-migration.md) before switching an existing
 installation or preparing a new web deployment.
 
-The `apps/web` publisher supports one Gunicorn instance with up to four coordinated
-workers, one local SQLite database, explicitly owned public notebooks and a TLS
-reverse proxy. The web application is run from a checkout and is separate from
-the core wheel. Read the [deployment contract](docs/web.md) before exposing it.
+Install the publisher with `pip install prettynb-web` or
+`pip install 'prettynb[web]'`. Both select the same web wheel. Its supported
+profile uses up to four coordinated workers, one local SQLite database,
+explicitly owned public notebooks and a TLS reverse proxy. Read the
+[deployment contract](docs/web.md) before exposing it.
 The experimental macOS URL handlers remain unsupported.
 
 Typed properties and read-only [queries](docs/metadata.md) project current note

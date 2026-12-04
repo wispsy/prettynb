@@ -1,7 +1,7 @@
 from datetime import datetime
 
 import pytest
-from api import publish_api, catalog
+from prettynb_web.api import publish_api, catalog
 
 
 def test_publication_create_list_and_delete_lifecycle(

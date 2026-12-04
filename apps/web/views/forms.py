@@ -1,15 +1,15 @@
 """Validate browser forms and store them in the local inbox."""
 
 from expose_api import RedirectResponse
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 import re
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from api.forms import save_submission
-from views import home
+from prettynb_web.api.forms import save_submission
+from prettynb_web.views import home
 
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")

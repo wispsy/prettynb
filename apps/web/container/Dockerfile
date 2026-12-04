@@ -13,6 +13,7 @@ COPY docs/prettynb.md /app/docs/prettynb.md
 COPY src /app/src
 RUN python -m pip install --no-deps --no-build-isolation . && python -m pip check
 
+COPY apps/web/pyproject.toml apps/web/MANIFEST.in apps/web/README.md apps/web/LICENSE apps/web/__init__.py apps/web/launch.py /app/web/
 COPY apps/web/api /app/web/api
 COPY apps/web/views /app/web/views
 COPY apps/web/templates/shared /app/web/templates/shared
@@ -20,7 +21,9 @@ COPY apps/web/templates/home /app/web/templates/home
 COPY apps/web/static /app/web/static
 COPY apps/web/main.py apps/web/expose_web.py apps/web/native_requests.py apps/web/native_publishing.py apps/web/native_routes.py apps/web/native_assets.py apps/web/web_errors.py apps/web/web_templates.py apps/web/web_routing.py apps/web/web_hosts.py apps/web/web_reference.py apps/web/openapi.json apps/web/assets.py apps/web/web_config.py apps/web/install_assets.py apps/web/web-settings.json /app/web/
 COPY apps/web/container/start.py apps/web/container/healthcheck.py /app/web/container/
-RUN cd /app/web && python install_assets.py --check
+RUN python -m pip install --no-deps --no-build-isolation /app/web \
+    && python -m pip check \
+    && python -m prettynb_web.install_assets --check
 
 ARG PRETTYNB_REVISION
 RUN python -c 'import os,re; revision=os.environ["PRETTYNB_REVISION"]; assert re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision); open("/app/revision", "w").write(revision+"\n")'

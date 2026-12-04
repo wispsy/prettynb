@@ -2,7 +2,7 @@ import asyncio
 import os
 
 import pytest
-from api.process_lock import ProcessLock
+from prettynb_web.api.process_lock import ProcessLock
 
 
 def test_independent_coordinators_serialize_and_cancellation_releases_waiter(tmp_path):

@@ -13,7 +13,7 @@ from expose_api import JSONResponse, MultipartLimits, Response, UploadFile
 from expose_api import HTTPException
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from web_errors import InputErrors
+from prettynb_web.web_errors import InputErrors
 
 MISSING = object()
 BODY_LIMIT = 16 * 1024 * 1024
@@ -109,7 +109,7 @@ class Authentication:
 
 
 async def authentication(request, overrides):
-    from api import auth_api
+    from prettynb_web.api import auth_api
     override = overrides.get(auth_api.get_current_user)
     if override is not None:
         user = override()

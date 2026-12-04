@@ -94,7 +94,7 @@ def test_competing_moves_have_one_winner_and_one_stale_token(client, auth_header
 
 
 def test_failed_revision_rolls_back_route_visibility_and_state_token(client, auth_headers, monkeypatch):
-    from api.catalog import PublicationStore
+    from prettynb_web.api.catalog import PublicationStore
     put(client, auth_headers)
     before = states(client, auth_headers)
     original = PublicationStore._revision

@@ -119,7 +119,7 @@ def test_remote_delete_labels_are_red_only_on_color_terminals(monkeypatch, capsy
 
 
 def test_catalog_recovery_requires_explicit_server_capabilities(published, monkeypatch):
-    from api import publishing_api
+    from prettynb_web.api import publishing_api
     async def old_capabilities():
         return {'protocol': 'revision-1', 'content_hashes': True, 'checked_publications': True,
                 'checked_images': True, 'single_notebook': True}
@@ -160,7 +160,7 @@ def test_checked_route_release_preserves_history_and_allows_reclaim(published, c
     {'notebook_id': '00000000-0000-0000-0000-000000000000'},
 ])
 def test_invalid_catalog_states_cannot_authorize_moves(published, monkeypatch, change):
-    from api import publishing_api
+    from prettynb_web.api import publishing_api
     original = publishing_api.catalog_inventory
     async def altered(request):
         result = await original(request)

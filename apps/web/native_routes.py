@@ -6,12 +6,12 @@ from expose_api import JSONResponse, Response
 from expose_api import HTTPException
 from pydantic import BaseModel, Field, TypeAdapter
 
-from api import auth_api, forms as inbox, layout_api, notebooks, operation_logs, permissions, site_api
-from api.search_api import SearchField
-from native_requests import (ApplicationRequest, Authentication, JSONBody, ResponseMetadata, UploadBody,
+from prettynb_web.api import auth_api, forms as inbox, layout_api, notebooks, operation_logs, permissions, site_api
+from prettynb_web.api.search_api import SearchField
+from prettynb_web.native_requests import (ApplicationRequest, Authentication, JSONBody, ResponseMetadata, UploadBody,
     file_input, form_input, model_input, query_input, raise_inputs, response_for, validated)
-from native_assets import register as register_assets, StaticResponse
-from views import forms, home, navigation, search
+from prettynb_web.native_assets import register as register_assets, StaticResponse
+from prettynb_web.views import forms, home, navigation, search
 
 
 class TokenForm(BaseModel):

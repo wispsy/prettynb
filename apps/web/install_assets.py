@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from urllib.request import urlopen
 
-from assets import AssetResolver
+from prettynb_web.assets import AssetResolver
 
 
 def install(root):

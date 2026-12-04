@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from prettynb._internal import http
-from api import schema
+from prettynb_web.api import schema
 
 WEB_ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +25,7 @@ def server(tmp_path):
         listener.bind(('127.0.0.1', 0))
         port = listener.getsockname()[1]
     # Test-only middleware identifies the worker that served each response.
-    (tmp_path / 'worker_fixture.py').write_text('''from main import api as application
+    (tmp_path / 'worker_fixture.py').write_text('''from prettynb_web.main import api as application
 import os
 async def api(scope, receive, send):
     async def identify(event):

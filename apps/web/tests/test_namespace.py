@@ -1,6 +1,6 @@
 """Namespace boundaries reject legacy application configuration and headers."""
 
-import web_config
+from prettynb_web import web_config
 
 
 def test_legacy_host_variable_does_not_configure_web(monkeypatch):

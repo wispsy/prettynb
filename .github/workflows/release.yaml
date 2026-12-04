@@ -77,9 +77,11 @@ jobs:
         run: |
           python -m build --outdir dist/prettynb
           python scripts/check_release_distributions.py
+          python -m build --outdir dist/prettynb-web apps/web
+          python scripts/check_web_distribution.py
 
       - name: Check distribution metadata
-        run: python -m twine check --strict dist/prettynb/*
+        run: python -m twine check --strict dist/prettynb/* dist/prettynb-web/*
 
       - name: Test installed wheel
         shell: bash
@@ -91,7 +93,7 @@ jobs:
           "$test_venv/bin/python" -m pip install --upgrade pip
           "$test_venv/bin/python" -m pip install dist/prettynb/*.whl
           "$test_venv/bin/python" -m pip check
-          "$test_venv/bin/python" -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('markdown', 'click', 'fastapi'))"
+          "$test_venv/bin/python" -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('markdown', 'click', 'fastapi', 'prettynb_web'))"
           "$test_venv/bin/python" -c "import prettynb; assert prettynb.Notebook.__module__ == 'prettynb.models.notebook'"
           "$test_venv/bin/prettynb" --help
           "$test_venv/bin/prettynb" deploy plan --domain notes.example.com \
@@ -106,11 +108,42 @@ jobs:
             "$test_venv/bin/python" -c \
             'from prettynb import Notebook; nb = Notebook(); assert "example" in nb.notes'
 
-      - name: Store distributions
+      - name: Test installed web wheel through both install paths
+        shell: bash
+        run: |
+          shopt -s nullglob
+          core=( "$PWD"/dist/prettynb/*.whl )
+          web=( "$PWD"/dist/prettynb-web/*.whl )
+          test "${#core[@]}" = 1
+          test "${#web[@]}" = 1
+          for choice in direct extra; do
+            environment="$RUNNER_TEMP/prettynb-web-$choice"
+            python -m venv "$environment"
+            if [[ "$choice" == direct ]]; then
+              requirement="${web[0]}"
+            else
+              requirement="prettynb[web] @ file://${core[0]}"
+            fi
+            "$environment/bin/python" -m pip install --find-links dist/prettynb --find-links dist/prettynb-web "$requirement"
+            "$environment/bin/python" -m pip check
+            "$environment/bin/prettynb-web" --help
+            "$environment/bin/python" -m prettynb_web.install_assets --check
+            (cd "$RUNNER_TEMP" && "$environment/bin/python" "$GITHUB_WORKSPACE/scripts/check_web_runtime.py")
+          done
+
+      - name: Store core distributions
         uses: actions/upload-artifact@v5
         with:
           name: python-package-distributions
           path: dist/prettynb/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Store web distributions
+        uses: actions/upload-artifact@v5
+        with:
+          name: web-package-distributions
+          path: dist/prettynb-web/
           if-no-files-found: error
           retention-days: 7
 
@@ -134,4 +167,26 @@ jobs:
           path: dist/
 
       - name: Publish distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-web:
+    name: Publish Pretty Notebook Web to PyPI
+    needs: publish
+    runs-on: ubuntu-latest
+
+    environment:
+      name: pypi-web
+      url: https://pypi.org/project/prettynb-web/
+
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download web distributions
+        uses: actions/download-artifact@v6
+        with:
+          name: web-package-distributions
+          path: dist/
+
+      - name: Publish web distributions to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

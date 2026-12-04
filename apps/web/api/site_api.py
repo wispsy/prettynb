@@ -1,7 +1,7 @@
 """Owner-managed site identity with durable, content-versioned favicons."""
 
 from expose_api import HTTPException, Response, UploadFile
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 import asyncio
 import hashlib

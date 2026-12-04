@@ -4,21 +4,21 @@ from contextlib import asynccontextmanager
 import logging
 from tortoise import Tortoise
 
-from api import catalog, layout_api, public_index, schema
-from web_errors import InputErrors
-from web_routing import MethodPolicy, WebApplication
-from web_hosts import TrustedHosts
-from web_reference import register as reference_routes
+from prettynb_web.api import catalog, layout_api, public_index, schema
+from prettynb_web.web_errors import InputErrors
+from prettynb_web.web_routing import MethodPolicy, WebApplication
+from prettynb_web.web_hosts import TrustedHosts
+from prettynb_web.web_reference import register as reference_routes
 
 from expose_api import HTTPException, JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
-from api.health import health_status
-from api.search_api import SearchField, results
-from native_requests import ApplicationRequest, json_value
-from native_publishing import PublishingAudit, register
-import native_routes
+from prettynb_web.api.health import health_status
+from prettynb_web.api.search_api import SearchField, results
+from prettynb_web.native_requests import ApplicationRequest, json_value
+from prettynb_web.native_publishing import PublishingAudit, register
+from prettynb_web import native_routes
 
 
 class SearchQuery(BaseModel):
@@ -76,7 +76,7 @@ class ExposedApplication:
             try:
                 try:
                     self.state._tortoise_context = await Tortoise.init(db_url=db_url,
-                        modules={'models': ['api.auth_api', 'api.forms']}, use_tz=True,
+                        modules={'models': ['prettynb_web.api.auth_api', 'prettynb_web.api.forms']}, use_tz=True,
                         timezone='UTC', _enable_global_fallback=True)
                     initialized = True
                     async with self.state.storage_lock:

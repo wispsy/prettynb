@@ -6,10 +6,10 @@ import zlib
 from stat import S_IMODE
 
 import pytest
-from api import atomic_io, site_api
-from api.png import PNG_SIGNATURE, validate_png
+from prettynb_web.api import atomic_io, site_api
+from prettynb_web.api.png import PNG_SIGNATURE, validate_png
 from starlette.testclient import TestClient
-from main import create_app
+from prettynb_web.main import create_app
 
 
 def chunk(kind, data=b""):

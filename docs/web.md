@@ -7,9 +7,11 @@
 > a single-worker deployment.
 
 The Expose API application publishes HTML and images produced by `prettynb`, serves a
-small public site, and stores contact-form messages in a local inbox. The web
-application is deployed from the repository; it is not included in the `prettynb`
-wheel.
+small public site, and stores contact-form messages in a local inbox. The
+`prettynb-web` wheel supplies the application and resources. Either
+`python -m pip install prettynb-web` or `python -m pip install 'prettynb[web]'`
+installs the same web distribution. The generated deployment bundles still
+use a reviewed checkout and the pinned runtime requirements.
 
 ## Supported deployment profile
 
@@ -60,7 +62,7 @@ python3.14 -m venv .venv
   --requirement apps/web/requirements-storage-build.lock
 .venv/bin/python -m pip install --require-hashes --no-build-isolation \
   --requirement apps/web/requirements-storage.lock
-.venv/bin/python -m pip install --editable . --no-deps
+.venv/bin/python -m pip install --editable . --editable apps/web --no-deps
 .venv/bin/python -m pip check
 ```
 
@@ -120,16 +122,12 @@ changing it invalidates every bearer token.
 
 ## Start the supported process
 
-Run from `apps/web` with a restrictive umask:
+Load the private deployment environment, including the absolute
+`PRETTYNB_DATA_DIR` path, then start the installed command:
 
 ```bash
-cd apps/web
 umask 077
-exec ../../.venv/bin/gunicorn main:api --no-control-socket \
-  --workers 4 \
-  --worker-class uvicorn_worker.UvicornWorker \
-  --bind 127.0.0.1:8000 \
-  --access-logfile -
+exec .venv/bin/prettynb-web --workers 4 --port 8000
 ```
 
 Do not expose port 8000 directly. Configure the reverse proxy to:
@@ -360,9 +358,9 @@ The integration suite requires a full checkout:
 
 ```bash
 cd apps/web
-python -m pip install --editable ../..
+python -m pip install --editable ../.. --editable .
 python -m pip install --requirement requirements-test.txt
-python -m coverage run --source=api,views,main -m pytest tests
+python -m coverage run --source=prettynb_web --omit="*/launch.py" -m pytest tests
 python -m coverage report --show-missing --fail-under=90
 ```
 

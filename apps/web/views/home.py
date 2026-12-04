@@ -1,20 +1,20 @@
 """Public pages, theme preference, and fixed routes."""
 
 from expose_api import HTTPException, RedirectResponse
-from native_requests import ApplicationRequest as Request
-from web_templates import Templates as Jinja2Templates
+from prettynb_web.native_requests import ApplicationRequest as Request
+from prettynb_web.web_templates import Templates as Jinja2Templates
 
 from pathlib import Path
 from prettynb.appearance import FONTS, THEME_FAMILIES, appearance_tokens, validate_appearance
 from typing import Literal
 from urllib.parse import urlsplit
 
-from api.layout_api import get_layout_content
-from api.publish_api import publication_path
-from api.public_navigation import snapshot_navigation
+from prettynb_web.api.layout_api import get_layout_content
+from prettynb_web.api.publish_api import publication_path
+from prettynb_web.api.public_navigation import snapshot_navigation
 from prettynb._internal.routes import RESERVED
 from prettynb._internal.icons import render_icon, replace_legacy_icons
-from api.site_api import favicon_url, read_favicon
+from prettynb_web.api.site_api import favicon_url, read_favicon
 
 WEB_ROOT = Path(__file__).resolve().parents[1]
 templates = Jinja2Templates(WEB_ROOT / "templates")

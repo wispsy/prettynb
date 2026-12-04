@@ -11,8 +11,8 @@ from expose_api import TestClient as AsyncClient
 from starlette.testclient import TestClient
 from tortoise import Tortoise
 
-from main import create_app
-from web_reference import CONTRACT
+from prettynb_web.main import create_app
+from prettynb_web.web_reference import CONTRACT
 
 
 def test_recorded_method_contract(client):
@@ -46,7 +46,7 @@ def test_openapi_operation_inventory_and_prefix(web_storage):
 
 
 def test_application_models_match_the_public_schema():
-    from api import auth_api, layout_api, notebooks, permissions, publish_api, publishing_api
+    from prettynb_web.api import auth_api, layout_api, notebooks, permissions, publish_api, publishing_api
     def annotations(schema):
         # The previous generator omitted null defaults; validation constraints
         # and required/nullable fields still compare without that annotation.
@@ -81,7 +81,7 @@ def test_native_lifetime_closes_orm_once(web_storage, monkeypatch):
 
 
 def test_startup_failure_closes_orm_and_preserves_local_diagnostic(web_storage, monkeypatch):
-    from api import schema
+    from prettynb_web.api import schema
     async def failed():
         raise RuntimeError('synthetic migration diagnostic')
     monkeypatch.setattr(schema, 'migrate', failed)

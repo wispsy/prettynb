@@ -1,7 +1,7 @@
 """Notebook-scoped operation events with bounded retention and redacted fields."""
 
 from expose_api import HTTPException
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 from datetime import UTC, datetime, timedelta
 import logging

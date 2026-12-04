@@ -5,7 +5,7 @@ from functools import partial
 import pytest
 from starlette.testclient import TestClient
 
-from main import create_app
+from prettynb_web.main import create_app
 
 
 def test_native_get_handlers_do_not_dispatch_the_baseline_router(web_storage, monkeypatch):

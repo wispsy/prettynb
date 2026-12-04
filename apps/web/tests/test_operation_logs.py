@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from starlette.testclient import TestClient
-from main import create_app
-from api import operation_logs, publish_api
+from prettynb_web.main import create_app
+from prettynb_web.api import operation_logs, publish_api
 from test_notebook_ownership import create, writer
 from test_permissions import sql
 

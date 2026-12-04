@@ -4,9 +4,9 @@ from threading import Barrier
 
 import jwt
 import pytest
-from api import auth_api
+from prettynb_web.api import auth_api
 from starlette.testclient import TestClient
-from main import create_app
+from prettynb_web.main import create_app
 
 
 def token_payload(token: str) -> dict:

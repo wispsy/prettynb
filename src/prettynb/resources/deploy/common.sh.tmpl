@@ -32,6 +32,7 @@ install_dependencies() {
         "$checkout/.venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$checkout/apps/web/requirements.lock"
         "$checkout/.venv/bin/python" -m pip uninstall -y prettynb
         "$checkout/.venv/bin/python" -m pip install --editable "$checkout" --no-deps --no-build-isolation
+        "$checkout/.venv/bin/python" -m pip install --editable "$checkout/apps/web" --no-deps --no-build-isolation
     )
 }
 check_site() {

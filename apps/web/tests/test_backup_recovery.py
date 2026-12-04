@@ -7,10 +7,10 @@ import pwd
 
 from starlette.testclient import TestClient
 
-from api import layout_api, publish_api
+from prettynb_web.api import layout_api, publish_api
 from test_notebook_ownership import writer, create
 from test_permissions import sql
-from main import create_app
+from prettynb_web.main import create_app
 from prettynb._internal import backups
 from prettynb._internal.deployment import DeploySpec, bundle
 

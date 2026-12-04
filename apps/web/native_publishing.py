@@ -6,8 +6,8 @@ from expose_api import HTTPRequest, JSONResponse
 from expose_api import HTTPException
 from pydantic import Field, TypeAdapter
 
-from api import operation_logs, permissions, publish_api, publishing_api
-from native_requests import (ApplicationRequest, Authentication, BODY_LIMIT, JSONBody,
+from prettynb_web.api import operation_logs, permissions, publish_api, publishing_api
+from prettynb_web.native_requests import (ApplicationRequest, Authentication, BODY_LIMIT, JSONBody,
     UploadBody, authentication, file_input, json_body, model_input, response_for, upload_body)
 
 class PublishingAudit:

@@ -2,7 +2,7 @@ import hashlib
 
 import pytest
 from starlette.testclient import TestClient
-from main import create_app
+from prettynb_web.main import create_app
 
 
 def publish(client, headers, name, body):

@@ -1,7 +1,7 @@
 """Literal anonymous search over current public publication revisions."""
 
 from expose_api import HTTPException
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 import asyncio
 from typing import Literal

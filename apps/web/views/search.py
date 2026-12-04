@@ -1,13 +1,13 @@
 """Escaped, server-rendered public notebook search."""
 
 from expose_api import HTTPException
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 from urllib.parse import urlencode
 
 
-from api.search_api import SearchField, results
-from api.public_index import normalize_tags
+from prettynb_web.api.search_api import SearchField, results
+from prettynb_web.api.public_index import normalize_tags
 from . import home
 
 

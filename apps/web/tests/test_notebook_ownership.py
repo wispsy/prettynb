@@ -6,8 +6,8 @@ from contextlib import closing
 from uuid import uuid4
 
 from starlette.testclient import TestClient
-from main import create_app
-from api import catalog, permissions, schema
+from prettynb_web.main import create_app
+from prettynb_web.api import catalog, permissions, schema
 from test_permissions import sql
 from test_publishing_client import publishing_transport
 

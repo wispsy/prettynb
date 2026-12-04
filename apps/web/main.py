@@ -1,11 +1,11 @@
 """Pretty Notebook's native HTTP factory and persistent storage layout."""
 
-import assets
-import web_config
-from api import layout_api, publish_api
-from api.atomic_io import create_text_once
-from api.process_lock import ProcessLock
-from expose_web import ExposedApplication
+from prettynb_web import assets
+from prettynb_web import web_config
+from prettynb_web.api import layout_api, publish_api
+from prettynb_web.api.atomic_io import create_text_once
+from prettynb_web.api.process_lock import ProcessLock
+from prettynb_web.expose_web import ExposedApplication
 from prettynb._internal.routes import validate_prefix
 from types import SimpleNamespace
 

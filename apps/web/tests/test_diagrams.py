@@ -1,7 +1,7 @@
 import hashlib
 
 import pytest
-from api import catalog
+from prettynb_web.api import catalog
 
 
 @pytest.fixture(autouse=True)

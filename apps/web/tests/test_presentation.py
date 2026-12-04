@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 import pytest
-from api.layout_api import render_nav
+from prettynb_web.api.layout_api import render_nav
 
 
 def test_native_navigation_escapes_labels_and_preserves_prefixes():
