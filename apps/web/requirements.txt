@@ -15,12 +15,12 @@ Jinja2==3.1.6
 MarkupSafe==3.0.3
 packaging==26.2
 parse-md==0.1.0
+parse-yaml==0.2.1
 passlib==1.7.4
 pycparser==3.0
 PyJWT==2.15.1
 pypika-tortoise==0.6.5
 pytz==2026.2
-PyYAML==6.0.4
 requ==0.2.0
 serve-asgi==1.0.0
 serve-runner==1.0.0

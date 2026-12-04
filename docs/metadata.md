@@ -32,19 +32,19 @@ property strings remain strings in this release.
 Supported values are strings, decimal integers, finite decimal/exponent numbers,
 `true`/`false`, nulls, lists and mappings with nonempty string keys. Dates,
 leading-zero identifiers and YAML 1.1 words such as `on`/`yes` remain strings.
-Duplicate keys, unsupported tags, anchors, aliases and merge keys are rejected.
-This notebook-specific scalar policy does not alter other PyYAML consumers.
+Use quoted strings for values that need to stay text. Duplicate keys, explicit
+tags, anchors, aliases, merge keys and block scalars are rejected.
 
 The section must be the final section and contain exactly one fenced mapping.
 Malformed metadata raises `MetadataError` with its source path, original line and
 column. A missing section exposes an empty mapping. Unterminated fences and
 multiple Metadata sections are errors; headings inside code literals are ignored.
 
-The safe Python PyYAML loader enforces limits before construction: 65,536 YAML
+The Parse YAML decimal profile enforces these limits: 65,536 YAML
 characters, 4,096 nodes, depth 16, 8,192 characters per scalar, 256 keys per mapping
-and 256 characters per key. Decimal integers are bounded to 512 characters.
+and 256 characters per key. Decimal numbers are bounded to 512 characters.
 Generic Markdown parsing continues to use Parse MD and its existing limits.
-PyYAML 6.0.4–6.x is the required decoder; web/core locks include the same parser.
+The web and core locks select Parse YAML 0.2.1.
 
 This foundation reuses existing notebook/note identities and typed Markdown
 nodes. Persistent block identities, relationship types, citation/attachment

@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-import yaml
 from prettynb import Notebook, MetadataError
 from prettynb.metadata import read_metadata
 
@@ -31,7 +30,6 @@ def test_typed_properties_are_deeply_immutable_and_json_copy_is_owned():
 def test_dates_leading_zero_identifiers_and_yaml11_words_stay_strings():
     metadata = read_metadata(source('date: 2026-12-03\nidentifier: 0025\non: yes\noff: no\nclock: 12:30\nscientific: 1e3'))
     assert metadata.to_dict() == {'date': '2026-12-03', 'identifier': '0025', 'on': 'yes', 'off': 'no', 'clock': '12:30', 'scientific': 1000.0}
-    assert yaml.safe_load('on: yes') == {True: True}, 'Global YAML resolution must remain unchanged.'
 
 
 def test_notes_without_metadata_and_headings_inside_literals_have_empty_properties():
@@ -41,21 +39,23 @@ def test_notes_without_metadata_and_headings_inside_literals_have_empty_properti
 
 
 @pytest.mark.parametrize('body,reason', [
-    ('value: 1\nvalue: 2', 'Duplicate'),
-    ('nested: {value: 1, value: 2}', 'Duplicate'),
-    ('true: value', 'keys must'),
+    ('value: 1\nvalue: 2', 'duplicate'),
+    ('nested: {value: 1, value: 2}', 'duplicate'),
+    ('true: value', 'string mapping keys'),
     ('value: &anchor [1, 2]', 'anchors'),
     ('value: *missing', 'aliases'),
-    ('value: !!python/object/apply:os.system ["echo blocked"]', 'Unsupported'),
-    ('value: !!binary YWJj', 'Unsupported'),
-    ('value: !!timestamp 2026-12-03', 'Unsupported'),
-    ('value: !!float .inf', 'finite'),
+    ('value: !!python/object/apply:os.system ["echo blocked"]', 'unsupported'),
+    ('value: !!binary YWJj', 'unsupported'),
+    ('value: !!timestamp 2026-12-03', 'unsupported'),
+    ('value: !!float .inf', 'unsupported'),
     ('value: 1e999', 'finite'),
-    ('value: !!bool yes', 'true or false'),
-    ('value: !!int 012', 'decimal'),
+    ('value: !!bool yes', 'unsupported'),
+    ('value: !!int 012', 'unsupported'),
     ('[one, two]', 'mapping'),
+    ('value: |\n  line', 'block scalar'),
+    ('"": value', 'nonempty'),
     ('null', 'mapping'),
-    ('---\na: 1\n---\nb: 2', 'another document'),
+    ('---\na: 1\n---\nb: 2', 'document markers'),
 ])
 def test_invalid_or_unsafe_metadata_is_rejected_with_source_position(body, reason):
     with pytest.raises(MetadataError, match=reason) as caught:
