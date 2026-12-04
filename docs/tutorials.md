@@ -239,10 +239,8 @@ declared requirements and configuring private storage and signing settings from
 the deployment guide, verify the reviewed assets and start the four-worker server:
 
 ```bash
-cd apps/web
-python install_assets.py --check
-PRETTYNB_ASSET_MODE=local gunicorn main:api --no-control-socket --workers 4 \
-  --worker-class uvicorn_worker.UvicornWorker --bind 127.0.0.1:8000
+python -m prettynb_web.install_assets --check
+PRETTYNB_ASSET_MODE=local prettynb-web --workers 4 --port 8000
 ```
 
 Keep the production TLS proxy and Host allowlist from the deployment contract.

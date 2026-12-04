@@ -6,9 +6,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from assets import AssetResolver
+from prettynb_web.assets import AssetResolver
 from starlette.testclient import TestClient
-from main import create_app
+from prettynb_web.main import create_app
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
 
@@ -138,7 +138,7 @@ def test_invalid_mode_is_rejected():
 
 
 def test_deployment_installer_checks_without_network_and_verifies_download(tmp_path, monkeypatch):
-    import install_assets
+    from prettynb_web import install_assets
     root = copied_assets(tmp_path)
     entry = AssetResolver(root).entries["highlight-style-default"]
     path = root / entry["path"]

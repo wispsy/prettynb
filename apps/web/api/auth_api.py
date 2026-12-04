@@ -1,8 +1,8 @@
 """Bearer authentication and single-use owner bootstrap."""
 
-from native_requests import ResponseMetadata
+from prettynb_web.native_requests import ResponseMetadata
 from expose_api import HTTPException
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 import secrets
 from datetime import UTC, datetime, timedelta

@@ -1,11 +1,11 @@
 """Escaped public notebook and directory indexes under a fixed route."""
 
 from expose_api import HTTPException
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 
 
-from api.public_navigation import snapshot_navigation, validate_directory
+from prettynb_web.api.public_navigation import snapshot_navigation, validate_directory
 from . import home
 
 

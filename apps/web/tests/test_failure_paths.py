@@ -9,12 +9,12 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from api import auth_api
-from api.process_lock import ProcessLock
+from prettynb_web.api import auth_api
+from prettynb_web.api.process_lock import ProcessLock
 from starlette.testclient import TestClient
-from main import create_app
-import install_assets
-import web_config
+from prettynb_web.main import create_app
+from prettynb_web import install_assets
+from prettynb_web import web_config
 
 
 def test_blank_account_names_and_unsupported_login_passwords_fail_closed(client, bootstrap_headers):
@@ -52,7 +52,7 @@ def test_navigation_limits_reject_oversized_or_unsafe_groups(client, auth_header
 
 
 def test_stylesheet_storage_failure_preserves_previous_css(client, auth_headers, web_storage, monkeypatch):
-    from api import site_api
+    from prettynb_web.api import site_api
     target = web_storage.settings.parent / 'appearance.css'
     target.write_text('original CSS')
     async def failed(*args): raise OSError('synthetic storage failure')

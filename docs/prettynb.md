@@ -11,7 +11,7 @@ The distribution, Python package and executable share one name: `prettynb`.
 Python 3.14 or newer is required.
 
 ```sh
-python -m pip install prettynb==0.14.0
+python -m pip install prettynb==0.15.0
 prettynb --help
 ```
 
@@ -42,7 +42,8 @@ before switching existing installations.
 - [Web deployment](https://github.com/wispsy/prettynb/blob/v0.14.0/docs/web.md)
 - [Source and issue queue](https://github.com/wispsy/prettynb)
 
-The web publisher runs from a checkout and is separate from the core wheel.
+Install the separate web publisher with `pip install prettynb-web` or
+`pip install 'prettynb[web]'`.
 Its supported profile is one Gunicorn instance with 1–4 coordinated workers,
 one local SQLite database, trusted editors and a TLS reverse proxy. Hosted
 activation and the experimental macOS URL handlers remain separate from the

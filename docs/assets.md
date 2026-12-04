@@ -16,9 +16,9 @@ Set `PRETTYNB_ASSET_MODE` before starting the web process:
 - `cdn` explicitly selects the pinned CDN URLs with browser integrity checks.
   Local files that are present still undergo integrity validation.
 
-The repository includes the local files and notices. From `apps/web`, run
-`python install_assets.py --check` during deployment. If a deployment omits
-vendored files, `python install_assets.py --fetch` explicitly downloads missing
+The web wheel includes the local files and notices. Run
+`python -m prettynb_web.install_assets --check` during deployment. For an editable
+source installation with missing vendored files, `python -m prettynb_web.install_assets --fetch` explicitly downloads
 files and verifies them before atomic installation. Application startup and
 requests never download assets. Python deployment requires no Node tooling.
 Corrupt files must be restored from a verified checkout before startup.

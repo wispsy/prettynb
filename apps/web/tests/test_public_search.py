@@ -1,9 +1,9 @@
 from functools import partial
 
 import pytest
-from api import catalog, public_index
+from prettynb_web.api import catalog, public_index
 from starlette.testclient import TestClient
-from main import create_app
+from prettynb_web.main import create_app
 
 
 def publish(client, name, body, **kwargs):

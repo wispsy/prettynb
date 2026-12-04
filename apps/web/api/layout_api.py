@@ -1,6 +1,6 @@
 
 from expose_api import HTTPException
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 import json
 import re
 from html import escape
@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import aiofiles
 from pydantic import BaseModel, Field, field_validator
-from web_config import SETTINGS_PATH
+from prettynb_web.web_config import SETTINGS_PATH
 from prettynb.appearance import validate_appearance
 
 from .atomic_io import atomic_write_text

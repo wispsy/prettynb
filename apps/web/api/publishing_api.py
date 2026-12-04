@@ -1,7 +1,7 @@
 """Negotiated, content-addressed publishing with checked writes."""
 
 from expose_api import HTTPException, JSONResponse, UploadFile
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 import asyncio
 import hashlib

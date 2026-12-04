@@ -3,10 +3,10 @@ import sqlite3
 from contextlib import closing
 
 import pytest
-from api import layout_api
+from prettynb_web.api import layout_api
 from starlette.testclient import TestClient
-from main import create_app
-from views import forms
+from prettynb_web.main import create_app
+from prettynb_web.views import forms
 
 
 def test_layout_update_persists_complete_settings(

@@ -2,9 +2,9 @@ import json
 from functools import partial
 
 import pytest
-from api import catalog
+from prettynb_web.api import catalog
 from starlette.testclient import TestClient
-from main import create_app
+from prettynb_web.main import create_app
 from tortoise import connections
 
 

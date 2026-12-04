@@ -27,7 +27,7 @@ def command(environment, *, uid, state):
         raise ValueError('Use 1–4 workers and a port from 1024 to 65535.')
     if not environment.get('PRETTYNB_ALLOWED_HOSTS'):
         raise ValueError('Configure an explicit PRETTYNB_ALLOWED_HOSTS allowlist.')
-    return ['gunicorn', 'main:api', '--no-control-socket', '--workers', str(workers),
+    return ['gunicorn', 'prettynb_web.main:api', '--no-control-socket', '--workers', str(workers),
             '--worker-class', 'uvicorn_worker.UvicornWorker', '--bind', f'127.0.0.1:{port}',
             '--forwarded-allow-ips', '127.0.0.1', '--timeout', '30', '--graceful-timeout', '30',
             '--access-logfile', '-']

@@ -19,8 +19,7 @@ def check():
             PRETTYNB_BOOTSTRAP_TOKEN='synthetic-runtime-bootstrap-32-bytes', PRETTYNB_DATA_DIR=directory,
             PRETTYNB_DATABASE_URL='sqlite://' + str(Path(directory) / 'runtime.sqlite3'),
             PRETTYNB_ALLOWED_HOSTS='testserver,localhost', PRETTYNB_WEB_FRAMEWORK='expose-api', PRETTYNB_ASSET_MODE='local')
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'apps/web'))
-        from main import create_app
+        from prettynb_web.main import create_app
         from expose_api import TestClient
         async def exercise():
             app = create_app(root_path='/notes')

@@ -78,9 +78,11 @@ jobs:
         run: |
           python -m build --outdir dist/prettynb
           python scripts/check_release_distributions.py
+          python -m build --outdir dist/prettynb-web apps/web
+          python scripts/check_web_distribution.py
 
       - name: Check distribution metadata
-        run: python -m twine check --strict dist/prettynb/*
+        run: python -m twine check --strict dist/prettynb/* dist/prettynb-web/*
 
       - name: Test the installed wheel
         shell: bash
@@ -92,7 +94,7 @@ jobs:
           "$test_venv/bin/python" -m pip install --upgrade pip
           "$test_venv/bin/python" -m pip install dist/prettynb/*.whl
           "$test_venv/bin/python" -m pip check
-          "$test_venv/bin/python" -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('markdown', 'click', 'fastapi'))"
+          "$test_venv/bin/python" -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('markdown', 'click', 'fastapi', 'prettynb_web'))"
           "$test_venv/bin/python" -c "import prettynb; assert prettynb.Notebook.__module__ == 'prettynb.models.notebook'"
           "$test_venv/bin/prettynb" --help
           "$test_venv/bin/prettynb" deploy plan --domain notes.example.com \
@@ -138,7 +140,7 @@ jobs:
           python -m pip install --require-hashes --only-binary=:all: --requirement requirements.lock
           python -m pip install --require-hashes --only-binary=:all: --requirement requirements-storage-build.lock
           python -m pip install --require-hashes --no-build-isolation --requirement requirements-storage.lock
-          python -m pip install --editable ../.. --no-deps
+          python -m pip install --editable ../.. --editable . --no-deps
           python -m pip check
 
       - name: Verify production runtime without FastAPI or Starlette
@@ -156,11 +158,11 @@ jobs:
         run: python -m ruff check --select E9,F63,F7,F82,W605 api views main.py expose_web.py native_requests.py native_publishing.py native_routes.py native_assets.py web_errors.py web_templates.py web_routing.py web_hosts.py web_reference.py web_config.py assets.py install_assets.py tests
 
       - name: Verify reviewed local browser assets
-        run: python install_assets.py --check
+        run: python -m prettynb_web.install_assets --check
 
       - name: Run web integration tests
         run: |
-          python -m coverage run --branch --source=api,views,main,expose_web,native_requests,native_publishing,native_routes,native_assets,web_errors,web_templates,web_routing,web_hosts,web_reference,assets,install_assets,web_config -m pytest tests
+          python -m coverage run --branch --source=prettynb_web --omit="*/launch.py" -m pytest tests
           python -m coverage report --show-missing --fail-under=95
 
       - name: Set up JavaScript test runtime
@@ -180,7 +182,7 @@ jobs:
           PRETTYNB_DATA_DIR: ${{ runner.temp }}/prettynb-web-state
           PRETTYNB_ASSET_MODE: local
         run: |
-          gunicorn main:api --no-control-socket \
+          gunicorn prettynb_web.main:api --no-control-socket \
             --workers 4 \
             --worker-class uvicorn_worker.UvicornWorker \
             --bind 127.0.0.1:8765 &

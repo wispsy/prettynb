@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from prettynb._internal import http
-from api import publishing_api
+from prettynb_web.api import publishing_api
 from prettynb import Notebook
 from prettynb._internal import publication_plan as plans
 

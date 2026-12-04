@@ -6,7 +6,7 @@ import pytest
 from expose_api import App, TestClient as AsyncClient
 from starlette.testclient import TestClient
 
-from main import create_app
+from prettynb_web.main import create_app
 
 
 def test_selected_factory_keeps_shared_state_and_root_prefix(web_storage, web_framework):
@@ -44,7 +44,7 @@ def test_invalid_factory_refuses_construction(web_storage, value):
 
 
 def test_public_async_client_drives_the_selected_lifespan_once(web_storage, web_framework, monkeypatch):
-    from api import schema
+    from prettynb_web.api import schema
     original = schema.migrate
     calls = []
     async def migrate():

@@ -1,7 +1,7 @@
 """Durable notebook owners and isolated publication namespaces."""
 
 from expose_api import HTTPException
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 from pathlib import Path
 from uuid import uuid4

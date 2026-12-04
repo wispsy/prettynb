@@ -2,7 +2,7 @@ import hashlib
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from api import catalog, publish_api
+from prettynb_web.api import catalog, publish_api
 from tortoise import connections
 
 

@@ -1,0 +1,5 @@
+include openapi.json web-settings.json
+recursive-include templates *.html
+graft static
+prune static/imgs
+global-exclude .gitignore

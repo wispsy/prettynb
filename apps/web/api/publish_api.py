@@ -1,11 +1,11 @@
 
 from expose_api import HTTPException, UploadFile
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 import datetime
 from pathlib import Path
 
 from pydantic import BaseModel, Field
-from web_config import IMAGES_PATH, PAGES_PATH
+from prettynb_web.web_config import IMAGES_PATH, PAGES_PATH
 
 from .atomic_io import atomic_write_bytes
 from .notebooks import publication_store, image_directory

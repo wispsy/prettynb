@@ -4,10 +4,10 @@ from functools import partial
 import pytest
 from starlette.testclient import TestClient
 
-from api import public_index
-from api.public_index import PublicDocument, PublicHeading
-from api.public_navigation import PublicNavigation
-from main import create_app
+from prettynb_web.api import public_index
+from prettynb_web.api.public_index import PublicDocument, PublicHeading
+from prettynb_web.api.public_navigation import PublicNavigation
+from prettynb_web.main import create_app
 
 
 def publish(client, name, body, **kwargs):

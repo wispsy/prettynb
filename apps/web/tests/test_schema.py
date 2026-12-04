@@ -8,9 +8,9 @@ from stat import S_IMODE
 
 import jwt
 import pytest
-from api import auth_api, schema
+from prettynb_web.api import auth_api, schema
 from starlette.testclient import TestClient
-from main import create_app
+from prettynb_web.main import create_app
 from passlib.hash import bcrypt
 
 

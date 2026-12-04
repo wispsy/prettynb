@@ -3,9 +3,9 @@
 import shutil
 from stat import S_IMODE
 
-from api import layout_api, publish_api
+from prettynb_web.api import layout_api, publish_api
 from starlette.testclient import TestClient
-from main import create_app, prepare_storage
+from prettynb_web.main import create_app, prepare_storage
 
 
 def create_owner(client, credentials, bootstrap_headers):

@@ -1,4 +1,4 @@
-"""Verify the single prettynb distribution and its installed entry point."""
+"""Verify the core distribution and its optional web dependency."""
 
 from configparser import ConfigParser
 from email.parser import BytesParser
@@ -23,10 +23,13 @@ def check_distributions(directory=Path("dist/prettynb")):
         assert metadata["Requires-Python"] == ">=3.14"
         assert metadata["License-Expression"] == "MIT"
         requirements = metadata.get_all("Requires-Dist", [])
+        assert any(item.startswith("prettynb-web") and 'extra == "web"' in item for item in requirements)
+        assert "web" in metadata.get_all("Provides-Extra", [])
         names = {re.split(r"[\s\[;<>=!~]", item, maxsplit=1)[0].lower().replace("_", "-") for item in requirements}
         assert not names & {"pretty-notebook", "pnbp"}, "Legacy distributions must not be dependencies"
         assert not any(item.lower().startswith("markdown") and ";" not in item for item in requirements), "Python-Markdown must remain optional"
         assert not any(path.startswith(("pnbp/", "pretty_notebook/")) for path in files)
+        assert not any(path.startswith("prettynb_web/") for path in files)
         for module in ("metadata.py", "query.py", "remote.py", "commands/remote.py"):
             assert "prettynb/" + module in files
         assert not any(set(Path(path).parts) & {".prettynb", ".pnbp"} or Path(path).name == "pnbp_settings.json" for path in files), "Private notebook state must not enter a wheel"

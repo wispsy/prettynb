@@ -7,7 +7,7 @@ from urllib.parse import quote
 import pytest
 from starlette.testclient import TestClient
 
-from main import create_app
+from prettynb_web.main import create_app
 
 
 @pytest.mark.parametrize('web_framework', ['expose-api'], indirect=True)

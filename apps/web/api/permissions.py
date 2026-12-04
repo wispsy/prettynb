@@ -1,7 +1,7 @@
 """Explicit site permissions, notebook grants and revocable script credentials."""
 
 from expose_api import HTTPException
-from native_requests import ApplicationRequest as Request
+from prettynb_web.native_requests import ApplicationRequest as Request
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta

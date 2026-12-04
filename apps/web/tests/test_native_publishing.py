@@ -10,7 +10,7 @@ from expose_api import TestClient as AsyncClient
 import pytest
 from starlette.testclient import TestClient
 
-from main import create_app
+from prettynb_web.main import create_app
 
 
 @pytest.mark.parametrize('web_framework', ['expose-api'], indirect=True)
@@ -65,7 +65,7 @@ def test_wire_and_semantic_validation_transcripts_match(web_storage, tmp_path, r
 
 
 def test_unexpected_failure_retains_public_body_and_native_security(client, auth_headers, monkeypatch, web_framework):
-    from api import publish_api
+    from prettynb_web.api import publish_api
     async def failed(*args, **kwargs):
         raise RuntimeError('synthetic-private-content')
     monkeypatch.setattr(publish_api, 'add_publishment', failed)
@@ -100,7 +100,7 @@ def test_all_multipart_files_close_after_rejected_upload(client, auth_headers, m
 @pytest.mark.parametrize('web_framework', ['expose-api'], indirect=True)
 def test_canceled_native_request_closes_uploads_and_finalizes_receipt(web_storage, root_credentials, bootstrap_headers, monkeypatch):
     from expose_api import multipart as parser
-    from api import publish_api
+    from prettynb_web.api import publish_api
     original = parser.tempfile.SpooledTemporaryFile
     opened = []
     def tracked(*args, **kwargs):
@@ -136,7 +136,7 @@ def test_canceled_native_request_closes_uploads_and_finalizes_receipt(web_storag
 
 @pytest.mark.parametrize('web_framework', ['expose-api'], indirect=True)
 def test_native_wire_refusals_keep_their_http_status(web_storage):
-    from native_requests import BODY_LIMIT
+    from prettynb_web.native_requests import BODY_LIMIT
     async def exercise():
         async with AsyncClient(create_app(db_url='sqlite://:memory:', framework='expose-api')) as client:
             large = await client.post('/api/publishment', content=b'{}',

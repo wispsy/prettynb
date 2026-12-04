@@ -2,7 +2,6 @@ import importlib
 import json
 import os
 import shutil
-import sys
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,19 +11,17 @@ from starlette.testclient import TestClient
 from prettynb.appearance import DEFAULT_APPEARANCE
 
 WEB_ROOT = Path(__file__).resolve().parents[1]
-if str(WEB_ROOT) not in sys.path:
-    sys.path.insert(0, str(WEB_ROOT))
 
-from web_templates import Templates as Jinja2Templates
+from prettynb_web.web_templates import Templates as Jinja2Templates
 
 os.environ["JWT_SECRET"] = "test-only-jwt-secret-do-not-use-1234"
 os.environ["JWT_ALGO"] = "HS256"
 os.environ["PRETTYNB_BOOTSTRAP_TOKEN"] = "test-only-bootstrap-token-do-not-use"
 
-layout_api = importlib.import_module("api.layout_api")
-publish_api = importlib.import_module("api.publish_api")
-create_app = importlib.import_module("main").create_app
-home = importlib.import_module("views.home")
+layout_api = importlib.import_module("prettynb_web.api.layout_api")
+publish_api = importlib.import_module("prettynb_web.api.publish_api")
+create_app = importlib.import_module("prettynb_web.main").create_app
+home = importlib.import_module("prettynb_web.views.home")
 
 
 DEFAULT_LAYOUT = {

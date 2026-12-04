@@ -4,7 +4,7 @@ from stat import S_IMODE
 from threading import Event
 
 import pytest
-from api import atomic_io, catalog
+from prettynb_web.api import atomic_io, catalog
 
 
 def assert_no_temporary_file(target):
@@ -156,7 +156,7 @@ def test_reader_sees_complete_file_during_replacement(
 
 
 def test_first_settings_publish_is_complete_and_private(tmp_path, monkeypatch):
-    from api import atomic_io
+    from prettynb_web.api import atomic_io
     target = tmp_path / 'web-settings.json'
     content = '{"TITLE": "Complete defaults"}'
     original_link = atomic_io.link
@@ -172,7 +172,7 @@ def test_first_settings_publish_is_complete_and_private(tmp_path, monkeypatch):
 
 
 def test_competing_initialization_preserves_the_winner_and_its_mode(tmp_path, monkeypatch):
-    from api import atomic_io
+    from prettynb_web.api import atomic_io
     target = tmp_path / 'web-settings.json'
     original_link = atomic_io.link
     def competing_publish(source, destination):

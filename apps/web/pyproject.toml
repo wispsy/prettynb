@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=84.1.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prettynb-web"
+version = "0.1.0"
+description = "Installable web publisher for Pretty Notebook"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "prettynb>=0.15,<0.16",
+    "aiofiles==25.1.0",
+    "backpack-store==0.2.0",
+    "bcrypt==3.2.0",
+    "expose-api==0.2.0",
+    "gunicorn==26.0.0",
+    "Jinja2==3.1.6",
+    "passlib==1.7.4",
+    "pydantic==2.13.4",
+    "PyJWT==2.15.1",
+    "python-decouple==3.8",
+    "tortoise-orm==1.1.7",
+    "uvicorn==0.50.2",
+    "uvicorn-worker==0.4.0",
+]
+
+[project.urls]
+Repository = "https://github.com/wispsy/prettynb"
+Issues = "https://github.com/wispsy/prettynb/issues"
+
+[project.scripts]
+prettynb-web = "prettynb_web.launch:main"
+
+[tool.setuptools]
+packages = ["prettynb_web", "prettynb_web.api", "prettynb_web.views"]
+package-dir = {prettynb_web = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+prettynb_web = [
+    "openapi.json", "web-settings.json", "templates/*/*.html",
+    "static/*.json", "static/*.md", "static/css/*.css", "static/css/themes/*.css",
+    "static/js/*.js", "static/icons/*.svg", "static/vendor/*/*/*",
+]
