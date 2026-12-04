@@ -23,13 +23,15 @@ def _remote_route_preview(notebook):
 	return preview
 
 
-def publication_plan(notebook, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False, progress=None, directory=None):
+def publication_plan(notebook, *, prune=False, refresh_images=False, limit=200, offset=0, conflicts_only=False, mode="auto", accept_remote=False, progress=None, directory=None):
 	from prettynb._internal import publication_plan as _publication_plan
 	if type(limit) is not int or not 1 <= limit <= 200:
 		raise ValueError("Publication plan limit must be 1-200.")
 	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress, directory=directory)
 	if plan is not None:
-		return plan.preview(limit)
+		return plan.preview(limit, offset=offset, conflicts_only=conflicts_only)
+	if offset or conflicts_only:
+		raise ValueError("Publication pagination and conflict filtering require checked mode.")
 	return _legacy_publication_plan(notebook, prune=prune, refresh_images=refresh_images, limit=limit)
 
 
@@ -227,8 +229,13 @@ def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=Fals
 		return _legacy_post_commits(notebook, stage_only, prune=prune, refresh_images=refresh_images)
 	if stage_only:
 		preview = plan.preview()
-		for action in (*preview["pages"], *preview["images"]):
-			print(f'{action["action"]}: {action["name"]}')
+		print("Publications: " + ", ".join(f"{count} {action}" for action, count in sorted(preview["page_actions"].items())))
+		conflicts = [item for item in (*plan.pages, *plan.images) if item.action == "conflict"]
+		visible = conflicts if conflicts else [item for item in (*plan.pages, *plan.images) if item.action != "unchanged"]
+		for action in visible[:20]:
+			print(f"{action.action}: {action.name}" + (f" — {action.detail}" if action.detail else ""))
+		if len(visible) > 20:
+			print(f"Showing 20 of {len(visible)} actions; use commit-stage --json --offset N" + (" --conflicts-only" if conflicts else "") + " for the complete report.")
 		return preview
 	result = _publication_execute.execute(notebook, plan)
 	for action in (*result["pages"], *result["images"]):

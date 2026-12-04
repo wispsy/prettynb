@@ -20,6 +20,7 @@ from .commands import pprint
 from .commands import subl
 from .commands import tasks
 from .commands.deploy import deploy
+from .commands.remote import remote
 
 from .models import Notebook
 from .helpers import arrow_call
@@ -42,6 +43,7 @@ def _setup(context: Context, notebook_path: Path | None = None, notebook_profile
 
 app = Interface("prettynb", setup=_setup)
 app.add_interface(deploy)
+app.add_interface(remote)
 cli = app.main
 
 
@@ -383,20 +385,22 @@ def commit_local(context: Context, *, prune: bool = False, refresh_images: bool 
 @app.program
 @flag('--json', dest='output_json')
 @option('--limit', type=limit_value, default=200)
+@option('--offset', type=offset_value, default=0)
+@flag('--conflicts-only', help='Page through every conflict independently of other actions.')
 @option('--mode', choices=['auto', 'checked', 'legacy'], default='auto')
 @flag('--prune', help='Preview deletion of unlisted remote pages.')
 @flag('--refresh-images')
 @flag('--accept-remote', help='Preview using reviewed current remote versions after a sync conflict.')
 @option('--directory', help='Preview discovered notes inside this notebook-relative directory (checked mode).')
 @_command_errors
-def commit_stage(context: Context, *, output_json: bool = False, limit = 200, mode = 'auto', prune: bool = False, refresh_images: bool = False, accept_remote: bool = False, directory = None):
+def commit_stage(context: Context, *, output_json: bool = False, limit = 200, offset = 0, conflicts_only: bool = False, mode = 'auto', prune: bool = False, refresh_images: bool = False, accept_remote: bool = False, directory = None):
 	""" *only* print commit- changes against nb.API_BASE
 		to the terminal (staging view)
 	"""
 	nb = _open_publication_notebook(context)
-	if output_json:
+	if output_json or offset or conflicts_only:
 		try:
-			_json_echo(nb.publication_plan(limit=limit, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=_publication_progress, directory=directory), nb)
+			_json_echo(nb.publication_plan(limit=limit, offset=offset, conflicts_only=conflicts_only, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=_publication_progress, directory=directory), nb)
 		except http.RequestException as error:
 			raise CommandError("Could not read the remote publication inventory.") from error
 	else:

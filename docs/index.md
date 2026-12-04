@@ -27,6 +27,7 @@ identities
 links
 routes
 checked-publishing
+remote
 publication-performance
 markdown
 markdown-migration
