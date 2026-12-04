@@ -47,6 +47,13 @@ CATALOG_SCHEMA = (
         PRIMARY KEY (note_id, revision)
     )""",
 )
+RELEASED_ROUTES_SCHEMA = (
+    """CREATE TABLE prettynb_released_routes (
+        route TEXT NOT NULL,
+        note_id TEXT NOT NULL REFERENCES prettynb_notes(id),
+        PRIMARY KEY (route, note_id)
+    )""",
+)
 
 
 class RouteConflict(ValueError):
@@ -203,6 +210,22 @@ class PublicationStore:
             raise RuntimeError("Legacy publication changed during import; retry from stopped stable state.")
         return body, datetime.fromtimestamp(before.st_mtime, UTC).isoformat()
 
+    async def _unclaimed_legacy(self, name, *, connection=None):
+        if not SLUG_PATTERN.fullmatch(name):
+            return None
+        path = self.pages / f"{name}.html"
+        if not path.is_file() and not path.is_symlink():
+            return None
+        connection = connection or connections.get("default")
+        released = await connection.execute_query_dict(
+            "SELECT 1 FROM prettynb_released_routes WHERE route=? LIMIT 1", ["/" + name])
+        return None if released else self._legacy(name)
+
+    async def _released_routes(self):
+        rows = await connections.get("default").execute_query_dict(
+            "SELECT DISTINCT route FROM prettynb_released_routes")
+        return {row["route"] for row in rows}
+
     async def _revision(self, transaction, note_id, revision, digest, body, published_at):
         await transaction.execute_query(
             "INSERT INTO prettynb_revisions (note_id, revision, body_hash, source_hash, rendered_hash, renderer_fingerprint, feature_flags, published_at) VALUES (?, ?, ?, NULL, ?, NULL, ?, ?)",
@@ -221,7 +244,8 @@ class PublicationStore:
 
     async def _import_legacy(self):
         rows = await connections.get("default").execute_query_dict("SELECT canonical_route, aliases FROM prettynb_notes")
-        known = {route for row in rows for route in (row["canonical_route"], *json.loads(row["aliases"]))}
+        known = await self._released_routes()
+        known.update(route for row in rows for route in (row["canonical_route"], *json.loads(row["aliases"])))
         imports = []
         for path in sorted(self.pages.iterdir()):
             if path.is_file() and path.suffix == ".html" and SLUG_PATTERN.fullmatch(path.stem) and "/" + path.stem not in known:
@@ -265,7 +289,7 @@ class PublicationStore:
                 collision = sorted(owned & {route, *claimed})[0]
                 raise RouteConflict(f"Route or alias {collision!r} belongs to {row['canonical_route']!r} (identity {row['id']}, {row['visibility']}).")
         for candidate in {route, *claimed} - known:
-            if self._legacy(candidate[1:]) is not None:
+            if await self._unclaimed_legacy(candidate[1:], connection=connection) is not None:
                 # Ordinary legacy updates may import their existing original.
                 if candidate != route or previous_name is not None:
                     raise RouteConflict("A route or alias collides with an uncataloged legacy page.")
@@ -291,7 +315,9 @@ class PublicationStore:
 
     async def catalog_inventory(self):
         rows = await connections.get("default").execute_query_dict(
-            "SELECT n.*, r.rendered_hash FROM prettynb_notes n JOIN prettynb_revisions r ON n.id=r.note_id AND n.current_revision=r.revision ORDER BY n.canonical_route")
+            """SELECT n.*, r.rendered_hash FROM prettynb_notes n JOIN prettynb_revisions r
+            ON n.id=r.note_id AND n.current_revision=r.revision
+            WHERE n.canonical_route LIKE '/%' ORDER BY n.canonical_route""")
         return [{"pub_name": row["canonical_route"][1:] + ".html", "id": row["id"],
                  "notebook_id": row["notebook_id"], "state": row["visibility"],
                  "revision": row["current_revision"], "title": row["title"],
@@ -328,7 +354,7 @@ class PublicationStore:
                       checked=False, expected_etag=None, source_hash=None, renderer_fingerprint=None):
         async with self.lock:
             note, claimed = await self._claim(name, aliases, previous_name)
-            original = self._legacy(name) if note is None else None
+            original = await self._unclaimed_legacy(name) if note is None else None
             if checked:
                 check_revision(note, expected_etag, legacy_exists=original is not None)
             bodies = []
@@ -355,7 +381,8 @@ class PublicationStore:
             if checked:
                 current_name = note["canonical_route"][1:] if note else name
                 current = await self._note(current_name, connection=transaction)
-                check_revision(current, expected_etag, legacy_exists=current is None and self._legacy(name) is not None)
+                legacy = await self._unclaimed_legacy(name, connection=transaction) if current is None else None
+                check_revision(current, expected_etag, legacy_exists=legacy is not None)
                 note = current
             if note is None:
                 note_id = await self._create(transaction, name, bodies)
@@ -395,7 +422,7 @@ class PublicationStore:
         """Read body and feature metadata from the same immutable revision."""
         note = await self._note(name)
         if note is None:
-            legacy = self._legacy(name)
+            legacy = await self._unclaimed_legacy(name)
             return {"body": legacy[0], "feature_flags": [], "legacy": True} if legacy else None
         if note["visibility"] != "public":
             return None
@@ -409,7 +436,8 @@ class PublicationStore:
 
     async def inventory(self, *, detailed=False):
         rows = await connections.get("default").execute_query_dict("SELECT n.*, r.source_hash, r.rendered_hash, r.renderer_fingerprint, r.feature_flags, r.published_at FROM prettynb_notes n JOIN prettynb_revisions r ON n.id=r.note_id AND n.current_revision=r.revision ORDER BY n.canonical_route")
-        result, known = [], {route for row in rows for route in (row["canonical_route"], *json.loads(row["aliases"]))}
+        result, known = [], await self._released_routes()
+        known.update(route for row in rows for route in (row["canonical_route"], *json.loads(row["aliases"])))
         for row in rows:
             if row["visibility"] == "public":
                 entry = {"pub_name": row["canonical_route"][1:] + ".html", "mod_date": row["published_at"]}
@@ -428,6 +456,22 @@ class PublicationStore:
                 result.append(entry)
         return sorted(result, key=lambda item: item["pub_name"])
 
+    async def release_routes(self, name, *, expected_state):
+        async with self.lock:
+            async with in_transaction() as transaction:
+                note = await self._note(name, connection=transaction)
+                if note is None or state_etag(note) != expected_state:
+                    raise RevisionConflict("Publication state changed; refresh the catalog before releasing routes.")
+                released = [note["canonical_route"], *json.loads(note["aliases"])]
+                for route in released:
+                    await transaction.execute_query(
+                        "INSERT INTO prettynb_released_routes (route, note_id) VALUES (?, ?)", [route, note["id"]])
+                # Keep the historical row with a key outside the public route grammar.
+                await transaction.execute_query(
+                    "UPDATE prettynb_notes SET canonical_route=id, aliases='[]', visibility='deleted' WHERE id=?",
+                    [note["id"]])
+                return {"id": note["id"], "revision": note["current_revision"], "released_routes": released}
+
     async def delete(self, name, *, checked=False, expected_etag=None):
         async with self.lock:
             if checked:
@@ -440,7 +484,7 @@ class PublicationStore:
             if note and note["visibility"] == "deleted":
                 return False
             if note is None:
-                legacy = self._legacy(name)
+                legacy = await self._unclaimed_legacy(name)
                 if legacy is None:
                     return False
                 body, stamp = legacy

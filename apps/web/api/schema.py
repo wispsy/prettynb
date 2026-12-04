@@ -9,7 +9,7 @@ from backpack_store import SnapshotError, snapshot_sqlite
 from tortoise import connections
 from tortoise.backends.sqlite.client import SqliteClient
 from tortoise.transactions import in_transaction
-from .catalog import CATALOG_SCHEMA
+from .catalog import CATALOG_SCHEMA, RELEASED_ROUTES_SCHEMA
 from .permissions import PERMISSION_SCHEMA
 from .notebooks import OWNERSHIP_SCHEMA
 from .operation_logs import OPERATIONS_SCHEMA
@@ -29,7 +29,7 @@ BASE_SCHEMA = (
         "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )''',
 )
-MIGRATIONS = {1: (MIGRATION_NAMES[1], BASE_SCHEMA), 2: (MIGRATION_NAMES[2], CATALOG_SCHEMA), 3: (MIGRATION_NAMES[3], PERMISSION_SCHEMA), 4: (MIGRATION_NAMES[4], OWNERSHIP_SCHEMA), 5: (MIGRATION_NAMES[5], OPERATIONS_SCHEMA)}
+MIGRATIONS = {1: (MIGRATION_NAMES[1], BASE_SCHEMA), 2: (MIGRATION_NAMES[2], CATALOG_SCHEMA), 3: (MIGRATION_NAMES[3], PERMISSION_SCHEMA), 4: (MIGRATION_NAMES[4], OWNERSHIP_SCHEMA), 5: (MIGRATION_NAMES[5], OPERATIONS_SCHEMA), 6: (MIGRATION_NAMES[6], RELEASED_ROUTES_SCHEMA)}
 HISTORY_SCHEMA = '''CREATE TABLE IF NOT EXISTS prettynb_schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -71,6 +71,8 @@ async def _apply_migration(connection, version):
         await _validate_ownership(connection)
     if version >= 5:
         await _validate_operations(connection)
+    if version >= 6:
+        await _validate_released_routes(connection)
 
 
 async def _validate_catalog(connection):
@@ -101,6 +103,12 @@ async def _validate_operations(connection):
         raise RuntimeError("Invalid operation log schema; restore a verified backup.")
 
 
+async def _validate_released_routes(connection):
+    rows = await connection.execute_query_dict("PRAGMA table_info(prettynb_released_routes)")
+    if {row["name"] for row in rows} != {"route", "note_id"}:
+        raise RuntimeError("Invalid released route schema; restore a verified backup.")
+
+
 async def migrate():
     """Upgrade before serving requests under the shared host-level writer lock."""
     connection = connections.get("default")
@@ -128,6 +136,7 @@ async def migrate():
         await _validate_permissions(connection)
         await _validate_ownership(connection)
         await _validate_operations(connection)
+        await _validate_released_routes(connection)
         return {"version": version, "backup_path": None, "backup_sha256": None}
 
     backup_path = backup_hash = None

@@ -22,8 +22,10 @@ def _page(records, limit, offset):
             'limit': limit, 'offset': offset, 'truncated': len(records) > offset + limit}
 
 
-def _catalog(notebook, *, moving=False):
+def _catalog(notebook, *, moving=False, releasing=False):
     capabilities = plans.negotiate(notebook, 'checked')
+    if releasing and capabilities.get('checked_route_release') is not True:
+        raise ValueError('The server lacks checked route release; update the deployed server.')
     if capabilities.get('catalog_states') is not True or (moving and capabilities.get('checked_moves') is not True):
         raise ValueError('The server lacks checked catalog recovery; update the deployed server before moving or listing deleted publications.')
     data = notebook._api_request(http.get, '/api/publishing/catalog', headers=notebook.get_headers()).json()
@@ -66,6 +68,7 @@ class RemoteAction:
     revision: int | None = None
     state: str = 'public'
     restore: bool = False
+    released_routes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -141,8 +144,19 @@ class RemoteNotebook:
             source['id'], source['revision'], source['state'], restore)
         return self._plan('move', server_id, [action])
 
-    def plan_delete(self, name):
+    def plan_delete(self, name, *, release_route=False):
+        if type(release_route) is not bool:
+            raise ValueError('release_route must be boolean.')
         name = _name(name)
+        if release_route:
+            server_id, catalog = _catalog(self.notebook, releasing=True)
+            source = catalog.get(name)
+            if source is None:
+                raise ValueError('Route release requires an existing canonical publication.')
+            action = RemoteAction(name, 'release', source['state_etag'], identity=source['id'],
+                revision=source['revision'], state=source['state'],
+                released_routes=('/' + name[:-5], *source['aliases']))
+            return self._plan('release', server_id, [action])
         plans.negotiate(self.notebook, 'checked')
         server_id, pages, _ = plans.read_inventory(self.notebook)
         source = pages.get(name)
@@ -170,7 +184,7 @@ class RemoteNotebook:
 
     def _validate(self, plan):
         nb = self.notebook
-        if not isinstance(plan, RemotePlan) or plan.kind not in {'move', 'delete', 'prune'}:
+        if not isinstance(plan, RemotePlan) or plan.kind not in {'move', 'delete', 'prune', 'release'}:
             raise ValueError('Expected a checked remote lifecycle plan.')
         try:
             snapshot = plans.source_snapshot(nb)
@@ -185,10 +199,12 @@ class RemoteNotebook:
         state.binding(checkpoint, plan)
         if checkpoint_hash != plan.checkpoint_hash:
             raise ValueError('Sync receipts changed; review a fresh remote plan.')
+        if plan.kind != 'prune' and len(plan.pages) != 1:
+            raise ValueError('This lifecycle plan requires exactly one publication.')
         if plan.kind == 'move':
-            if len(plan.pages) != 1:
-                raise ValueError('A move plan requires exactly one publication.')
             server_id, current = _catalog(nb, moving=True)
+        elif plan.kind == 'release':
+            server_id, current = _catalog(nb, releasing=True)
         else:
             plans.negotiate(nb, 'checked')
             server_id, current, _ = plans.read_inventory(nb)
@@ -210,6 +226,13 @@ class RemoteNotebook:
                     or source['revision'] != action.revision or source['state'] != action.state
                     or source['state_etag'] != action.expected_etag or type(action.restore) is not bool):
                     raise ValueError('Remote publication state changed; review a fresh move plan.')
+            elif plan.kind == 'release':
+                source = current.get(action.name)
+                if (action.action != 'release' or not source or source['id'] != action.identity
+                    or source['revision'] != action.revision or source['state'] != action.state
+                    or source['state_etag'] != action.expected_etag
+                    or action.released_routes != ('/' + action.name[:-5], *source['aliases'])):
+                    raise ValueError('Remote publication state changed; review a fresh route release plan.')
             else:
                 source = current.get(action.name)
                 if action.action != 'delete' or source is None or source.get('etag') != action.expected_etag:
@@ -237,16 +260,25 @@ class RemoteNotebook:
                         raise ValueError('Invalid move receipt; refresh the catalog before retrying.')
                     state.record(plan, 'delete', replace(action, name=action.previous_name))
                 else:
-                    response = nb._api_request(http.delete, '/api/publishing/publication/' + action.name[:-5],
+                    path = '/api/publishing/publication/' + action.name[:-5]
+                    if plan.kind == 'release':
+                        path += '?release_route=true'
+                    response = nb._api_request(http.delete, path,
                         headers={**nb.get_headers(), 'If-Match': action.expected_etag})
                     receipt = response.json()
                     if not isinstance(receipt, dict) or receipt.get('name') != action.name[:-5] or receipt.get('deleted') is not True:
                         raise ValueError('Invalid delete receipt; refresh the inventory before retrying.')
+                    if plan.kind == 'release' and (receipt.get('id') != action.identity
+                        or receipt.get('revision') != action.revision
+                        or receipt.get('released_routes') != list(action.released_routes)):
+                        raise ValueError('Invalid route release receipt; refresh the catalog before retrying.')
                 state.record(plan, 'delete', action)
                 completed = asdict(action)
                 if plan.kind == 'move':
                     completed.update(state=receipt['state'], revision=receipt['revision'],
                         state_etag=receipt['state_etag'], etag=receipt.get('etag'))
+                elif plan.kind == 'release':
+                    completed['state'] = 'detached'
                 else:
                     completed['state'] = 'deleted'
                 result['pages'].append(completed)
