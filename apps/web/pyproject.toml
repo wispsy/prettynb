@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prettynb-web"
-version = "0.1.0"
+version = "0.2.0"
 description = "Installable web publisher for Pretty Notebook"
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-    "prettynb>=0.15,<0.16",
+    "prettynb>=0.16,<0.17",
     "backpack-store==0.2.0",
     "bcrypt==3.2.0",
     "enforce-type==0.2.0",

@@ -310,7 +310,7 @@ wheels = [
 
 [[package]]
 name = "prettynb"
-version = "0.15.0"
+version = "0.16.0"
 source = { editable = "." }
 dependencies = [
     { name = "escape-colors", extra = ["markdown"] },
@@ -342,7 +342,7 @@ provides-extras = ["web", "legacy-markdown"]
 
 [[package]]
 name = "prettynb-web"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "apps/web" }
 dependencies = [
     { name = "backpack-store" },
@@ -366,7 +366,7 @@ requires-dist = [
     { name = "expose-api", specifier = "==0.2.0" },
     { name = "jinja2", specifier = "==3.1.6" },
     { name = "passlib", specifier = "==1.7.4" },
-    { name = "prettynb", specifier = ">=0.15,<0.16" },
+    { name = "prettynb", specifier = ">=0.16,<0.17" },
     { name = "pyjwt", specifier = "==2.15.1" },
     { name = "serve-asgi", specifier = "==1.0.0" },
     { name = "serve-runner", specifier = "==1.0.0" },
