@@ -105,16 +105,16 @@ def test_cli_preview_is_read_only_and_apply_is_explicit(published, client, auth_
 
 def test_remote_delete_labels_are_red_only_on_color_terminals(monkeypatch, capsys):
     from escape_colors import red, reset
-    from prettynb.commands.remote import _print_action
+    from prettynb._internal.cli_tools import print_action
 
     monkeypatch.delenv('NO_COLOR', raising=False)
     monkeypatch.setenv('TERM', 'xterm')
     monkeypatch.setattr('sys.stdout.isatty', lambda: True)
-    _print_action('delete', 'note.html')
+    print_action('delete', 'note.html')
     assert capsys.readouterr().out == f'{red}delete:{reset} note.html\n'
 
     monkeypatch.setenv('NO_COLOR', '1')
-    _print_action('delete', 'note.html')
+    print_action('delete', 'note.html')
     assert capsys.readouterr().out == 'delete: note.html\n'
 
 

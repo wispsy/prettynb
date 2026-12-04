@@ -1,19 +1,11 @@
 """Remote content lifecycle commands; mutation requires explicit application."""
 
-from escape_colors import ansi_print, cyan, green, red, reset, yellow
 from expose_interface import CommandError, Context, Interface, argument, flag, option
 
 from prettynb._internal import http
-from prettynb._internal.cli_tools import limit_value, offset_value
+from prettynb._internal.cli_tools import limit_value, offset_value, print_action
 
 remote = Interface('remote', description='Inspect and manage remote publications with checked revisions.')
-
-
-def _print_action(action, message):
-    color = {'delete': red, 'release': red, 'conflict': red, 'move': yellow,
-             'public': green, 'deleted': yellow}.get(action, cyan)
-    ansi_print(f'{color}{action}:{reset}', end=' ')
-    print(message)
 
 
 def _run(context, action, output_json=False):
@@ -32,7 +24,7 @@ def _run(context, action, output_json=False):
                 action = record.get('action', record.get('state', 'public'))
                 destination = f'{previous} -> {name}' if previous else name
                 detail = f" — {record['detail']}" if record.get('detail') else ''
-                _print_action(action, destination + detail)
+                print_action(action, destination + detail)
                 if record.get('released_routes'):
                     print('  URL claims: ' + ', '.join(record['released_routes']))
             if report.get('truncated'):

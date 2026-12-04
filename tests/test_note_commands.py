@@ -158,7 +158,7 @@ def test_legacy_publication_json_reads_only_and_reports_truncation(notes, monkey
 	monkeypatch.setattr("prettynb.models.notebook.http.post", unexpected_write)
 	monkeypatch.setattr("prettynb.models.notebook.http.delete", unexpected_write)
 	before = (notes / "example.md").read_bytes()
-	result = CliRunner().invoke(cli, ["commit-stage", "--json", "--limit", "1"])
+	result = CliRunner().invoke(cli, ["publish", "plan", "--json", "--limit", "1"])
 	assert result.exit_code == 0, result.output
 	plan = json.loads(result.stdout)
 	assert "Using legacy timestamp publishing" in result.stderr

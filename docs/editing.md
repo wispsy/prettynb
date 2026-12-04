@@ -91,7 +91,7 @@ Regex is an explicit local option; invalid expressions fail clearly. Existing
 ```bash
 prettynb --profile work search 'literal [text]' --json --limit 20
 prettynb --profile work status --json
-prettynb --profile work commit-stage --json --limit 100
+prettynb --profile work publish plan --json --limit 100
 ```
 
 JSON reports use specific fields, bounded rows/text, and redact the active API

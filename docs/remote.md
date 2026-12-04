@@ -26,7 +26,7 @@ entries beyond its displayed page.
 `list` reads public inventory. `--deleted` also shows retained catalog identities,
 visibility, history heads and lifecycle revision tokens. `diff` compares local
 source/rendered hashes and route claims, using the same complete conflict report
-as `commit-stage`. These operations write no local or remote state.
+as `publish plan`. These operations write no local or remote state.
 
 `delete` unpublishes exactly one checked canonical page. `prune` removes only
 public pages absent from local canonical and alias claims; it does not upload
@@ -43,7 +43,7 @@ no longer appears in the route catalog. This operation requires
 
 `move OLD NEW` explicitly changes one catalog identity's canonical route and
 retains the old URL as an alias. Public pages remain public. Deleted pages remain
-deleted, allowing a later `commit-remote` at the new route to restore the same
+deleted, allowing a later `publish apply` at the new route to restore the same
 identity using freshly rendered local content. `--restore` explicitly exposes
 the retained body immediately instead. Source filenames/settings must select the
 new route before later publishing; a remote move does not rename local notes.

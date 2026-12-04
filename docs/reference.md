@@ -68,13 +68,13 @@ Command help reads the command registry without opening or modifying a notebook.
 
 ## Publication and favicon
 
-```{prettynb-cli-help} commit-remote
+```{prettynb-cli-help} publish apply
 ```
 
-```{prettynb-cli-help} commit-settings
+```{prettynb-cli-help} publish settings
 ```
 
-```{prettynb-cli-help} favicon
+```{prettynb-cli-help} publish favicon
 ```
 
 ### VPS deployment

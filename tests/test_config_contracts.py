@@ -70,8 +70,8 @@ def test_commit_settings_uses_remote_by_default_and_local_only_when_requested(mo
 	monkeypatch.setattr(cli_module, "Notebook", FakeNotebook)
 	runner = CliRunner()
 
-	remote = runner.invoke(cli, ["commit-settings"])
-	local = runner.invoke(cli, ["commit-settings", "--local"])
+	remote = runner.invoke(cli, ["publish", "settings"])
+	local = runner.invoke(cli, ["publish", "settings", "--local"])
 
 	assert remote.exit_code == 0, remote.output
 	assert local.exit_code == 0, local.output
