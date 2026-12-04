@@ -28,7 +28,7 @@ def test_queries_match_all_filters_in_source_order_without_replacing_note_mappin
     original = notebook.notes
     query = notebook.query
     assert names(query.notes()) == ('alpha', 'beta', 'plain', 'zeta')
-    assert names(query.notes(tag='RESEARCH', properties={'status': 'active'})) == ('alpha', 'zeta')
+    assert names(query.notes(tag=' #RESEARCH ', properties={'status': 'active'})) == ('alpha', 'zeta')
     assert names(query.notes(tags=['research', '#electric'])) == ('zeta',)
     assert names(query.notes(tags='inline')) == ('alpha',)
     assert names(query.notes(properties={'shape': {'items': [1, True]}})) == ('zeta',)
@@ -69,7 +69,7 @@ def test_queries_are_read_only_and_support_explicit_result_slicing(notebook):
 @pytest.mark.parametrize('kwargs', [
     {'properties': []}, {'properties': {'date': date(2026, 1, 1)}},
     {'properties': {'value': float('inf')}}, {'properties': {1: 'bad'}},
-    {'limit': 0}, {'limit': True}, {'offset': -1}, {'tags': ['']}, {'tag': 1},
+    {'limit': 0}, {'limit': True}, {'offset': -1}, {'tags': ['']}, {'tag': 1}, {'tag': ' # '},
 ])
 def test_invalid_predicates_fail_explicitly(notebook, kwargs):
     with pytest.raises(ValueError):

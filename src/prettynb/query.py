@@ -7,9 +7,9 @@ from .metadata import MAX_DEPTH, MAX_NODES, MetadataError, freeze
 
 
 def _tag(value):
-    if not isinstance(value, str) or not value.lstrip('#').strip():
+    if not isinstance(value, str) or not value.strip().lstrip('#').strip():
         raise ValueError('Query tags must be nonempty strings.')
-    return value.lstrip('#').strip().casefold()
+    return value.strip().lstrip('#').strip().casefold()
 
 
 def _filters(properties):
@@ -52,7 +52,7 @@ def _tags(note, properties):
         return result
     if isinstance(extra, str):
         extra = (extra,)
-    if not isinstance(extra, tuple) or any(not isinstance(tag, str) or not tag.lstrip('#').strip() for tag in extra):
+    if not isinstance(extra, tuple) or any(not isinstance(tag, str) or not tag.strip().lstrip('#').strip() for tag in extra):
         raise MetadataError('The tags property must be a string or list of nonempty strings.',
             source_path=note.source_path, line=note.metadata.line or 1)
     result.update(_tag(tag) for tag in extra)
