@@ -109,24 +109,13 @@ def test_failed_replacement_preserves_favicon_and_cleans_temporary_files(client,
             raise OSError("private filesystem details")
         monkeypatch.setattr(atomic_io, "replace", fail)
     else:
-        real_open = atomic_io.aiofiles.open
-
-        class InterruptedWrite:
-            def __init__(self, *args, **kwargs):
-                self.context = real_open(*args, **kwargs)
-
-            async def __aenter__(self):
-                self.output = await self.context.__aenter__()
-                return self
-
-            async def write(self, content):
-                await self.output.write(content[:5])
+        def fail_write(descriptor, content, mode):
+            with atomic_io.fdopen(descriptor, "wb") as output:
+                output.write(content[:5])
                 raise OSError("private filesystem details")
 
-            async def __aexit__(self, *exc):
-                return await self.context.__aexit__(*exc)
+        monkeypatch.setattr(atomic_io, "_write_pending", fail_write)
 
-        monkeypatch.setattr(atomic_io.aiofiles, "open", InterruptedWrite)
     failed = upload(client, auth_headers, png(pixel=b"\xff\x00\x80"))
     assert failed.status_code == 500
     assert "private filesystem" not in failed.text

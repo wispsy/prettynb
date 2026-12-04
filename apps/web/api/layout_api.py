@@ -1,13 +1,13 @@
 
 from expose_api import HTTPException
 from prettynb_web.native_requests import ApplicationRequest as Request
+import asyncio
 import json
 import re
 from html import escape
 from typing import Literal
 from urllib.parse import urlsplit
 
-import aiofiles
 from pydantic import BaseModel, Field, field_validator
 from prettynb_web.web_config import SETTINGS_PATH
 from prettynb.appearance import validate_appearance
@@ -110,10 +110,10 @@ async def render_nav(pages: dict, prefix=""):
 
 async def get_layout_content(prefix=""):
     """Read, validate, and prepare presentation settings for rendering."""
-    async with aiofiles.open(WEB_SETTINGS_PATH, mode="r") as f:
-        settings = PRETTYNBWebLayout.model_validate_json(await f.read()).model_dump()
-        settings["APPEARANCE"] = validate_appearance(settings["APPEARANCE"])
-        settings["NAV_PAGES"] = await render_nav(settings["NAV_PAGES"], prefix)
+    content = await asyncio.to_thread(WEB_SETTINGS_PATH.read_text, encoding="utf-8")
+    settings = PRETTYNBWebLayout.model_validate_json(content).model_dump()
+    settings["APPEARANCE"] = validate_appearance(settings["APPEARANCE"])
+    settings["NAV_PAGES"] = await render_nav(settings["NAV_PAGES"], prefix)
 
     return settings
 

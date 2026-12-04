@@ -1,11 +1,10 @@
 """Atomic replacement for the web app's small text files."""
 
+import asyncio
 from os import fchmod, fdopen, replace, fsync, link
 from pathlib import Path
 from stat import S_IMODE
 from tempfile import mkstemp
-
-import aiofiles
 
 
 def create_text_once(target: Path, content: str) -> bool:
@@ -26,36 +25,22 @@ def create_text_once(target: Path, content: str) -> bool:
         temporary.unlink(missing_ok=True)
 
 
+def _write_pending(descriptor: int, content: bytes, mode: int | None) -> None:
+    with fdopen(descriptor, "wb") as pending:
+        if mode is not None:
+            fchmod(pending.fileno(), mode)
+        pending.write(content)
+        pending.flush()
+        fsync(pending.fileno())
+
+
 async def atomic_write_text(target: Path, content: str) -> None:
-    """Write a sibling file, then publish it with one filesystem replacement.
-
-    Concurrent writers each use a separate temporary file. The last successful
-    replacement wins; readers see one complete version of the target.
-    """
-    try:
-        existing_mode = S_IMODE(target.stat().st_mode)
-    except FileNotFoundError:
-        existing_mode = None
-
-    descriptor, name = mkstemp(
-        prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
-    )
-    temporary = Path(name)
-
-    try:
-        with fdopen(descriptor, "wb") as pending:
-            if existing_mode is not None:
-                fchmod(pending.fileno(), existing_mode)
-
-        async with aiofiles.open(temporary, "w", encoding="utf-8") as output:
-            await output.write(content)
-        replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
+    """Publish complete UTF-8 text with one filesystem replacement."""
+    await atomic_write_bytes(target, content.encode("utf-8"))
 
 
 async def atomic_write_bytes(target: Path, content: bytes) -> None:
-    """Atomically replace a small binary file while preserving its mode."""
+    """Atomically replace a file while preserving its mode."""
     try:
         existing_mode = S_IMODE(target.stat().st_mode)
     except FileNotFoundError:
@@ -65,14 +50,14 @@ async def atomic_write_bytes(target: Path, content: bytes) -> None:
         prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
     )
     temporary = Path(name)
-
+    write = asyncio.create_task(asyncio.to_thread(_write_pending, descriptor, content, existing_mode))
     try:
-        with fdopen(descriptor, "wb") as pending:
-            if existing_mode is not None:
-                fchmod(pending.fileno(), existing_mode)
-
-        async with aiofiles.open(temporary, "wb") as output:
-            await output.write(content)
+        await asyncio.shield(write)
         replace(temporary, target)
     finally:
-        temporary.unlink(missing_ok=True)
+        # A cancelled request skips replacement, even if its thread finishes the write.
+        try:
+            if not write.done():
+                await asyncio.gather(write, return_exceptions=True)
+        finally:
+            temporary.unlink(missing_ok=True)

@@ -81,24 +81,12 @@ def test_partial_temporary_write_preserves_existing_file(
 ):
     target = web_storage.settings
     original = target.read_text(encoding="utf-8")
-    real_open = atomic_io.aiofiles.open
-
-    class FailingOpen:
-        def __init__(self, *args, **kwargs):
-            self.context = real_open(*args, **kwargs)
-
-        async def __aenter__(self):
-            self.output = await self.context.__aenter__()
-            return self
-
-        async def write(self, content):
-            await self.output.write(content[:5])
+    def fail_write(descriptor, content, mode):
+        with atomic_io.fdopen(descriptor, "wb") as output:
+            output.write(content[:5])
             raise OSError("simulated interrupted write")
 
-        async def __aexit__(self, *exc):
-            return await self.context.__aexit__(*exc)
-
-    monkeypatch.setattr(atomic_io.aiofiles, "open", FailingOpen)
+    monkeypatch.setattr(atomic_io, "_write_pending", fail_write)
 
     with pytest.raises(OSError, match="simulated interrupted write"):
         asyncio.run(atomic_io.atomic_write_text(target, "new settings"))
@@ -114,6 +102,36 @@ def test_replacement_keeps_existing_file_permissions(web_storage):
     asyncio.run(atomic_io.atomic_write_text(target, "new settings"))
 
     assert S_IMODE(target.stat().st_mode) == 0o640
+
+
+def test_cancellation_during_write_does_not_replace_target(web_storage, monkeypatch):
+    target = web_storage.settings
+    original = target.read_bytes()
+    started = Event()
+    resume = Event()
+    write_pending = atomic_io._write_pending
+
+    def paused_write(*args):
+        started.set()
+        if not resume.wait(timeout=5):
+            raise TimeoutError("write was not resumed")
+        write_pending(*args)
+
+    monkeypatch.setattr(atomic_io, "_write_pending", paused_write)
+
+    async def cancel_write():
+        write = asyncio.create_task(atomic_io.atomic_write_bytes(target, b"new settings"))
+        try:
+            assert await asyncio.to_thread(started.wait, 5)
+            write.cancel()
+        finally:
+            resume.set()
+        with pytest.raises(asyncio.CancelledError):
+            await write
+
+    asyncio.run(cancel_write())
+    assert target.read_bytes() == original
+    assert_no_temporary_file(target)
 
 
 @pytest.mark.parametrize("storage_name", ["page", "layout"])
