@@ -49,3 +49,26 @@ PyYAML 6.0.4–6.x is the required decoder; web/core locks include the same pars
 This foundation reuses existing notebook/note identities and typed Markdown
 nodes. Persistent block identities, relationship types, citation/attachment
 catalogs, transclusion and a persistent incremental index remain later work.
+
+## Read-only queries
+
+```python
+from prettynb import Notebook
+
+notebook = Notebook("/path/to/notes")
+active = notebook.query.notes(tag="research", properties={"status": "active"})
+```
+
+`notebook.query.notes()` returns a tuple of existing note objects ordered by
+source path. `tag` and `tags` match the union of current inline hashtags and the
+metadata `tags` string/list, case-insensitively. Every requested tag and property
+must match. Property keys and string values are case-sensitive; nested lists and
+mappings compare exactly. Booleans, integers and floats remain distinct, and a
+missing property does not equal an explicit null. `limit` and `offset` slice the
+result; the default returns all matches.
+
+The existing `notebook.notes` mapping remains available. Queries follow staged
+edits and discard without saving; call `notebook.reload()` to incorporate external
+file edits. Invalid metadata or predicates raise a precise error rather than
+returning partial results. Queries create no index or notebook state; persistent
+incremental indexing and a broader query language remain future work.

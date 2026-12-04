@@ -76,6 +76,12 @@ class Notebook:
 		"""Inspect missing/corrupt identity state and external moves without writing."""
 		return _identities.identity_status(self.NOTE_PATH, limit=limit)
 
+	@property
+	def query(self):
+		"""Read-only filters over current note properties and tags."""
+		from prettynb.query import NotebookQuery
+		return NotebookQuery(self)
+
 	def graph_index(self):
 		"""Rebuild a read-only graph over all notes, including current pending text."""
 		pending = {note.source_path: note.current_md for note in self.notes.values() if note.md_out is not None and note.source_path}
