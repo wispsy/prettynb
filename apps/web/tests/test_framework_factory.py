@@ -1,12 +1,29 @@
 """Factory selection and explicit lifetime ownership for the migration gate."""
 
 import asyncio
+import os
+import subprocess
+import sys
 
 import pytest
 from expose_api import App, TestClient as AsyncClient
 from starlette.testclient import TestClient
 
 from prettynb_web.main import create_app
+
+
+def test_web_auth_reads_only_the_process_environment(tmp_path):
+    (tmp_path / '.env').write_text('JWT_SECRET=fixture-file-signing-secret-should-not-load\n')
+    env = {key: value for key, value in os.environ.items() if key != 'JWT_SECRET'}
+    command = [sys.executable, '-c', 'from prettynb_web.api import auth_api']
+    missing = subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert missing.returncode != 0
+    assert 'JWT_SECRET must contain at least 32 bytes' in missing.stderr
+    assert 'fixture-file-signing-secret' not in missing.stderr
+
+    supplied = subprocess.run(command, cwd=tmp_path, env={**env, 'JWT_SECRET': 'x' * 32},
+                              capture_output=True, text=True)
+    assert supplied.returncode == 0, supplied.stderr
 
 
 def test_selected_factory_keeps_shared_state_and_root_prefix(web_storage, web_framework):

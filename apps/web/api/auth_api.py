@@ -6,9 +6,9 @@ from prettynb_web.native_requests import ApplicationRequest as Request
 
 import secrets
 from datetime import UTC, datetime, timedelta
+from os import getenv
 
 import jwt
-from decouple import config
 from passlib.hash import bcrypt
 from pydantic import BaseModel, Field, field_validator
 from tortoise import connections, fields
@@ -17,8 +17,8 @@ from tortoise.models import Model
 from tortoise.transactions import in_transaction
 
 
-JWT_SECRET = config("JWT_SECRET")
-JWT_ALGO = config("JWT_ALGO", default="HS256")
+JWT_SECRET = getenv("JWT_SECRET", "")
+JWT_ALGO = getenv("JWT_ALGO", "HS256")
 TOKEN_LIFETIME = timedelta(days=30)
 BOOTSTRAP_HEADER = "X-PRETTYNB-Bootstrap-Token"
 MIN_SECRET_BYTES = 32
@@ -100,7 +100,7 @@ async def _has_ever_created_user() -> bool:
 
 
 def _require_bootstrap_token(request: Request) -> None:
-    expected = config("PRETTYNB_BOOTSTRAP_TOKEN", default="")
+    expected = getenv("PRETTYNB_BOOTSTRAP_TOKEN", "")
     supplied = request.headers.get(BOOTSTRAP_HEADER, "")
     configured_safely = len(expected.encode("utf-8")) >= MIN_SECRET_BYTES
     if (

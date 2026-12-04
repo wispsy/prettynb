@@ -100,7 +100,7 @@ python -c 'import secrets; print(secrets.token_urlsafe(32))'
 python -c 'import secrets; print(secrets.token_urlsafe(32))'
 ```
 
-Put the two different generated values in an untracked `apps/web/.env` file:
+Put the two different generated values in the private service environment file:
 
 ```bash
 PRETTYNB_DATA_DIR=/srv/prettynb-web
@@ -115,6 +115,10 @@ PRETTYNB_BOOTSTRAP_TOKEN=PASTE_SECOND_GENERATED_VALUE_HERE
 bytes. `PRETTYNB_ALLOWED_HOSTS` is a comma-separated list of exact hostnames; a
 wildcard is rejected. Protect the environment file with mode `0600`. Never
 commit it.
+
+The launcher reads its process environment. A generated systemd unit loads the
+file through `EnvironmentFile`, and the container profile supplies it through
+Compose. For a manual launch, export the values before invoking `prettynb-web`.
 
 The bootstrap token is temporary. It authorizes only the initial owner claim
 and should be removed after that claim succeeds. `JWT_SECRET` is durable state:
