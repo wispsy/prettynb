@@ -18,7 +18,7 @@ use a reviewed checkout and the pinned runtime requirements.
 | Area | Supported contract |
 | --- | --- |
 | Platform | Linux x86_64 with CPython 3.14 and the hash-locked wheel set |
-| Application | One Gunicorn instance with 1–4 `uvicorn_worker.UvicornWorker` processes; four by default |
+| Application | One Serve Runner pool with 1–4 Serve ASGI processes; four by default |
 | State | One local persistent data directory containing one SQLite database, pages, images, and layout settings |
 | Publication ownership | Explicit notebook owners with isolated namespaces, inventories and pruning |
 | Editors | Explicit site-owner, editor, reader and inbox roles; notebook publishing requires a grant and trusted authors |
@@ -171,7 +171,7 @@ Passwords must contain at least 12 characters and no more than 72 UTF-8 bytes.
 After the owner is created:
 
 1. Remove `PRETTYNB_BOOTSTRAP_TOKEN` from the server environment.
-2. Restart the Gunicorn service and its workers.
+2. Restart the web service and its workers.
 3. Confirm `/healthz` and `nb.get_authed_user()`.
 
 Anonymous registration never reopens, even if the owner row is deleted.
@@ -360,11 +360,11 @@ The integration suite requires a full checkout:
 cd apps/web
 python -m pip install --editable ../.. --editable .
 python -m pip install --requirement requirements-test.txt
-python -m coverage run --source=prettynb_web --omit="*/launch.py" -m pytest tests
+python -m coverage run --source=prettynb_web --omit="*/launch.py,*/worker.py" -m pytest tests
 python -m coverage report --show-missing --fail-under=90
 ```
 
-CI runs the suite and the exact four-worker Gunicorn command on Python 3.14.
+CI runs the suite and the exact four-worker launcher on Python 3.14.
 It also checks that an allowed host reaches `/healthz` and an unlisted host is
 rejected.
 

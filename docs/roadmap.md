@@ -27,7 +27,7 @@ The additional 0.10 block introduces the canonical `pretty_notebook` import and
 preferences, responsive navigation, coordinated local workers, VPS bundles and
 coverage auditing. Its six required child tasks are #145–#150; logging #151 is
 included in 0.11. Retain local SQLite, explicitly owned public notebooks, trusted editors and a
-TLS proxy, with one Gunicorn instance and up to four coordinated workers.
+TLS proxy, with one Serve Runner pool with up to four coordinated Serve ASGI workers.
 Release publication, hosted deployment, and new external service/provider
 decisions have their own authorization boundaries.
 

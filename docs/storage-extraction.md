@@ -1,7 +1,7 @@
 # Web storage extraction inventory
 
 This inventory is based on `32c0bda` and preserves the supported one-host Linux
-profile: up to four Gunicorn workers, one local SQLite database, one persistent
+profile: up to four Serve ASGI workers, one local SQLite database, one persistent
 state root and one application version at a time. It defines the first consumer
 for [PN-STORAGE-02](https://github.com/wispsy/prettynb/issues/187),
 not an ORM replacement or a database-format change.

@@ -1,7 +1,7 @@
 # Linux container deployment
 
 The optional container profile supports Linux x86_64 with Docker Engine, Compose
-2.30 or later, one local state directory, one Gunicorn instance with 1–4 workers,
+2.30 or later, one local state directory, one Serve Runner pool with 1–4 Serve ASGI workers,
 and an existing host nginx TLS proxy. It uses the same application factory,
 serialized migrations, owner bootstrap and local browser assets as the
 [VPS profile](vps-deployment.md). Docker Desktop and multiple replicas are outside
@@ -52,7 +52,7 @@ docker compose --file ./container-plan/compose.json up --detach --no-build --pul
 
 The container runs as UID/GID 10001 with a read-only root filesystem, dropped
 capabilities and a temporary `/tmp`. The bind mount holds the complete persistent
-state. Linux host networking lets Gunicorn bind only to host loopback and trust
+state. Linux host networking lets the web launcher bind only to host loopback and trust
 the existing loopback TLS proxy. Review/install the generated nginx configuration
 with your existing certificate, test it, and reload nginx explicitly.
 

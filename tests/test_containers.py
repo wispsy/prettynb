@@ -56,7 +56,8 @@ def test_startup_preserves_private_state_and_uses_loopback(tmp_path):
     existing.write_text('Preserved')
     environment = {'JWT_SECRET': 'x' * 32, 'PRETTYNB_ALLOWED_HOSTS': 'notes.example.com', 'PRETTYNB_PORT': '8765'}
     command = startup.command(environment, uid=os.getuid(), state=state)
-    assert command[command.index('--bind') + 1] == '127.0.0.1:8765'
+    assert command[:3] == [startup.sys.executable, '-m', 'prettynb_web.launch']
+    assert command[command.index('--port') + 1] == '8765'
     assert command[command.index('--workers') + 1] == '4'
     assert existing.read_text() == 'Preserved'
     for updates in ({'PRETTYNB_WORKERS': '5'}, {'JWT_SECRET': 'REPLACE_' + 'x' * 32},

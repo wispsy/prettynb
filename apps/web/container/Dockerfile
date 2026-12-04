@@ -13,7 +13,7 @@ COPY docs/prettynb.md /app/docs/prettynb.md
 COPY src /app/src
 RUN python -m pip install --no-deps --no-build-isolation . && python -m pip check
 
-COPY apps/web/pyproject.toml apps/web/MANIFEST.in apps/web/README.md apps/web/LICENSE apps/web/__init__.py apps/web/launch.py /app/web/
+COPY apps/web/pyproject.toml apps/web/MANIFEST.in apps/web/README.md apps/web/LICENSE apps/web/__init__.py apps/web/launch.py apps/web/worker.py /app/web/
 COPY apps/web/api /app/web/api
 COPY apps/web/views /app/web/views
 COPY apps/web/templates/shared /app/web/templates/shared

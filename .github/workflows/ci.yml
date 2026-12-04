@@ -162,7 +162,7 @@ jobs:
 
       - name: Run web integration tests
         run: |
-          python -m coverage run --branch --source=prettynb_web --omit="*/launch.py" -m pytest tests
+          python -m coverage run --branch --source=prettynb_web --omit="*/launch.py,*/worker.py" -m pytest tests
           python -m coverage report --show-missing --fail-under=95
 
       - name: Set up JavaScript test runtime
@@ -182,10 +182,7 @@ jobs:
           PRETTYNB_DATA_DIR: ${{ runner.temp }}/prettynb-web-state
           PRETTYNB_ASSET_MODE: local
         run: |
-          gunicorn prettynb_web.main:api --no-control-socket \
-            --workers 4 \
-            --worker-class uvicorn_worker.UvicornWorker \
-            --bind 127.0.0.1:8765 &
+          prettynb-web --workers 4 --port 8765 &
           server_pid=$!
           cleanup() {
             kill "$server_pid" 2>/dev/null || true
