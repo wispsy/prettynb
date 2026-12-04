@@ -27,6 +27,9 @@ def check_distributions(directory=Path("dist/prettynb")):
         assert not names & {"pretty-notebook", "pnbp"}, "Legacy distributions must not be dependencies"
         assert not any(item.lower().startswith("markdown") and ";" not in item for item in requirements), "Python-Markdown must remain optional"
         assert not any(path.startswith(("pnbp/", "pretty_notebook/")) for path in files)
+        for module in ("metadata.py", "query.py", "remote.py", "commands/remote.py"):
+            assert "prettynb/" + module in files
+        assert not any(set(Path(path).parts) & {".prettynb", ".pnbp"} or Path(path).name == "pnbp_settings.json" for path in files), "Private notebook state must not enter a wheel"
         assert "prettynb/markdown/parser.py" in files
         assert "prettynb/markdown/dialect.py" in files
         assert "prettynb/__init__.py" in files
@@ -42,6 +45,7 @@ def check_distributions(directory=Path("dist/prettynb")):
         prefix = f"prettynb-{project['version']}/"
         assert all(path == prefix.rstrip("/") or path.startswith(prefix) for path in files)
         assert prefix + "src/prettynb/__init__.py" in files
+        assert not any(set(Path(path).parts) & {".prettynb", ".pnbp"} or Path(path).name == "pnbp_settings.json" for path in files), "Private notebook state must not enter a source distribution"
         assert not any(path.startswith((prefix + "src/pnbp/", prefix + "src/pretty_notebook/", prefix + "packages/pnbp-transition/")) for path in files)
         metadata = BytesParser().parsebytes(source.extractfile(prefix + "PKG-INFO").read())
         assert metadata["Name"] == "prettynb" and metadata["Version"] == project["version"]
