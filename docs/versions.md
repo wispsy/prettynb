@@ -1,9 +1,13 @@
 # Versions and support
 
-The 0.13.0 baseline requires Python 3.14 or newer and uses `prettynb` as the
+The 0.14.0 release requires Python 3.14 or newer and uses `prettynb` as the
 only distribution, Python package and executable. No legacy namespace aliases
 or transition distribution are included. See the [namespace guide](package-migration.md)
 for configuration and deployment preparation.
+
+The [0.14 notes](release-0.14.0.md) describe publication recovery, typed properties
+and current queries. The [0.13 baseline](release-0.13.0.md) records the namespace
+cutover.
 
 The [0.12 notes](release-0.12.0.md) and earlier release notes describe their
 original artifacts and support contracts. [Dependency migration](dependency-migration.md)

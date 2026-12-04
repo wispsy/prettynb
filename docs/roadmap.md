@@ -112,3 +112,18 @@ implementation is tracked in [PERF-01A](https://github.com/wispsy/prettynb/issue
 [prettynb Project](https://github.com/orgs/wispsy/projects/20).
 The [performance guide](publication-performance.md) records the reproducible
 1k, 3k, 10k and 50k-note measurements and validation boundaries.
+
+## Selected 0.14 scope
+
+[REL-14 #246](https://github.com/wispsy/prettynb/issues/246) selects actionable
+publication diagnostics/route compatibility (#240), checked deleted-identity
+recovery/moves (#241), explicit remote lifecycle commands (#242), scrolling code
+backgrounds (#243), bounded typed metadata (#244) and read-only property queries
+(#245). It includes the merged unreleased link/routing/performance work.
+
+The existing URL policy remains; exact-path mapping, web packaging, a separately
+versioned TUI, plugin contracts, persistent incremental indexing and broader
+knowledge entities remain v0.15 discussion topics. Package publication is
+authorized for this release; live activation and notebook republishing remain
+separate. The [release notes](release-0.14.0.md) and
+[readiness record](release-0.14.0-readiness.md) retain its scope and gates.
