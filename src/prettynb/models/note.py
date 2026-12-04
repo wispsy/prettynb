@@ -86,6 +86,22 @@ class Note(namedtuple('Note', ['name', 'md', 'links', 'tags', 'urls', 'codeblock
 		return cached
 
 	@property
+	def metadata(self):
+		"""Read typed metadata from current source without modifying the note."""
+		from prettynb.metadata import read_metadata
+		key = (self.current_md, self.source_path)
+		cached = getattr(self, "_metadata_cache", None)
+		if cached is None or cached[0] != key:
+			cached = (key, read_metadata(self.current_md, source_path=self.source_path))
+			self._metadata_cache = cached
+		return cached[1]
+
+	@property
+	def properties(self):
+		"""Deeply immutable typed properties from the optional Metadata section."""
+		return self.metadata.properties
+
+	@property
 	def current_links(self):
 		return self.current_content.links
 

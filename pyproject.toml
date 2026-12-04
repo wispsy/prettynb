@@ -29,6 +29,7 @@ dependencies = [
     "expose-interface>=0.1.0,<0.2",
     "requ>=0.2.0,<0.3",
     "parse-md>=0.1.0,<0.2",
+    "PyYAML>=6.0.4,<7",
     "escape-colors[markdown]>=0.3.0,<0.4",
 ]
 

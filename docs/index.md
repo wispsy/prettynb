@@ -21,6 +21,7 @@ web-framework-migration
 settings
 editing
 local-search
+metadata
 navigation
 identities
 links
