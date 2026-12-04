@@ -12,7 +12,7 @@ import tempfile
 
 def check():
     assert all(find_spec(name) is None for name in (
-        'fastapi', 'starlette', 'click', 'gunicorn', 'uvicorn', 'decouple', 'aiofiles',
+        'fastapi', 'starlette', 'click', 'gunicorn', 'uvicorn', 'decouple', 'aiofiles', 'pydantic',
     ))
     assert version('expose-api') == '0.2.0'
     assert version('backpack-store') == '0.2.0'

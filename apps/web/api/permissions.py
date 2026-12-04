@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import secrets
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from enforce_type import Length, Max, Min
 from tortoise import connections
 
 from .auth_api import User, get_current_user, unauthorized
@@ -75,12 +75,14 @@ async def authenticate_credential(token):
     return await principal_for(user, scopes=json.loads(credential['scopes']), notebook=credential['notebook'])
 
 
-class GrantInput(BaseModel):
-    notebook: str = Field(default='default', min_length=1, max_length=100)
-    permissions: list[Literal['read', 'publish', 'logs']] = Field(max_length=3)
+@dataclass(frozen=True, slots=True)
+class GrantInput:
+    permissions: Annotated[list[Literal['read', 'publish', 'logs']], Length(max=3)]
+    notebook: Annotated[str, Length(min=1, max=100)] = 'default'
 
 
-class RoleInput(BaseModel):
+@dataclass(frozen=True, slots=True)
+class RoleInput:
     role: Literal['owner', 'editor', 'reader', 'inbox']
 
 
@@ -109,10 +111,11 @@ async def set_grants(user_id: int, data: GrantInput, request: Request):
     return data
 
 
-class CredentialInput(BaseModel):
-    notebook: str = Field(default='default', min_length=1, max_length=100)
-    scopes: list[Literal['site', 'inbox', 'read', 'publish', 'logs']] = Field(min_length=1, max_length=5)
-    lifetime_days: int = Field(default=30, ge=1, le=90)
+@dataclass(frozen=True, slots=True)
+class CredentialInput:
+    scopes: Annotated[list[Literal['site', 'inbox', 'read', 'publish', 'logs']], Length(min=1, max=5)]
+    notebook: Annotated[str, Length(min=1, max=100)] = 'default'
+    lifetime_days: Annotated[int, Min(1), Max(90)] = 30
 
 
 async def create_credential(data: CredentialInput, user=None):

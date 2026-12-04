@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from datetime import date, datetime, time
 from email.message import Message
 import inspect
@@ -12,7 +12,6 @@ from types import SimpleNamespace
 from expose_api import JSONResponse, MultipartLimits, Response, UploadFile
 from expose_api import HTTPException
 from enforce_type import ValidationError as TypedInputError
-from pydantic import BaseModel, ValidationError
 
 from prettynb_web.web_errors import InputErrors
 
@@ -78,8 +77,8 @@ class ApplicationRequest:
 
 
 def json_value(value):
-    if isinstance(value, BaseModel):
-        return value.model_dump(mode='json')
+    if is_dataclass(value) and not isinstance(value, type):
+        return json_value(asdict(value))
     if isinstance(value, (datetime, date, time)):
         return value.isoformat()
     if isinstance(value, Mapping):
@@ -158,13 +157,7 @@ async def model_input(request, schema):
     body = (await request.resolve(JSONBody)).value
     if body is MISSING or body is None:
         missing_input()
-    try:
-        return schema.validate_python(body, from_attributes=True)
-    except ValidationError as error:
-        details = error.errors(include_url=False)
-        for detail in details:
-            detail['loc'] = ['body', *detail['loc']]
-        raise InputErrors(json_value(details)) from None
+    return _typed_input(schema, body, 'body')
 
 
 @dataclass(frozen=True)
@@ -218,13 +211,9 @@ def validated(schema, value, location, errors):
         errors.append({'type': 'missing', 'loc': list(location), 'msg': 'Field required', 'input': None})
         return None
     try:
-        return schema.validate_python(value, from_attributes=True)
-    except ValidationError as error:
-        for detail in error.errors(include_url=False):
-            detail['loc'] = [*location, *detail['loc']]
-            if detail['type'] == 'missing' and location[0] == 'query':
-                detail['input'] = None
-            errors.append(detail)
+        return schema.load(value)
+    except TypedInputError as error:
+        errors.extend(_typed_errors(error, location))
         return None
 
 
@@ -252,5 +241,9 @@ def _typed_input(plan, values, location):
     try:
         return plan.load(values)
     except TypedInputError as error:
-        raise InputErrors([{'type': issue.code, 'loc': [location, *issue.path], 'msg': issue.expected}
-                           for issue in error.issues]) from None
+        raise InputErrors(_typed_errors(error, (location,))) from None
+
+
+def _typed_errors(error, location):
+    return [{'type': issue.code, 'loc': [*location, *issue.path], 'msg': issue.expected}
+            for issue in error.issues]

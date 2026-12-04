@@ -6,24 +6,34 @@ from prettynb_web.native_requests import ApplicationRequest as Request
 import asyncio
 import hashlib
 
-from pydantic import BaseModel, ConfigDict, Field
+from dataclasses import dataclass
+import re
+from typing import Annotated
+
+from enforce_type import Length
 
 from . import catalog, publish_api
 from .atomic_io import atomic_write_bytes
 from .notebooks import publication_store, image_directory
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
 class CheckedPublication(publish_api.PublicationInput):
-    source_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
-    rendered_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
-    renderer_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    source_hash: str
+    rendered_hash: str
+    renderer_fingerprint: str
+
+    def __post_init__(self):
+        for digest in (self.source_hash, self.rendered_hash, self.renderer_fingerprint):
+            if not re.fullmatch(r"[a-f0-9]{64}", digest):
+                raise ValueError("Publication digests must be lowercase SHA-256 hex strings.")
 
 
-class MovePublication(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    previous_name: str = Field(max_length=499)
-    name: str = Field(max_length=499)
-    restore: bool = Field(default=False, strict=True)
+@dataclass(frozen=True, slots=True)
+class MovePublication:
+    previous_name: Annotated[str, Length(max=499)]
+    name: Annotated[str, Length(max=499)]
+    restore: bool = False
 
 
 def precondition(request, *, creating=True):

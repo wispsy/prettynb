@@ -7,7 +7,11 @@ from pathlib import Path
 from uuid import uuid4
 import json
 
-from pydantic import BaseModel, Field
+from dataclasses import dataclass
+import re
+from typing import Annotated
+
+from enforce_type import Length, Min
 from tortoise import connections
 from tortoise.transactions import in_transaction
 
@@ -21,9 +25,14 @@ OWNERSHIP_SCHEMA = (
 )
 
 
-class NotebookInput(BaseModel):
-    slug: str = Field(pattern=r'^[a-z0-9]+(?:-[a-z0-9]+)*$', max_length=80)
-    owner_id: int = Field(ge=1)
+@dataclass(frozen=True, slots=True)
+class NotebookInput:
+    slug: Annotated[str, Length(max=80)]
+    owner_id: Annotated[int, Min(1)]
+
+    def __post_init__(self):
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", self.slug):
+            raise ValueError("Invalid notebook slug.")
 
 
 async def notebook_record(slug):

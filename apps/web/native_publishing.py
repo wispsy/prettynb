@@ -4,7 +4,7 @@ from typing import Annotated
 
 from expose_api import HTTPRequest, JSONResponse
 from expose_api import HTTPException
-from pydantic import Field, TypeAdapter
+from enforce_type import Length, compile_type
 
 from prettynb_web.api import operation_logs, permissions, publish_api, publishing_api
 from prettynb_web.native_requests import (ApplicationRequest, Authentication, BODY_LIMIT, JSONBody,
@@ -45,10 +45,10 @@ class PublishingAudit:
 
 
 def register(app, services, overrides):
-    publication = TypeAdapter(publish_api.PublicationInput)
-    claims = TypeAdapter(Annotated[list[publish_api.RouteClaim], Field(max_length=200)])
-    checked = TypeAdapter(publishing_api.CheckedPublication)
-    move_input = TypeAdapter(publishing_api.MovePublication)
+    publication = compile_type(publish_api.PublicationInput)
+    claims = compile_type(Annotated[list[publish_api.RouteClaim], Length(max=200)])
+    checked = compile_type(publishing_api.CheckedPublication)
+    move_input = compile_type(publishing_api.MovePublication)
     async def load_authentication(request):
         return await authentication(request, overrides)
     app.provide(Authentication, load_authentication)

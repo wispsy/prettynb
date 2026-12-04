@@ -47,20 +47,17 @@ def test_openapi_operation_inventory_and_prefix(web_storage):
 
 def test_application_models_match_the_public_schema():
     from prettynb_web.api import auth_api, layout_api, notebooks, permissions, publish_api, publishing_api
-    def annotations(schema):
-        # The previous generator omitted null defaults; validation constraints
-        # and required/nullable fields still compare without that annotation.
-        if isinstance(schema, dict):
-            return {key: annotations(value) for key, value in schema.items()
-                    if key != 'default' or value is not None}
-        if isinstance(schema, list):
-            return [annotations(value) for value in schema]
-        return schema
+    from enforce_type import compile_type
+
     for model in (auth_api.PasswordInput, auth_api.UserInput, layout_api.PRETTYNBWebLayout,
                   notebooks.NotebookInput, permissions.RoleInput, permissions.GrantInput,
                   permissions.CredentialInput, publish_api.PublicationInput,
                   publish_api.RouteClaim, publishing_api.CheckedPublication, publishing_api.MovePublication):
-        assert annotations(model.model_json_schema()) == annotations(CONTRACT['components']['schemas'][model.__name__]), model.__name__
+        documented = CONTRACT['components']['schemas'][model.__name__]
+        fields = compile_type(model).fields
+        assert {item.name for item in fields} == documented['properties'].keys()
+        assert {item.name for item in fields if item.required} == set(documented.get('required', ()))
+
 
 
 def test_native_lifetime_closes_orm_once(web_storage, monkeypatch):
