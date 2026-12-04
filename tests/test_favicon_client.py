@@ -82,7 +82,7 @@ def test_favicon_cli_reports_new_url_and_optional_local_server(notebook, tmp_pat
         return Response()
 
     monkeypatch.setattr("prettynb._internal.publishing.http.post", post)
-    result = CliRunner().invoke(cli, ["favicon", str(image)] + (["--local"] if local else []))
+    result = CliRunner().invoke(cli, ["publish", "favicon", str(image)] + (["--local"] if local else []))
     assert result.exit_code == 0, result.output
     assert result.output.strip() == "/notes/static/favicon/version.png"
     assert calls == [("http://127.0.0.1:8000" if local else "https://example.com/notes") + "/api/favicon"]
@@ -98,7 +98,7 @@ def test_favicon_cli_reports_failure_without_credentials(notebook, tmp_path, mon
         raise http.ConnectionError("private-site-token")
 
     monkeypatch.setattr("prettynb._internal.publishing.http.post", failed)
-    result = CliRunner().invoke(cli, ["favicon", str(image)])
+    result = CliRunner().invoke(cli, ["publish", "favicon", str(image)])
     assert result.exit_code != 0
     assert "Could not update the site favicon" in result.output
     assert "private-site-token" not in result.output

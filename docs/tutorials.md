@@ -192,7 +192,7 @@ notebook settings before using CLI publication; keep tokens in the separate
 credential file or `API_TOKEN` environment variable. Then preview:
 
 ```bash
-prettynb --notebook ~/notes commit-stage --json --mode checked
+prettynb --notebook ~/notes publish plan --json --mode checked
 ```
 
 For Python, reopen the publication notebook with the same hierarchical route
@@ -224,7 +224,7 @@ Preview reads remote capabilities/inventory; it writes no publication or local
 sync receipts. Execute only after reviewing that concrete plan. The client
 revalidates source and remote revisions, stops on conflict, and records successful
 receipts. Retry partial success by preparing a fresh plan. The CLI equivalent
-for a fresh reviewed run is `commit-remote --mode checked`.
+for a fresh reviewed run is `publish apply --mode checked`.
 
 Remote pages are preserved by default. Use `--prune` only after reviewing a
 pruning plan and establishing that this notebook owns the selected remote
@@ -247,8 +247,8 @@ PRETTYNB_ASSET_MODE=local gunicorn main:api --no-control-socket --workers 4 \
 
 Keep the production TLS proxy and Host allowlist from the deployment contract.
 Set the site `TITLE` and
-navigation settings, then send `commit-settings`. The owner can replace the
-PNG favicon with `prettynb favicon ./site.png`; [site identity](web.md#site-titles-and-favicon)
+navigation settings, then send `publish settings`. The owner can replace the
+PNG favicon with `prettynb publish favicon ./site.png`; [site identity](web.md#site-titles-and-favicon)
 documents PNG validation, durable storage and content-versioned browser URLs.
 
 Visit a canonical publication URL, use `/n/search` for [public literal search](public-search.md),

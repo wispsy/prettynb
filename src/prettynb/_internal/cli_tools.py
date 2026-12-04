@@ -6,7 +6,16 @@ import shlex
 import subprocess
 import tempfile
 
+from escape_colors import ansi_print, cyan, green, red, reset, yellow
 from expose_interface import CommandError
+
+
+def print_action(action, message):
+    color = {'delete': red, 'release': red, 'conflict': red, 'move': yellow,
+             'public': green, 'create': green, 'update': yellow,
+             'deleted': yellow}.get(action, cyan)
+    ansi_print(f'{color}{action}:{reset}', end=' ')
+    print(message)
 
 
 def limit_value(value):

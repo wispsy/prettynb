@@ -321,7 +321,7 @@ def test_commit_remote_reports_http_failure_with_nonzero_status(
 		raise http.HTTPError("HTTP 500")
 
 	monkeypatch.setattr(Notebook, "post_commits_to_web_api", fail)
-	result = CliRunner().invoke(cli, ["commit-remote"])
+	result = CliRunner().invoke(cli, ["publish", "apply"])
 
 	assert result.exit_code != 0
 	assert "Publication failed" in result.output

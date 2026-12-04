@@ -1,7 +1,7 @@
 # Publication performance
 
 Checked publishing validates the notebook, remote inventory, route claims and
-exact source/rendered hashes before showing its plan. `prettynb commit-stage`
+exact source/rendered hashes before showing its plan. `prettynb publish plan`
 reports those phases and rendering counts on stderr; `--json` keeps the plan on
 stdout. A busy render should therefore remain distinguishable from a remote
 request. Library calls can supply a structured progress callback.

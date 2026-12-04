@@ -41,9 +41,11 @@ def _setup(context: Context, notebook_path: Path | None = None, notebook_profile
 	context.obj = {"selection": selection, "notebook": None}
 
 
-app = Interface("prettynb", setup=_setup)
-app.add_interface(deploy)
-app.add_interface(remote)
+app = Interface("prettynb", description="Manage Markdown notebooks and publish them to the web.", setup=_setup)
+app.add_interface(deploy, section="Server operations")
+app.add_interface(remote, section="Publishing")
+publish_commands = app.add_interface(
+	Interface("publish", description="Plan, apply, and configure publication."), section="Publishing")
 cli = app.main
 
 
@@ -304,8 +306,6 @@ def doctor(context: Context, *, output_json: bool = False):
 
 
 
-""" prettynb/apps/web api connection commands:
-"""
 def _publication_progress(phase, completed, total):
 	if phase in {"rendering", "routes", "images"} and completed not in {0, total} and completed % 100:
 		return
@@ -340,49 +340,33 @@ def _publish_notebook(notebook, **kwargs):
 		raise CommandError(f'Publication failed: {error}') from error
 
 
-@app.program
+@publish_commands.program(name="render")
+@_command_errors
 def commit_html(context: Context):
-	""" if note contains #public, -> HTML_PATH/.html 
-		(for local debugging when running remote server 
-		and not a concurrent localhost instance...)
-	"""
-	# ^^ docstring == help message
-	nb = _open_notebook(context)
-	nb.write_commits_to_local_html()
+	"""Render public notes to the local HTML output directory."""
+	_open_notebook(context).write_commits_to_local_html()
 
 
-@app.program
-@flag('--prune', help='Remove every remote page absent from this notebook after successful uploads.')
+@publish_commands.program(name="apply")
+@flag('--local', help='Send to the local web server instead of the configured endpoint.')
+@flag('--prune', help='Unpublish remote pages absent from the notebook after successful uploads.')
 @flag('--refresh-images', help='Resend referenced images even when their names already exist remotely.')
 @option('--mode', choices=['auto', 'checked', 'legacy'], default='auto')
 @flag('--accept-remote', help='Use reviewed current remote versions after a sync conflict.')
-@option('--directory', help='Publish discovered notes inside this notebook-relative directory (checked mode).')
+@option('--directory', help='Publish notes inside this notebook-relative directory (checked mode).')
 @_command_errors
-def commit_remote(context: Context, *, prune: bool = False, refresh_images: bool = False, mode = 'auto', accept_remote: bool = False, directory = None):
-	""" if note contains #public, -> 
-		selective update POST to .../apps/web api
-		@ {API_BASE}/api/publishment
-	"""
+def commit_remote(context: Context, *, local: bool = False, prune: bool = False,
+                  refresh_images: bool = False, mode='auto', accept_remote: bool = False, directory=None):
+	"""Publish to the configured server."""
 	nb = _open_publication_notebook(context)
-	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, directory=directory)
+	if local:
+		nb.API_BASE = 'http://127.0.0.1:8000'
+	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode,
+		accept_remote=accept_remote, directory=directory)
 
 
-@app.program
-@flag('--prune', help='Remove every remote page absent from this notebook after successful uploads.')
-@flag('--refresh-images', help='Resend referenced images even when their names already exist remotely.')
-@option('--mode', choices=['auto', 'checked', 'legacy'], default='auto')
-@flag('--accept-remote', help='Use reviewed current remote versions after a sync conflict.')
-@option('--directory', help='Publish discovered notes inside this notebook-relative directory (checked mode).')
-@_command_errors
-def commit_local(context: Context, *, prune: bool = False, refresh_images: bool = False, mode = 'auto', accept_remote: bool = False, directory = None):
-	""" commit -> localhost .../apps/web instance
-	""" # a convenience command
-	nb = _open_publication_notebook(context)
-	nb.API_BASE = 'http://127.0.0.1:8000'
-	_publish_notebook(nb, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, directory=directory)
-
-
-@app.program
+@publish_commands.program(name="plan")
+@flag('--local', help='Inspect the local web server instead of the configured endpoint.')
 @flag('--json', dest='output_json')
 @option('--limit', type=limit_value, default=200)
 @option('--offset', type=offset_value, default=0)
@@ -393,11 +377,11 @@ def commit_local(context: Context, *, prune: bool = False, refresh_images: bool 
 @flag('--accept-remote', help='Preview using reviewed current remote versions after a sync conflict.')
 @option('--directory', help='Preview discovered notes inside this notebook-relative directory (checked mode).')
 @_command_errors
-def commit_stage(context: Context, *, output_json: bool = False, limit = 200, offset = 0, conflicts_only: bool = False, mode = 'auto', prune: bool = False, refresh_images: bool = False, accept_remote: bool = False, directory = None):
-	""" *only* print commit- changes against nb.API_BASE
-		to the terminal (staging view)
-	"""
+def commit_stage(context: Context, *, local: bool = False, output_json: bool = False, limit = 200, offset = 0, conflicts_only: bool = False, mode = 'auto', prune: bool = False, refresh_images: bool = False, accept_remote: bool = False, directory = None):
+	"""Preview publication changes without writing to the server."""
 	nb = _open_publication_notebook(context)
+	if local:
+		nb.API_BASE = 'http://127.0.0.1:8000'
 	if output_json or offset or conflicts_only:
 		try:
 			_json_echo(nb.publication_plan(limit=limit, offset=offset, conflicts_only=conflicts_only, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=_publication_progress, directory=directory), nb)
@@ -407,8 +391,9 @@ def commit_stage(context: Context, *, output_json: bool = False, limit = 200, of
 		_publish_notebook(nb, stage_only=True, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, directory=directory)
 
 
-@app.program
+@publish_commands.program(name='settings')
 @flag('--local', default=False, help='post to localhost instead of the configured API_BASE')
+@_command_errors
 def commit_settings(context: Context, *, local: bool = False):
 	"""Send configured layout settings to the web API.
 	"""
@@ -420,7 +405,7 @@ def commit_settings(context: Context, *, local: bool = False):
 	nb.web_settings_post()
 
 
-@app.program
+@publish_commands.program(name='favicon')
 @argument('path', type=existing_file)
 @flag('--local', help='Upload to localhost instead of the configured API_BASE.')
 @_command_errors

@@ -323,14 +323,14 @@ def test_checked_cli_preview_and_execution_report_conflicts_with_nonzero_exit(lo
     monkeypatch.setenv("NOTE_PATH", local.NOTE_PATH)
     monkeypatch.setenv("API_BASE", local.API_BASE)
     monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
-    preview = CliRunner().invoke(cli, ["commit-stage", "--json", "--mode", "checked", "--prune"])
+    preview = CliRunner().invoke(cli, ["publish", "plan", "--json", "--mode", "checked", "--prune"])
     assert preview.exit_code == 0 and json.loads(preview.stdout)["mode"] == "revision-1"
     assert "Rendering publications... 1 / 1" in preview.stderr
     assert "Publication plan ready" in preview.stderr
     assert not receipt_path(local).exists()
-    assert CliRunner().invoke(cli, ["commit-remote", "--mode", "checked"]).exit_code == 0
+    assert CliRunner().invoke(cli, ["publish", "apply", "--mode", "checked"]).exit_code == 0
     remote.seed("note.html")
-    failed = CliRunner().invoke(cli, ["commit-remote", "--mode", "checked"])
+    failed = CliRunner().invoke(cli, ["publish", "apply", "--mode", "checked"])
     assert failed.exit_code == 1 and "conflicts" in failed.output
 
 
@@ -493,7 +493,7 @@ def test_cli_directory_preview_reports_selected_scope(local, remote, monkeypatch
     monkeypatch.setenv("API_BASE", local.API_BASE)
     monkeypatch.setenv("NOTE_NESTED", "all")
     monkeypatch.setenv("PRETTYNB_SETTINGS", "off")
-    result = CliRunner().invoke(cli, ["commit-stage", "--json", "--directory", "section", "--mode", "checked"])
+    result = CliRunner().invoke(cli, ["publish", "plan", "--json", "--directory", "section", "--mode", "checked"])
     assert result.exit_code == 0, result.output
     preview = json.loads(result.stdout)
     assert preview["directory"] == "section"

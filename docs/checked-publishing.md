@@ -76,7 +76,7 @@ refresh the notebook; timestamps alone never authorize reuse. Planning checks th
 source set again after rendering, including files added during the operation.
 
 The publication CLI reports loading, remote reads, route validation, rendering
-counts, and completion on stderr, including when `commit-stage --json` sends the
+counts, and completion on stderr, including when `publish plan --json` sends the
 plan to stdout. Redirect stderr separately if saving a JSON plan. Library calls
 are silent by default; pass `progress=callback` to the planning or publishing
 methods to receive `(phase, completed, total)` events. Progress does not weaken
@@ -103,11 +103,11 @@ The legacy preview retains its timestamp limits and cannot promise checked write
 ## Directory selection
 
 Use `directory="python"` with the planning or publishing methods, or pass
-`--directory python` to `commit-stage`, `commit-remote`, or `commit-local`:
+`--directory python` to `publish plan`, `publish apply`, or `publish apply --local`:
 
 ```bash
-prettynb --notebook ~/notes commit-stage --directory python --mode checked --json
-prettynb --notebook ~/notes commit-remote --directory python --mode checked
+prettynb --notebook ~/notes publish plan --directory python --mode checked --json
+prettynb --notebook ~/notes publish apply --directory python --mode checked
 ```
 
 The directory is relative to the notebook root and must already exist inside it.
@@ -161,9 +161,9 @@ ETags and never bypasses concurrent-write protection. A newly appearing remote
 page after a plan was prepared also requires replanning. Shared ownership and
 shared pruning remain outside this protocol until PUB-04.
 
-The CLI supports `--mode auto|checked|legacy` on `commit-stage`, `commit-remote`,
-and `commit-local`. Preview with `prettynb commit-stage --json --mode checked --prune`;
-publish with `prettynb commit-remote --mode checked`. After reviewing a remote conflict,
+The CLI supports `--mode auto|checked|legacy` on `publish plan`, `publish apply`,
+and `publish apply --local`. Preview with `prettynb publish plan --json --mode checked --prune`;
+publish with `prettynb publish apply --mode checked`. After reviewing a remote conflict,
 `--accept-remote` selects its current checked versions. `--prune` is always explicit
 and requires sole ownership of the target's page namespace. Legacy mode retains
 its 0.9 timestamp and concurrency limits.
@@ -172,7 +172,7 @@ its 0.9 timestamp and concurrency limits.
 
 Checked previews include action totals and `conflict_count` for the entire plan.
 Text staging summarizes the plan and shows up to 20 actionable entries with
-reasons. Read every conflict using `commit-stage --json --conflicts-only`, then
+reasons. Read every conflict using `publish plan --json --conflicts-only`, then
 advance `--offset` by `--limit` (1–200) until `truncated` is false. Filtering
 precedes pagination, so conflicts after the first 200 publications remain visible.
 

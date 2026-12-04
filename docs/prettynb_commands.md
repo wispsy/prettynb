@@ -42,10 +42,10 @@ and [backups](backups.md) for preview-first stopped-site recovery.
 | `identity status`, `identity reconcile`, `identity fork` | Deliberate [identity operations](identities.md) |
 | `search QUERY` | Current local [search](local-search.md), field/tag filters and `--json` |
 | `status --json` | Bounded local pending-edit/status report |
-| `commit-stage [--json] [--directory PATH]` | Remote read-only [publication plan](checked-publishing.md#local-plans), with progress on stderr |
-| `commit-remote`, `commit-local` | Explicit checked/legacy [publication](checked-publishing.md#execution-and-recovery); `--directory PATH` selects checked [directory publication](checked-publishing.md#directory-selection) |
-| `commit-html` | Local rendered HTML export to `HTML_PATH` |
-| `commit-settings [--local]`, `favicon PATH [--local]` | [Site presentation and favicon](web.md#site-titles-and-favicon) |
+| `publish plan [--json] [--directory PATH]` | Remote read-only [publication plan](checked-publishing.md#local-plans), with progress on stderr |
+| `publish apply`, `publish apply --local` | Explicit checked/legacy [publication](checked-publishing.md#execution-and-recovery); `--directory PATH` selects checked [directory publication](checked-publishing.md#directory-selection) |
+| `publish render` | Local rendered HTML export to `HTML_PATH` |
+| `publish settings [--local]`, `publish favicon PATH [--local]` | [Site presentation and favicon](web.md#site-titles-and-favicon) |
 | `note operations`, `note recover ID` | [Interrupted move recovery](links.md#interrupted-operations) |
 
 ## Reports and source-transforming commands

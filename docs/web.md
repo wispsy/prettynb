@@ -194,8 +194,8 @@ from shared backups, and treat every bearer token as a password.
 Review changes before sending them:
 
 ```bash
-prettynb commit-stage --json --mode checked
-prettynb commit-remote --mode checked
+prettynb publish plan --json --mode checked
+prettynb publish apply --mode checked
 ```
 
 The client compares source/rendered/image hashes and checked
@@ -206,7 +206,7 @@ timestamp comparisons; `touch-all-public` requests a refresh in that legacy mode
 `--refresh-images` explicitly resends referenced images.
 
 Pruning is intentionally explicit. Use `--prune` only after reviewing
-`prettynb commit-stage` and confirming the selected `SERVER_NOTEBOOK` scope. It deletes pages absent from
+`prettynb publish plan` and confirming the selected `SERVER_NOTEBOOK` scope. It deletes pages absent from
 that notebook only. Requests without a notebook header select `default`;
 legacy endpoints enforce the same ownership boundary. Shared multi-notebook
 ownership remains outside the historical 0.9 contract.
@@ -225,7 +225,7 @@ place and can safely be retried.
 ## Site titles and favicon
 
 The layout's `TITLE` is the site title. Set it in the notebook's presentation
-settings and send it with `prettynb commit-settings` or authenticated
+settings and send it with `prettynb publish settings` or authenticated
 `POST /api/layout`. The home page uses that title; publication pages use
 their configured publication title followed by the site title. Contact and
 missing-page responses have their own page titles. Titles are escaped as text.
@@ -233,9 +233,9 @@ missing-page responses have their own page titles. Titles are escaped as text.
 The client includes a dedicated favicon command:
 
 ```bash
-prettynb favicon ./site.png
+prettynb publish favicon ./site.png
 # For the local development server:
-prettynb favicon ./site.png --local
+prettynb publish favicon ./site.png --local
 ```
 
 From Python, use `nb.post_favicon("./site.png")`. Both use the notebook's

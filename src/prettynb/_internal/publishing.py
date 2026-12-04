@@ -224,6 +224,7 @@ def delete_unlisted_post(notebook, rname):
 
 def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=False, mode="auto", accept_remote=False, progress=None, directory=None):
 	from prettynb._internal import publication_plan as _publication_plan, publication_execute as _publication_execute
+	from prettynb._internal.cli_tools import print_action
 	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress, directory=directory)
 	if plan is None:
 		return _legacy_post_commits(notebook, stage_only, prune=prune, refresh_images=refresh_images)
@@ -233,13 +234,13 @@ def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=Fals
 		conflicts = [item for item in (*plan.pages, *plan.images) if item.action == "conflict"]
 		visible = conflicts if conflicts else [item for item in (*plan.pages, *plan.images) if item.action != "unchanged"]
 		for action in visible[:20]:
-			print(f"{action.action}: {action.name}" + (f" — {action.detail}" if action.detail else ""))
+			print_action(action.action, action.name + (f" — {action.detail}" if action.detail else ""))
 		if len(visible) > 20:
-			print(f"Showing 20 of {len(visible)} actions; use commit-stage --json --offset N" + (" --conflicts-only" if conflicts else "") + " for the complete report.")
+			print(f"Showing 20 of {len(visible)} actions; use publish plan --json --offset N" + (" --conflicts-only" if conflicts else "") + " for the complete report.")
 		return preview
 	result = _publication_execute.execute(notebook, plan)
 	for action in (*result["pages"], *result["images"]):
-		print(f'{action["action"]}: {action["name"]}')
+		print_action(action["action"], action["name"])
 	return result
 
 
