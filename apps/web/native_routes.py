@@ -1,10 +1,13 @@
 """Explicit native bindings for accounts, site administration and public pages."""
 
-from typing import Literal
+from dataclasses import asdict, dataclass, field as dataclass_field
+from typing import Annotated, Literal
+
+from enforce_type import Length, Max, Min, compile_type
 
 from expose_api import JSONResponse, Response
 from expose_api import HTTPException
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import TypeAdapter
 
 from prettynb_web.api import auth_api, forms as inbox, layout_api, notebooks, operation_logs, permissions, site_api
 from prettynb_web.api.search_api import SearchField
@@ -14,21 +17,24 @@ from prettynb_web.native_assets import register as register_assets, StaticRespon
 from prettynb_web.views import forms, home, navigation, search
 
 
-class TokenForm(BaseModel):
-    grant_type: str | None = Field(default=None, pattern='^password$')
+@dataclass(frozen=True, slots=True)
+class TokenForm:
     username: str
     password: str
+    grant_type: Literal['password'] | None = None
     scope: str = ''
     client_id: str | None = None
     client_secret: str | None = None
 
 
-class ThemeForm(BaseModel):
+@dataclass(frozen=True, slots=True)
+class ThemeForm:
     darkmode: Literal['darkmode', 'lightmode']
     return_to: str = '/'
 
 
-class AppearanceForm(BaseModel):
+@dataclass(frozen=True, slots=True)
+class AppearanceForm:
     font: Literal['sans', 'serif', 'mono']
     mode: Literal['light', 'dark', 'system'] | None = None
     theme: Literal['forest', 'paper', 'dark', 'midnight'] | None = None
@@ -38,32 +44,47 @@ class AppearanceForm(BaseModel):
     return_to: str = '/'
 
 
-class InboxQuery(BaseModel):
-    limit: int = Field(default=100, ge=1, le=100)
-    offset: int = Field(default=0, ge=0)
+@dataclass(frozen=True, slots=True)
+class InboxQuery:
+    limit: Annotated[int, Min(1), Max(100)] = 100
+    offset: Annotated[int, Min(0)] = 0
 
 
-class LogQuery(BaseModel):
-    limit: int = Field(default=100, ge=1, le=100)
-    before: int = Field(default=0, ge=0)
+@dataclass(frozen=True, slots=True)
+class LogQuery:
+    limit: Annotated[int, Min(1), Max(100)] = 100
+    before: Annotated[int, Min(0)] = 0
 
 
-class NavigationQuery(BaseModel):
-    directory: str = Field(default='', max_length=499)
-    limit: int = Field(default=50, ge=1, le=100)
-    offset: int = Field(default=0, ge=0, le=10_000)
+@dataclass(frozen=True, slots=True)
+class NavigationQuery:
+    directory: Annotated[str, Length(max=499)] = ''
+    limit: Annotated[int, Min(1), Max(100)] = 50
+    offset: Annotated[int, Min(0), Max(10_000)] = 0
 
 
-class PageSearchQuery(BaseModel):
-    q: str = Field(default='', max_length=512)
+@dataclass(frozen=True, slots=True)
+class PageSearchQuery:
+    q: Annotated[str, Length(max=512)] = ''
     field: SearchField = 'any'
-    tag: list[str] = Field(default_factory=list)
-    limit: int = Field(default=20, ge=1, le=100)
-    offset: int = Field(default=0, ge=0, le=10_000)
+    tag: list[str] = dataclass_field(default_factory=list)
+    limit: Annotated[int, Min(1), Max(100)] = 20
+    offset: Annotated[int, Min(0), Max(10_000)] = 0
 
 
-class ContentQuery(BaseModel):
+@dataclass(frozen=True, slots=True)
+class ContentQuery:
     related: bool = True
+
+
+INBOX_QUERY = compile_type(InboxQuery, coerce=True)
+LOG_QUERY = compile_type(LogQuery, coerce=True)
+NAVIGATION_QUERY = compile_type(NavigationQuery, coerce=True)
+PAGE_SEARCH_QUERY = compile_type(PageSearchQuery, coerce=True)
+CONTENT_QUERY = compile_type(ContentQuery, coerce=True)
+TOKEN_FORM = compile_type(TokenForm)
+THEME_FORM = compile_type(ThemeForm)
+APPEARANCE_FORM = compile_type(AppearanceForm, coerce=True)
 
 
 def register(app, services):
@@ -105,7 +126,7 @@ def register(app, services):
 
     @app.route('/api/token', methods=('POST',), public=True)
     async def token(request):
-        data = await form_input(request, TokenForm)
+        data = await form_input(request, TOKEN_FORM)
         metadata = ResponseMetadata(headers={})
         result = await auth_api.generate_token(metadata, data)
         return JSONResponse(result, headers=metadata.headers)
@@ -160,12 +181,12 @@ def register(app, services):
 
     @app.route('/api/forms/{form_name}/submissions', authorize=access('inbox'))
     async def submissions(request):
-        query = await query_input(request, InboxQuery)
+        query = query_input(request, INBOX_QUERY)
         return response_for(await inbox.list_submissions(request.path_params['form_name'], query.limit, query.offset))
 
     @app.route('/api/logs', authorize=access('logs'))
     async def logs(request):
-        query = await query_input(request, LogQuery)
+        query = query_input(request, LOG_QUERY)
         return response_for(await operation_logs.list_logs(context(request), query.limit, query.before, await user(request)))
 
     @app.route('/api/layout', methods=('POST',), authorize=access('site', JSONBody))
@@ -206,13 +227,15 @@ def register(app, services):
 
     @app.route('/n/search', public=True)
     async def search_page(request):
-        query = await query_input(request, PageSearchQuery)
-        return response_for(await search.search(context(request), **query.model_dump()))
+        query = query_input(request, PAGE_SEARCH_QUERY)
+        return response_for(await search.search(
+            context(request), q=query.q, field=query.field, tag=query.tag, limit=query.limit, offset=query.offset))
 
     @app.route('/n', public=True)
     async def navigation_page(request):
-        query = await query_input(request, NavigationQuery)
-        return response_for(await navigation.notebook_index(context(request), **query.model_dump()))
+        query = query_input(request, NAVIGATION_QUERY)
+        return response_for(await navigation.notebook_index(
+            context(request), directory=query.directory, limit=query.limit, offset=query.offset))
 
     @app.route('/contact', public=True)
     async def contact(request):
@@ -224,13 +247,13 @@ def register(app, services):
 
     @app.route('/theme', methods=('POST',), public=True)
     async def theme(request):
-        data = await form_input(request, ThemeForm)
-        return response_for(await home.set_theme(context(request), **data.model_dump()))
+        data = await form_input(request, THEME_FORM)
+        return response_for(await home.set_theme(context(request), **asdict(data)))
 
     @app.route('/appearance', methods=('POST',), public=True)
     async def appearance(request):
-        data = await form_input(request, AppearanceForm)
-        return response_for(await home.set_appearance(context(request), **data.model_dump()))
+        data = await form_input(request, APPEARANCE_FORM)
+        return response_for(await home.set_appearance(context(request), **asdict(data)))
 
     @app.route('/appearance', public=True)
     async def preferences(request):
@@ -242,5 +265,5 @@ def register(app, services):
 
     @app.route('/{content:path}', public=True)
     async def content(request):
-        query = await query_input(request, ContentQuery)
+        query = query_input(request, CONTENT_QUERY)
         return response_for(await home.content(context(request), request.path_params['content'], query.related))
