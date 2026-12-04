@@ -40,7 +40,7 @@ def exercise(root, expected_version):
     nb.generate_note("guides/deep", "# Deep note\n\n#public #work\n")
     assert "/guides-deep" in {route["route"] for route in nb.publication_routes()["routes"]}
     nb.generate_note("guides/__builtins__", "# Literal route\n\n#public\n\n## Metadata\n\n```yaml\nstatus: active\npriority: 2\ntags: [release]\n```\n")
-    selected = nb.query.notes(tag="release", properties={"priority": 2})
+    selected = nb.query.notes(tag=" #release ", properties={"priority": 2})
     assert len(selected) == 1 and selected[0].properties["status"] == "active"
     assert type(selected[0].properties["priority"]) is int
     selected[0].md_out = selected[0].md.replace("status: active", "status: pending")

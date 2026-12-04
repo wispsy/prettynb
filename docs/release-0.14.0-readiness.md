@@ -30,7 +30,7 @@ Focused checks passed during implementation: client planning/execution/sync;
 server route/revision/recovery/ownership/schema; actual lifecycle CLI integration;
 metadata/query/note state/search; code tools and eight real browser layout cases.
 The reference notebook's 37 metadata sections parsed read-only, including integer
-fields and type/generation queries. The local complete core suite passed 1,638 tests with two Linux-only verifier
+fields and type/generation queries. The local complete core suite passed 1,639 tests with two Linux-only verifier
 skips. Strict documentation/link checks, six documentation checks and all 70
 executable examples passed. Wheel/source inspection and strict Twine metadata
 checks passed; a clean wheel installation passed notebook, metadata/query,
