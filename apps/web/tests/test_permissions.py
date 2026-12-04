@@ -4,12 +4,11 @@ from datetime import UTC, datetime, timedelta
 import hashlib
 from starlette.testclient import TestClient
 from prettynb_web.main import create_app
-from tortoise import connections
 
 
 def sql(client, statement, parameters=()):
     async def execute():
-        return await connections.get('default').execute_query_dict(statement, list(parameters))
+        return await client.app.state.database.fetch_all(statement, list(parameters))
     return client.portal.call(execute)
 
 

@@ -2,9 +2,8 @@
 
 from expose_api import HTTPException, RedirectResponse
 from prettynb_web.native_requests import ApplicationRequest as Request
-from prettynb_web.web_templates import Templates as Jinja2Templates
+from prettynb_web.web_templates import Templates
 
-from pathlib import Path
 from prettynb.appearance import FONTS, THEME_FAMILIES, appearance_tokens, validate_appearance
 from typing import Literal
 from urllib.parse import urlsplit
@@ -16,8 +15,7 @@ from prettynb._internal.routes import RESERVED
 from prettynb._internal.icons import render_icon, replace_legacy_icons
 from prettynb_web.api.site_api import favicon_url, read_favicon
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
-templates = Jinja2Templates(WEB_ROOT / "templates")
+templates = Templates()
 
 
 async def get_template_content(request: Request, *, page_title: str | None = None) -> dict:

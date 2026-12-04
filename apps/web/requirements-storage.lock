@@ -1,4 +1,0 @@
-# Published, qualified SQLite snapshot/application profile.
-backpack-store==0.2.0 \
-    --hash=sha256:1e7f0a58e15e82c5ba1586a1b16908e7efd80a2222babe67861db8b261c5c47e \
-    --hash=sha256:7c74b817b16a822e659f734214dd12aef5b11188481c4fcd6f25652e5674394e

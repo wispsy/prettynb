@@ -5,7 +5,6 @@ import pytest
 from prettynb_web.api import catalog
 from starlette.testclient import TestClient
 from prettynb_web.main import create_app
-from tortoise import connections
 
 
 def store_call(client, method, *args, **kwargs):
@@ -14,7 +13,7 @@ def store_call(client, method, *args, **kwargs):
 
 def notes(client):
     async def query():
-        return await connections.get("default").execute_query_dict("SELECT * FROM prettynb_notes ORDER BY canonical_route")
+        return await client.app.state.database.fetch_all("SELECT * FROM prettynb_notes ORDER BY canonical_route")
     return client.portal.call(query)
 
 

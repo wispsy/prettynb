@@ -1,18 +1,12 @@
 import importlib
 import json
 import os
-import shutil
 from copy import deepcopy
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
 from prettynb.appearance import DEFAULT_APPEARANCE
-
-WEB_ROOT = Path(__file__).resolve().parents[1]
-
-from prettynb_web.web_templates import Templates as Jinja2Templates
 
 os.environ["JWT_SECRET"] = "test-only-jwt-secret-do-not-use-1234"
 os.environ["JWT_ALGO"] = "HS256"
@@ -21,7 +15,6 @@ os.environ["PRETTYNB_BOOTSTRAP_TOKEN"] = "test-only-bootstrap-token-do-not-use"
 layout_api = importlib.import_module("prettynb_web.api.layout_api")
 publish_api = importlib.import_module("prettynb_web.api.publish_api")
 create_app = importlib.import_module("prettynb_web.main").create_app
-home = importlib.import_module("prettynb_web.views.home")
 
 
 DEFAULT_LAYOUT = {
@@ -47,10 +40,8 @@ def web_framework(request, monkeypatch):
 
 @pytest.fixture()
 def web_storage(tmp_path, monkeypatch):
-    templates = tmp_path / "templates"
-    shutil.copytree(WEB_ROOT / "templates", templates)
-    pages = templates / "pages"
-    (pages / ".gitignore").unlink(missing_ok=True)
+    pages = tmp_path / "templates" / "pages"
+    pages.mkdir(parents=True)
     images = tmp_path / "images"
     settings = tmp_path / "web-settings.json"
     images.mkdir()
@@ -59,7 +50,6 @@ def web_storage(tmp_path, monkeypatch):
     monkeypatch.setattr(publish_api, "PUB_PATH", pages)
     monkeypatch.setattr(publish_api, "IMG_PATH", images)
     monkeypatch.setattr(layout_api, "WEB_SETTINGS_PATH", settings)
-    monkeypatch.setattr(home, "templates", Jinja2Templates(templates))
 
     return SimpleNamespace(pages=pages, images=images, settings=settings)
 

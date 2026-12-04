@@ -62,6 +62,7 @@ public-navigation
 :caption: Releases and development
 
 release-0.16.0
+release-0.17.0
 release-0.15.0
 release-0.14.0
 release-0.14.0-readiness

@@ -11,9 +11,9 @@ import secrets
 from typing import Annotated, Literal
 
 from enforce_type import Length, Max, Min
-from tortoise import connections
+from .database import current_database
 
-from .auth_api import User, get_current_user, unauthorized
+from .auth_api import find_user, get_current_user, unauthorized
 
 SCOPES = frozenset({'account', 'admin', 'site', 'inbox', 'read', 'publish', 'logs'})
 NOTEBOOK_SCOPES = frozenset({'read', 'publish', 'logs'})
@@ -44,7 +44,7 @@ class Principal:
 
 
 async def principal_for(user, *, scopes=SCOPES, notebook=None):
-    rows = await connections.get('default').execute_query_dict('SELECT role FROM prettynb_roles WHERE user_id=?', [user.id])
+    rows = await current_database().fetch_all('SELECT role FROM prettynb_roles WHERE user_id=?', [user.id])
     # Missing roles never inherit privileges from a numeric user ID.
     return Principal(user.id, user.username, rows[0]['role'] if rows else 'reader', frozenset(scopes), notebook)
 
@@ -56,7 +56,7 @@ async def authorize(user, permission, notebook='default'):
         if user.notebook is not None and user.notebook != notebook:
             raise HTTPException(403, 'Permission denied.')
         if user.role != 'owner':
-            rows = await connections.get('default').execute_query_dict(
+            rows = await current_database().fetch_all(
                 'SELECT 1 FROM prettynb_grants WHERE user_id=? AND notebook=? AND permission=?', [user.id, notebook, permission])
             if not rows:
                 raise HTTPException(403, 'Permission denied.')
@@ -64,12 +64,12 @@ async def authorize(user, permission, notebook='default'):
 
 
 async def authenticate_credential(token):
-    rows = await connections.get('default').execute_query_dict(
+    rows = await current_database().fetch_all(
         'SELECT * FROM prettynb_credentials WHERE digest=?', [hashlib.sha256(token.encode()).hexdigest()])
     if not rows or datetime.fromisoformat(rows[0]['expires_at']) <= datetime.now(UTC):
         raise unauthorized('Could not validate credentials')
     credential = rows[0]
-    user = await User.get_or_none(id=credential['user_id'])
+    user = await find_user(credential['user_id'])
     if user is None or not secrets.compare_digest(credential['generation'], user.tok_uuid):
         raise unauthorized('Token revoked or superseded')
     return await principal_for(user, scopes=json.loads(credential['scopes']), notebook=credential['notebook'])
@@ -88,26 +88,25 @@ class RoleInput:
 
 async def set_role(user_id: int, data: RoleInput, request: Request):
     async with request.app.state.storage_lock:
-        connection = connections.get('default')
-        rows = await connection.execute_query_dict('SELECT role FROM prettynb_roles WHERE user_id=?', [user_id])
+        connection = current_database()
+        rows = await connection.fetch_all('SELECT role FROM prettynb_roles WHERE user_id=?', [user_id])
         if not rows:
             raise HTTPException(404, 'Account not found.')
-        owners = await connection.execute_query_dict("SELECT COUNT(*) AS total FROM prettynb_roles WHERE role='owner'")
+        owners = await connection.fetch_all("SELECT COUNT(*) AS total FROM prettynb_roles WHERE role='owner'")
         if rows[0]['role'] == 'owner' and data.role != 'owner' and owners[0]['total'] == 1:
             raise HTTPException(409, 'Keep at least one site owner.')
-        await connection.execute_query('UPDATE prettynb_roles SET role=? WHERE user_id=?', [data.role, user_id])
+        await connection.execute('UPDATE prettynb_roles SET role=? WHERE user_id=?', [data.role, user_id])
     return {'id': user_id, 'role': data.role}
 
 
 async def set_grants(user_id: int, data: GrantInput, request: Request):
-    if not await User.filter(id=user_id).exists():
-        raise HTTPException(404, 'Account not found.')
-    from tortoise.transactions import in_transaction
     async with request.app.state.storage_lock:
-        async with in_transaction() as connection:
-            await connection.execute_query('DELETE FROM prettynb_grants WHERE user_id=? AND notebook=?', [user_id, data.notebook])
+        async with current_database().transaction() as connection:
+            if not await connection.fetch_all('SELECT 1 FROM "user" WHERE id=?', [user_id]):
+                raise HTTPException(404, 'Account not found.')
+            await connection.execute('DELETE FROM prettynb_grants WHERE user_id=? AND notebook=?', [user_id, data.notebook])
             for permission in set(data.permissions):
-                await connection.execute_query('INSERT INTO prettynb_grants VALUES (?,?,?)', [user_id, data.notebook, permission])
+                await connection.execute('INSERT INTO prettynb_grants VALUES (?,?,?)', [user_id, data.notebook, permission])
     return data
 
 
@@ -122,18 +121,20 @@ async def create_credential(data: CredentialInput, user=None):
     for permission in data.scopes:
         await authorize(user, permission, data.notebook)
     token = 'prettynb_' + secrets.token_urlsafe(32)
-    orm_user = await User.get(id=user.id)
+    account = await find_user(user.id)
+    if account is None:
+        raise HTTPException(404, 'Account not found.')
     expires = (datetime.now(UTC) + timedelta(days=data.lifetime_days)).isoformat()
-    await connections.get('default').execute_query(
+    await current_database().execute(
         'INSERT INTO prettynb_credentials (user_id,digest,generation,scopes,notebook,expires_at) VALUES (?,?,?,?,?,?)',
-        [user.id, hashlib.sha256(token.encode()).hexdigest(), orm_user.tok_uuid, json.dumps(sorted(set(data.scopes))), data.notebook, expires])
+        [user.id, hashlib.sha256(token.encode()).hexdigest(), account.tok_uuid, json.dumps(sorted(set(data.scopes))), data.notebook, expires])
     return {'access_token': token, 'token_type': 'bearer', 'expires_at': expires}
 
 
 async def list_credentials(user=None):
-    return await connections.get('default').execute_query_dict(
+    return await current_database().fetch_all(
         'SELECT id,scopes,notebook,expires_at FROM prettynb_credentials WHERE user_id=? ORDER BY id LIMIT 100', [user.id])
 
 
 async def revoke_credential(credential_id: int, user=None):
-    await connections.get('default').execute_query('DELETE FROM prettynb_credentials WHERE id=? AND user_id=?', [credential_id, user.id])
+    await current_database().execute('DELETE FROM prettynb_credentials WHERE id=? AND user_id=?', [credential_id, user.id])

@@ -22,8 +22,8 @@ def check_web_distribution(directory):
         entries = ConfigParser()
         entries.read_string(archive.read(entries_path).decode())
         assert dict(entries["console_scripts"]) == {"prettynb-web": "prettynb_web.launch:main"}
-        expected = [root / name for name in ("main.py", "openapi.json", "web-settings.json")]
-        expected.extend((root / "templates").glob("*/*.html"))
+        expected = [root / name for name in ("main.py", "web_templates.py", "views/page_templates.py",
+                                             "openapi.json", "web-settings.json")]
         expected.extend(path for path in (root / "static").rglob("*")
                         if path.is_file() and "imgs" not in path.relative_to(root).parts and not path.name.startswith("."))
         missing = {"prettynb_web/" + path.relative_to(root).as_posix() for path in expected} - files

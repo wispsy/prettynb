@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 
 from prettynb.models.components import Tag
-from tortoise import connections
 
 from .catalog import _read_blob, blob_path
 
@@ -164,7 +163,7 @@ class PublicIndex:
 
     async def snapshot(self):
         async with self.store.lock:
-            rows = await connections.get("default").execute_query_dict(
+            rows = await self.store.database.fetch_all(
                 "SELECT n.id, n.canonical_route, n.aliases, n.title, n.current_revision, r.body_hash "
                 "FROM prettynb_notes n JOIN prettynb_revisions r "
                 "ON n.id=r.note_id AND n.current_revision=r.revision "

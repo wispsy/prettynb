@@ -30,7 +30,7 @@ def test_account_removed_after_authentication_cannot_reset_password(client, root
     from prettynb_web.api.permissions import Principal
     cached = Principal(**root_user, role="owner")
     async def deleted_after_authentication():
-        await auth_api.User.filter(id=cached.id).delete()
+        await client.app.state.database.execute('DELETE FROM "user" WHERE id=?', [cached.id])
         return cached
     client.app.authentication_overrides[auth_api.get_current_user] = deleted_after_authentication
     response = client.post('/api/users/me', json={'password_hash': 'replacement-test-password'})

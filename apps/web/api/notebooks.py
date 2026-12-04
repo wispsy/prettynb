@@ -12,8 +12,7 @@ import re
 from typing import Annotated
 
 from enforce_type import Length, Min
-from tortoise import connections
-from tortoise.transactions import in_transaction
+from .database import current_database
 
 from .catalog import PublicationStore, RouteConflict
 
@@ -36,7 +35,7 @@ class NotebookInput:
 
 
 async def notebook_record(slug):
-    rows = await connections.get('default').execute_query_dict('SELECT * FROM prettynb_notebooks WHERE slot=?', [slug])
+    rows = await current_database().fetch_all('SELECT * FROM prettynb_notebooks WHERE slot=?', [slug])
     if not rows:
         raise HTTPException(404, 'Notebook not found.')
     return rows[0]
@@ -53,7 +52,7 @@ def images_directory(root, slug):
 
 class NotebookStore(PublicationStore):
     def __init__(self, store, record):
-        super().__init__(store.pages, lock=store.lock)
+        super().__init__(store.pages, store.database, lock=store.lock)
         self.notebook_id = record['id']
         self.slug = record['slot']
 
@@ -63,7 +62,7 @@ class NotebookStore(PublicationStore):
                 raise RouteConflict('Use this notebook’s /n/<slug>/ publication namespace.')
         elif name.startswith('n/'):
             slug = name.split('/', 2)[1]
-            rows = await connections.get('default').execute_query_dict('SELECT 1 FROM prettynb_notebooks WHERE slot=?', [slug])
+            rows = await current_database().fetch_all('SELECT 1 FROM prettynb_notebooks WHERE slot=?', [slug])
             if rows:
                 raise RouteConflict('This namespace belongs to a separate notebook.')
 
@@ -111,13 +110,13 @@ async def create_notebook(data: NotebookInput, request: Request):
     if data.slug == 'default':
         raise HTTPException(409, 'The default notebook already exists.')
     async with request.app.state.storage_lock:
-        connection = connections.get('default')
-        roles = await connection.execute_query_dict('SELECT role FROM prettynb_roles WHERE user_id=?', [data.owner_id])
+        connection = current_database()
+        roles = await connection.fetch_all('SELECT role FROM prettynb_roles WHERE user_id=?', [data.owner_id])
         if not roles or roles[0]['role'] not in {'owner', 'editor'}:
             raise HTTPException(422, 'Choose an owner or editor account for notebook ownership.')
-        if await connection.execute_query_dict('SELECT 1 FROM prettynb_notebooks WHERE slot=?', [data.slug]):
+        if await connection.fetch_all('SELECT 1 FROM prettynb_notebooks WHERE slot=?', [data.slug]):
             raise HTTPException(409, 'Notebook slug already exists.')
-        routes = await connection.execute_query_dict('SELECT canonical_route,aliases FROM prettynb_notes')
+        routes = await connection.fetch_all('SELECT canonical_route,aliases FROM prettynb_notes')
         prefix = '/n/' + data.slug + '/'
         if any(route.startswith(prefix) for note in routes for route in (note['canonical_route'], *json.loads(note['aliases']))):
             raise HTTPException(409, 'Existing legacy routes occupy this namespace; migrate them before claiming it.')
@@ -125,15 +124,15 @@ async def create_notebook(data: NotebookInput, request: Request):
         directory = images_directory(request.app.state.images_path, data.slug)
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         notebook_id = str(uuid4())
-        async with in_transaction() as transaction:
-            await transaction.execute_query('INSERT INTO prettynb_notebooks (slot,id,owner_id) VALUES (?,?,?)', [data.slug, notebook_id, data.owner_id])
+        async with current_database().transaction() as transaction:
+            await transaction.execute('INSERT INTO prettynb_notebooks (slot,id,owner_id) VALUES (?,?,?)', [data.slug, notebook_id, data.owner_id])
             for permission in ('read', 'publish', 'logs'):
-                await transaction.execute_query('INSERT INTO prettynb_grants VALUES (?,?,?)', [data.owner_id, data.slug, permission])
+                await transaction.execute('INSERT INTO prettynb_grants VALUES (?,?,?)', [data.owner_id, data.slug, permission])
     return {'slug': data.slug, 'id': notebook_id, 'owner_id': data.owner_id}
 
 
 async def list_notebooks(user=None):
-    connection = connections.get('default')
+    connection = current_database()
     if user.role == 'owner':
-        return await connection.execute_query_dict('SELECT slot AS slug,id,owner_id FROM prettynb_notebooks ORDER BY slot LIMIT 100')
-    return await connection.execute_query_dict("SELECT slot AS slug,id,owner_id FROM prettynb_notebooks WHERE slot IN (SELECT notebook FROM prettynb_grants WHERE user_id=?) ORDER BY slot LIMIT 100", [user.id])
+        return await connection.fetch_all('SELECT slot AS slug,id,owner_id FROM prettynb_notebooks ORDER BY slot LIMIT 100')
+    return await connection.fetch_all("SELECT slot AS slug,id,owner_id FROM prettynb_notebooks WHERE slot IN (SELECT notebook FROM prettynb_grants WHERE user_id=?) ORDER BY slot LIMIT 100", [user.id])

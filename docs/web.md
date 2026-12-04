@@ -58,10 +58,6 @@ python3.14 -m venv .venv
   --require-hashes \
   --only-binary=:all: \
   --requirement apps/web/requirements.lock
-.venv/bin/python -m pip install --require-hashes --only-binary=:all: \
-  --requirement apps/web/requirements-storage-build.lock
-.venv/bin/python -m pip install --require-hashes --no-build-isolation \
-  --requirement apps/web/requirements-storage.lock
 .venv/bin/python -m pip install --editable . --editable apps/web --no-deps
 .venv/bin/python -m pip check
 ```
@@ -69,10 +65,10 @@ python3.14 -m venv .venv
 The lock is verified for Linux x86_64 on CPython 3.14. Other
 platforms are not part of the supported public-deployment profile.
 
-The separate storage locks qualify the published Backpack Store 0.2.0 snapshot
-facility by registry artifact hash. They install no web
-framework or ORM replacement. See [storage extraction](storage-extraction.md)
-for ownership, compatibility and stopped-service rollback. The web runtime
+The runtime lock includes Backpack Store 0.3.0 for SQLite connections and
+snapshots, and Spatial UI 0.2.0 for HTML documents. See
+[storage extraction](storage-extraction.md) for ownership, compatibility and
+stopped-service rollback. The web runtime
 requires Python 3.14+. `PRETTYNB_WEB_FRAMEWORK` may be omitted or set to `expose-api`;
 remove a temporary `fastapi` selection when upgrading from a migration checkout.
 Starlette is used only by the test transport, and is absent from production.

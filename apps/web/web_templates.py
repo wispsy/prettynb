@@ -1,7 +1,37 @@
-"""Caller-owned escaped Jinja templates over native HTML responses."""
+"""Spatial UI document templates over native HTML responses."""
+
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from string.templatelib import Template
 
 from expose_api import HTMLResponse
-from jinja2 import Environment, FileSystemLoader, pass_context, select_autoescape
+from spatial_ui.document import render_document
+
+from .views import page_templates
+
+
+@dataclass(frozen=True, slots=True)
+class PageTemplate:
+    name: str
+    content: Callable[[dict], Iterator[Template]]
+    styles: Callable[[dict], Iterator[Template]] | None = None
+
+    def render(self, context):
+        styles = self.styles(context) if self.styles is not None else ()
+        return render_document(*page_templates.layout(context, self.content(context), styles))
+
+
+PAGES = {
+    page.name: page for page in (
+        PageTemplate("home/appearance.html", page_templates.appearance, page_templates.appearance_styles),
+        PageTemplate("home/contact.html", page_templates.contact),
+        PageTemplate("home/home.html", page_templates.home),
+        PageTemplate("home/notebook.html", page_templates.directory),
+        PageTemplate("home/search.html", page_templates.search),
+        PageTemplate("shared/404.html", page_templates.missing),
+        PageTemplate("shared/published.html", page_templates.published),
+    )
+}
 
 
 class RenderedTemplate(HTMLResponse):
@@ -16,12 +46,5 @@ class RenderedTemplate(HTMLResponse):
 
 
 class Templates:
-    def __init__(self, directory):
-        self.env = Environment(loader=FileSystemLoader(directory), autoescape=select_autoescape())
-        @pass_context
-        def url_for(context, name, **params):
-            return context['request'].url_for(name, **params)
-        self.env.globals['url_for'] = url_for
-
     def TemplateResponse(self, request, name, context, *, status=200):
-        return RenderedTemplate(self.env.get_template(name), {**context, 'request': request}, status=status)
+        return RenderedTemplate(PAGES[name], {**context, 'request': request}, status=status)

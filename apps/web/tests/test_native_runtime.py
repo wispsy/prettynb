@@ -9,7 +9,7 @@ import re
 import pytest
 from expose_api import TestClient as AsyncClient
 from starlette.testclient import TestClient
-from tortoise import Tortoise
+from backpack_store import AsyncSQLite
 
 from prettynb_web.main import create_app
 from prettynb_web.web_reference import CONTRACT
@@ -60,33 +60,33 @@ def test_application_models_match_the_public_schema():
 
 
 
-def test_native_lifetime_closes_orm_once(web_storage, monkeypatch):
-    original = Tortoise.close_connections
+def test_native_lifetime_closes_database_once(web_storage, monkeypatch):
+    original = AsyncSQLite.aclose
     calls = []
-    async def close():
+    async def close(database):
         calls.append('close')
-        await original()
-    monkeypatch.setattr(Tortoise, 'close_connections', close)
+        await original(database)
+    monkeypatch.setattr(AsyncSQLite, 'aclose', close)
     app = create_app(db_url='sqlite://:memory:')
     async def exercise():
         async with AsyncClient(app) as client:
             assert (await client.get('/')).status == 200
             assert (await client.get('/n/search?q=missing')).status == 200
-            assert hasattr(app.state, '_tortoise_context')
-        assert calls == ['close'] and not hasattr(app.state, '_tortoise_context')
+            assert hasattr(app.state, 'database')
+        assert calls == ['close'] and not hasattr(app.state, 'database')
     asyncio.run(exercise())
 
 
-def test_startup_failure_closes_orm_and_preserves_local_diagnostic(web_storage, monkeypatch):
+def test_startup_failure_closes_database_and_preserves_local_diagnostic(web_storage, monkeypatch):
     from prettynb_web.api import schema
-    async def failed():
+    async def failed(database, filename):
         raise RuntimeError('synthetic migration diagnostic')
     monkeypatch.setattr(schema, 'migrate', failed)
     app = create_app(db_url='sqlite://:memory:')
     with pytest.raises(RuntimeError, match='synthetic migration diagnostic'):
         with TestClient(app):
             pass
-    assert not hasattr(app.state, '_tortoise_context')
+    assert not hasattr(app.state, 'database')
 
 
 def test_empty_publication_paths_keep_authentication_and_precondition_order(client, auth_headers):

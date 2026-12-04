@@ -13,9 +13,11 @@ import tempfile
 def check():
     assert all(find_spec(name) is None for name in (
         'fastapi', 'starlette', 'click', 'gunicorn', 'uvicorn', 'decouple', 'aiofiles', 'pydantic', 'yaml',
+        'tortoise', 'aiosqlite', 'jinja2', 'markupsafe',
     ))
     assert version('expose-api') == '0.2.0'
-    assert version('backpack-store') == '0.2.0'
+    assert version('backpack-store') == '0.3.0'
+    assert version('spatial-ui') == '0.2.0'
     assert version('serve-asgi') == version('serve-runner') == '1.0.0'
     with tempfile.TemporaryDirectory(prefix='prettynb-native-runtime-') as directory:
         os.environ.update(JWT_SECRET='synthetic-runtime-jwt-secret-32-bytes', JWT_ALGO='HS256',
@@ -40,7 +42,9 @@ def check():
                     headers={**headers, 'If-None-Match': '*'}, json={'name': 'runtime', 'content': body,
                         'source_hash': digest, 'rendered_hash': digest, 'renderer_fingerprint': 'f' * 64})
                 assert response.status == 201 and response.headers['etag']
-                assert 'Native runtime' in (await client.get('/notes/runtime')).text
+                page = await client.get('/notes/runtime')
+                assert 'Native runtime' in page.text and 'href="/notes/static/css/site.css"' in page.text
+                assert (await client.get('/notes/appearance')).status == 200
                 assert (await client.get('/notes/api/search?q=runtime')).json['total'] == 1
                 assert (await client.get('/notes/api/logs', headers=headers)).json[0]['outcome'] == 'succeeded'
                 response = await client.post('/notes/theme', data={'darkmode': 'darkmode'})
@@ -48,13 +52,13 @@ def check():
                 assert (await client.get('/notes/openapi.json')).json['servers'] == [{'url': '/notes'}]
                 assert (await client.get('/notes/docs')).status == 200
                 assert (await client.get('/notes/healthz', headers={'Host': 'untrusted.example'})).status == 400
-            assert not hasattr(app.state, '_tortoise_context')
+            assert not hasattr(app.state, 'database')
             async with TestClient(create_app(root_path='/notes')) as restarted:
                 assert 'Native runtime' in (await restarted.get('/notes/runtime')).text
                 assert (await restarted.get('/notes/api/publishing/inventory', headers=headers)).json['pages'][0]['pub_name'] == 'runtime.html'
         asyncio.run(exercise())
     assert not any(name in sys.modules for name in ('fastapi', 'starlette'))
-    print('Native production runtime: bootstrap, checked publish, pages, search, receipts, cookies, docs, host refusal, restart and ORM shutdown passed.')
+    print('Native production runtime: bootstrap, checked publish, pages, search, receipts, cookies, docs, host refusal, restart and SQLite shutdown passed.')
 
 
 if __name__ == '__main__':

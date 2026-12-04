@@ -66,6 +66,7 @@ def test_legacy_upgrade_preserves_state_tokens_messages_and_backup(tmp_path, web
         inbox = client.get("/api/forms/contact/submissions", headers={"Authorization": f"Bearer {token('existing-token-state')}"})
         assert inbox.json()[0]["id"] == 7
         assert inbox.json()[0]["payload"]["email_message"] == "Preserve café"
+        assert inbox.json()[0]["created_at"] == "2026-10-01T12:00:00+00:00"
         assert "{{ 7 * 7 }}" in client.get("/legacy").text
         assert client.post("/api/users", json={"username": "new-owner", "password_hash": "another sufficiently long password"}, headers=bootstrap_headers).status_code == 401
         report = app.state.schema_migration
@@ -96,7 +97,7 @@ def test_failed_schema_changes_roll_back_and_leave_backup(tmp_path, web_storage,
     seed_legacy(database, root_credentials)
     before = legacy_rows(database)
     async def fail_migration(connection, version):
-        await connection.execute_query("CREATE TABLE transient_upgrade (id INTEGER)")
+        await connection.execute("CREATE TABLE transient_upgrade (id INTEGER)")
         raise RuntimeError("simulated schema failure")
     monkeypatch.setattr(schema, "_apply_migration", fail_migration)
     with pytest.raises(RuntimeError, match="simulated schema failure"):

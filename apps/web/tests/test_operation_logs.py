@@ -74,14 +74,13 @@ def test_failed_operation_and_finalization_preserve_redacted_recovery_state(clie
     assert client.post('/api/publishment', headers=auth_headers, json={'name': 'failed', 'content': 'body'}).status_code == 500
     assert client.get('/api/logs', headers=auth_headers).json()[0]['outcome'] == 'failed'
     monkeypatch.setattr(publish_api, 'add_publishment', original)
-    from tortoise import connections
-    connection = connections.get('default')
-    execute = connection.execute_query
+    connection = client.app.state.database
+    execute = connection.execute
     async def fail_finalization(statement, *args, **kwargs):
         if statement.startswith('UPDATE prettynb_operation_events'):
             raise RuntimeError('private database location')
         return await execute(statement, *args, **kwargs)
-    monkeypatch.setattr(connection, 'execute_query', fail_finalization)
+    monkeypatch.setattr(connection, 'execute', fail_finalization)
     result = client.post('/api/publishment', headers=auth_headers, json={'name': 'saved', 'content': 'Saved despite finalization failure'})
     assert result.status_code == 201
     assert 'Saved despite' in client.get('/saved').text

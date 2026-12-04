@@ -83,7 +83,7 @@ For any actual schema upgrade, restore the complete pre-upgrade state and its
 matching application version. Never run old code against newer schema history
 or mix database and blob trees from different checkpoints.
 
-## Adopted snapshot consumer
+## Snapshot-only adoption in earlier releases
 
 The web migration backup now delegates to `backpack_store.snapshot_sqlite` at
 qualified development revision `696936ea2af46876bee61aefbf703a52edecc529`.
@@ -106,6 +106,18 @@ environment with services stopped; retain the complete version-matched
 database/blob/settings/environment checkpoint described in [backups](backups.md).
 For an actual later schema upgrade, restore the full pre-upgrade checkpoint and
 matching code before starting an older version.
+
+## SQLite connection ownership in web 0.3.0
+
+Each worker owns a Backpack Store SQLite connection for its lifespan. The
+publisher retains its existing tables, migration ledger, backup receipts,
+writer lock, and publication rules. Connection ownership and transaction
+dispatch move to Backpack Store. The application runs its existing migration
+plan, including foreign-key validation around the legacy table rebuild.
+
+An existing schema-6 site can open the same database with the new application.
+Use a stopped-site checkpoint before upgrading. Restore the complete checkpoint
+and matching code when rolling back.
 
 ## Acceptance to retain and port
 

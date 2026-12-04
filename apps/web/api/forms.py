@@ -1,20 +1,18 @@
 """Local inbox for validated public form submissions."""
 
-from tortoise import fields
-from tortoise.models import Model
+from datetime import UTC, datetime
+import json
 
-
-
-class FormSubmission(Model):
-    id = fields.IntField(primary_key=True)
-    form_name = fields.CharField(max_length=64)
-    payload = fields.JSONField()
-    created_at = fields.DatetimeField(auto_now_add=True)
+from .database import current_database
 
 
 async def save_submission(form_name: str, payload: dict[str, str]) -> None:
     """Persist first; a future delivery service can run after this succeeds."""
-    await FormSubmission.create(form_name=form_name, payload=payload)
+    await current_database().execute(
+        "INSERT INTO formsubmission (form_name, payload, created_at) VALUES (?, ?, ?)",
+        [form_name, json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+         datetime.now(UTC).isoformat(sep=" ")],
+    )
 
 
 async def list_submissions(
@@ -22,10 +20,13 @@ async def list_submissions(
     limit: int = 100,
     offset: int = 0,
 ):
-    return await (
-        FormSubmission.filter(form_name=form_name)
-        .order_by("-id")
-        .offset(offset)
-        .limit(limit)
-        .values("id", "form_name", "payload", "created_at")
+    rows = await current_database().fetch_all(
+        "SELECT id, form_name, payload, created_at FROM formsubmission "
+        "WHERE form_name=? ORDER BY id DESC LIMIT ? OFFSET ?",
+        [form_name, limit, offset],
     )
+    for row in rows:
+        row["payload"] = json.loads(row["payload"])
+        timestamp = datetime.fromisoformat(row["created_at"])
+        row["created_at"] = (timestamp if timestamp.tzinfo else timestamp.replace(tzinfo=UTC)).astimezone(UTC)
+    return rows

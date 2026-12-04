@@ -13,16 +13,15 @@ import pytest
 from prettynb_web.api import catalog, schema
 from starlette.testclient import TestClient
 from prettynb_web.main import create_app
-from tortoise import connections
 
 
 def call(client, method, *args, **kwargs):
     return client.portal.call(partial(getattr(client.app.state.publications, method), *args, **kwargs))
 
 
-def rows(client, statement, values=None):
+def rows(client, statement, values=()):
     async def query():
-        return await connections.get("default").execute_query_dict(statement, values)
+        return await client.app.state.database.fetch_all(statement, values)
     return client.portal.call(query)
 
 

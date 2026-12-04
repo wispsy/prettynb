@@ -64,9 +64,9 @@ def test_public_async_client_drives_the_selected_lifespan_once(web_storage, web_
     from prettynb_web.api import schema
     original = schema.migrate
     calls = []
-    async def migrate():
+    async def migrate(database, filename):
         calls.append('migrate')
-        return await original()
+        return await original(database, filename)
     monkeypatch.setattr(schema, 'migrate', migrate)
     app = create_app(db_url='sqlite://:memory:')
     async def exercise():

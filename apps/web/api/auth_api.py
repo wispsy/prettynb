@@ -14,9 +14,8 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from enforce_type import Length
-from tortoise import connections, fields
-from tortoise.models import Model
-from tortoise.transactions import in_transaction
+from backpack_store import ConstraintError
+from .database import current_database
 
 
 JWT_SECRET = getenv("JWT_SECRET", "")
@@ -39,14 +38,22 @@ def validate_jwt_settings(secret: str, algorithm: str) -> None:
 validate_jwt_settings(JWT_SECRET, JWT_ALGO)
 
 
-class User(Model):
-    id = fields.IntField(primary_key=True)
-    username = fields.CharField(max_length=50, unique=True)
-    password_hash = fields.CharField(max_length=128)
-    tok_uuid = fields.TextField(default=lambda: secrets.token_urlsafe(32))
+@dataclass(frozen=True, slots=True)
+class User:
+    id: int
+    username: str
+    password_hash: str
+    tok_uuid: str
 
     def verify_password(self, password: str) -> bool:
         return bcrypt.verify(password, self.password_hash)
+
+
+async def find_user(user_id: int) -> User | None:
+    rows = await current_database().fetch_all(
+        'SELECT id, username, password_hash, tok_uuid FROM "user" WHERE id=?', [user_id],
+    )
+    return User(**rows[0]) if rows else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,15 +92,11 @@ async def get_optional_user(
 
 async def _has_ever_created_user() -> bool:
     """Keep anonymous bootstrap closed after the first user is deleted."""
-    if await User.all().exists():
-        return True
-
-    connection = connections.get("default")
-    rows = await connection.execute_query_dict(
-        "SELECT seq FROM sqlite_sequence WHERE name = ? LIMIT 1",
-        [User._meta.db_table],
+    rows = await current_database().fetch_all(
+        "SELECT EXISTS(SELECT 1 FROM user) OR "
+        "EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='user') AS claimed",
     )
-    return bool(rows)
+    return bool(rows[0]["claimed"])
 
 
 def _require_bootstrap_token(request: Request) -> None:
@@ -112,16 +115,23 @@ def _require_bootstrap_token(request: Request) -> None:
 
 
 async def _save_user(user: UserInput, *, role='reader'):
-    user_obj = User(
-        username=user.username,
-        password_hash=bcrypt.hash(user.password_hash),
-    )
-    async with in_transaction() as connection:
-        await user_obj.save(using_db=connection)
-        await connection.execute_query('INSERT INTO prettynb_roles VALUES (?,?)', [user_obj.id, role])
+    password_hash = bcrypt.hash(user.password_hash)
+    token_id = secrets.token_urlsafe(32)
+    async with current_database().transaction() as connection:
+        try:
+            rows = await connection.fetch_all(
+                'INSERT INTO "user" (username, password_hash, tok_uuid) VALUES (?, ?, ?) RETURNING id',
+                [user.username, password_hash, token_id],
+            )
+        except ConstraintError as error:
+            if str(error) == "SQLITE_CONSTRAINT_UNIQUE":
+                raise ConstraintError("UNIQUE constraint failed: user.username") from None
+            raise
+        user_id = rows[0]["id"]
+        await connection.execute('INSERT INTO prettynb_roles VALUES (?,?)', [user_id, role])
         if role == 'owner':
-            await connection.execute_query("UPDATE prettynb_notebooks SET owner_id=? WHERE slot='default' AND owner_id IS NULL", [user_obj.id])
-    return public_user(user_obj)
+            await connection.execute("UPDATE prettynb_notebooks SET owner_id=? WHERE slot='default' AND owner_id IS NULL", [user_id])
+    return {"id": user_id, "username": user.username}
 
 
 async def create_user(
@@ -159,8 +169,13 @@ def _password_supported(password: str) -> bool:
 async def authenticate_user(username: str, password: str):
     if not _password_supported(password):
         return False
-    user = await User.filter(username=username.strip()).first()
-    if not user or not user.verify_password(password=password):
+    rows = await current_database().fetch_all(
+        'SELECT id, username, password_hash, tok_uuid FROM "user" WHERE username=?', [username.strip()],
+    )
+    if not rows:
+        return False
+    user = User(**rows[0])
+    if not user.verify_password(password=password):
         return False
     return user
 
@@ -168,8 +183,7 @@ async def authenticate_user(username: str, password: str):
 async def _generate_token(user: User) -> str:
     now = datetime.now(UTC)
     token_id = secrets.token_urlsafe(32)
-    user.tok_uuid = token_id
-    await user.save(update_fields=["tok_uuid"])
+    await current_database().execute('UPDATE "user" SET tok_uuid=? WHERE id=?', [token_id, user.id])
 
     payload = {
         "sub": str(user.id),
@@ -231,7 +245,7 @@ async def get_current_user(token: str):
     except (KeyError, TypeError, ValueError) as exc:
         raise unauthorized("Could not validate credentials") from exc
 
-    user = await User.get_or_none(id=user_id)
+    user = await find_user(user_id)
     if user is None or not isinstance(token_id, str):
         raise unauthorized("Could not validate credentials")
     if not secrets.compare_digest(token_id, user.tok_uuid):
@@ -249,15 +263,16 @@ async def reset_password(
     user,
 ):
     from .permissions import authorize
-    orm_user = await User.get_or_none(id=user.id)
-    if orm_user is None:
+    account = await find_user(user.id)
+    if account is None:
         raise unauthorized("Could not validate credentials")
     await authorize(user, 'account')
 
-    orm_user.password_hash = bcrypt.hash(password.password_hash)
-    orm_user.tok_uuid = secrets.token_urlsafe(32)
-    await orm_user.save(update_fields=["password_hash", "tok_uuid"])
-    return public_user(orm_user)
+    await current_database().execute(
+        'UPDATE "user" SET password_hash=?, tok_uuid=? WHERE id=?',
+        [bcrypt.hash(password.password_hash), secrets.token_urlsafe(32), account.id],
+    )
+    return public_user(account)
 
 
 async def api_index(user):

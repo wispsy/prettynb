@@ -97,7 +97,8 @@ def test_concurrent_anonymous_requests_claim_only_one_owner(client, bootstrap_he
     assert sorted(response.status_code for response in responses) == [200, 401]
 
     async def count_users():
-        return await auth_api.User.all().count()
+        rows = await client.app.state.database.fetch_all('SELECT count(*) AS total FROM "user"')
+        return rows[0]["total"]
 
     assert client.portal.call(count_users) == 1
 
@@ -119,7 +120,7 @@ def test_deleted_owner_does_not_reopen_anonymous_registration(
         assert response.status_code == 200
 
         async def delete_owner():
-            await auth_api.User.filter(id=response.json()["id"]).delete()
+            await client.app.state.database.execute('DELETE FROM "user" WHERE id=?', [response.json()["id"]])
 
         client.portal.call(delete_owner)
 
@@ -414,7 +415,7 @@ def test_database_failure_during_required_authentication_returns_server_error(
     async def fail_lookup(*args, **kwargs):
         raise RuntimeError("simulated database failure")
 
-    monkeypatch.setattr(auth_api.User, "get_or_none", fail_lookup)
+    monkeypatch.setattr(auth_api, "find_user", fail_lookup)
     response = client.get(
         "/api",
         headers={"Authorization": f"Bearer {auth_token}"},

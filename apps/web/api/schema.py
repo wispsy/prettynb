@@ -6,9 +6,6 @@ from pathlib import Path
 
 from backpack_store import SnapshotError, snapshot_sqlite
 
-from tortoise import connections
-from tortoise.backends.sqlite.client import SqliteClient
-from tortoise.transactions import in_transaction
 from .catalog import CATALOG_SCHEMA, RELEASED_ROUTES_SCHEMA
 from .permissions import PERMISSION_SCHEMA
 from .notebooks import OWNERSHIP_SCHEMA
@@ -54,14 +51,14 @@ def _backup(filename, version):
 
 async def _validate_base(connection):
     for table, required in BASE_COLUMNS.items():
-        rows = await connection.execute_query_dict(f'PRAGMA table_info("{table}")')
+        rows = await connection.fetch_all(f'PRAGMA table_info("{table}")')
         if not required <= {row["name"] for row in rows}:
             raise RuntimeError(f"Unsupported legacy {table} schema; preserve state and restore a supported backup.")
 
 
 async def _apply_migration(connection, version):
     for statement in MIGRATIONS[version][1]:
-        await connection.execute_query(statement)
+        await connection.execute(statement)
     await _validate_base(connection)
     if version >= 2:
         await _validate_catalog(connection)
@@ -77,51 +74,48 @@ async def _apply_migration(connection, version):
 
 async def _validate_catalog(connection):
     for table, required in CATALOG_COLUMNS.items():
-        rows = await connection.execute_query_dict(f'PRAGMA table_info("{table}")')
+        rows = await connection.fetch_all(f'PRAGMA table_info("{table}")')
         if not required <= {row["name"] for row in rows}:
             raise RuntimeError("Invalid publication catalog schema; restore a verified backup.")
-    if await connection.execute_query_dict("PRAGMA foreign_key_check"):
+    if await connection.fetch_all("PRAGMA foreign_key_check"):
         raise RuntimeError("Invalid publication catalog references; restore a verified backup.")
 
 
 async def _validate_permissions(connection):
     for table, required in PERMISSION_COLUMNS.items():
-        rows = await connection.execute_query_dict(f'PRAGMA table_info("{table}")')
+        rows = await connection.fetch_all(f'PRAGMA table_info("{table}")')
         if not required <= {row["name"] for row in rows}:
             raise RuntimeError("Invalid permission schema; restore a verified backup.")
 
 
 async def _validate_ownership(connection):
-    rows = await connection.execute_query_dict("PRAGMA table_info(prettynb_notebooks)")
+    rows = await connection.fetch_all("PRAGMA table_info(prettynb_notebooks)")
     if "owner_id" not in {row["name"] for row in rows}:
         raise RuntimeError("Invalid notebook ownership schema; restore a verified backup.")
 
 
 async def _validate_operations(connection):
-    rows = await connection.execute_query_dict("PRAGMA table_info(prettynb_operation_events)")
+    rows = await connection.fetch_all("PRAGMA table_info(prettynb_operation_events)")
     if not {"id", "operation_id", "notebook_id", "user_id", "operation", "outcome", "status_code", "started_at", "finished_at"} <= {row["name"] for row in rows}:
         raise RuntimeError("Invalid operation log schema; restore a verified backup.")
 
 
 async def _validate_released_routes(connection):
-    rows = await connection.execute_query_dict("PRAGMA table_info(prettynb_released_routes)")
+    rows = await connection.fetch_all("PRAGMA table_info(prettynb_released_routes)")
     if {row["name"] for row in rows} != {"route", "note_id"}:
         raise RuntimeError("Invalid released route schema; restore a verified backup.")
 
 
-async def migrate():
+async def migrate(connection, filename):
     """Upgrade before serving requests under the shared host-level writer lock."""
-    connection = connections.get("default")
-    if not isinstance(connection, SqliteClient):
-        raise RuntimeError("Versioned server state supports SQLite only.")
-    tables = {row["name"] for row in await connection.execute_query_dict("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    tables = {row["name"] for row in await connection.fetch_all("SELECT name FROM sqlite_master WHERE type = 'table'")}
     if any(name.startswith(("pnbp_", "pretty_notebook_")) for name in tables):
         raise RuntimeError("Legacy namespace database is unsupported; preserve it and configure fresh prettynb state.")
     if "prettynb_schema_migrations" in tables:
-        columns = await connection.execute_query_dict("PRAGMA table_info(prettynb_schema_migrations)")
+        columns = await connection.fetch_all("PRAGMA table_info(prettynb_schema_migrations)")
         if not {"version", "name", "applied_at", "backup_path", "backup_sha256"} <= {row["name"] for row in columns}:
             raise RuntimeError("Invalid migration history schema; preserve the database and restore a verified backup.")
-        rows = await connection.execute_query_dict("SELECT version, name FROM prettynb_schema_migrations ORDER BY version")
+        rows = await connection.fetch_all("SELECT version, name FROM prettynb_schema_migrations ORDER BY version")
         versions = [row["version"] for row in rows]
         if any(type(version) is not int or version < 1 or version > CURRENT_VERSION for version in versions):
             raise RuntimeError("Unsupported server schema version; use the matching application and backup.")
@@ -140,25 +134,14 @@ async def migrate():
         return {"version": version, "backup_path": None, "backup_sha256": None}
 
     backup_path = backup_hash = None
-    if connection.filename != ":memory:" and tables - {"sqlite_sequence"}:
-        backup_path, backup_hash = await asyncio.to_thread(_backup, connection.filename, version)
-    # SQLite's table-rebuild procedure disables FK enforcement before BEGIN,
-    # validates every reference before commit, then restores enforcement.
-    # https://www.sqlite.org/lang_altertable.html#making_other_kinds_of_table_schema_changes
-    foreign_keys = await connection.execute_query_dict("PRAGMA foreign_keys")
-    rebuild = version < 4 and bool(foreign_keys[0]['foreign_keys'])
-    if rebuild:
-        await connection.execute_query("PRAGMA foreign_keys=OFF")
-    try:
-        async with in_transaction() as transaction:
-            await transaction.execute_query(HISTORY_SCHEMA)
-            for target in range(version + 1, CURRENT_VERSION + 1):
-                await _apply_migration(transaction, target)
-                await transaction.execute_query(
-                    "INSERT INTO prettynb_schema_migrations (version, name, applied_at, backup_path, backup_sha256) VALUES (?, ?, ?, ?, ?)",
-                    [target, MIGRATIONS[target][0], datetime.now(UTC).isoformat(), backup_path, backup_hash],
-                )
-    finally:
-        if rebuild:
-            await connection.execute_query("PRAGMA foreign_keys=ON")
+    if filename != ":memory:" and tables - {"sqlite_sequence"}:
+        backup_path, backup_hash = await asyncio.to_thread(_backup, filename, version)
+    async with connection.transaction(rebuild=version < 4) as transaction:
+        await transaction.execute(HISTORY_SCHEMA)
+        for target in range(version + 1, CURRENT_VERSION + 1):
+            await _apply_migration(transaction, target)
+            await transaction.execute(
+                "INSERT INTO prettynb_schema_migrations (version, name, applied_at, backup_path, backup_sha256) VALUES (?, ?, ?, ?, ?)",
+                [target, MIGRATIONS[target][0], datetime.now(UTC).isoformat(), backup_path, backup_hash],
+            )
     return {"version": CURRENT_VERSION, "backup_path": backup_path, "backup_sha256": backup_hash}

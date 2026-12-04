@@ -1,21 +1,22 @@
 """Explicit native handlers over the application's shared services."""
 
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field as dataclass_field
 import logging
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from enforce_type import Length, Max, Min, compile_type
-from tortoise import Tortoise
+from backpack_store import AsyncSQLite, ConstraintError
 
 from prettynb_web.api import catalog, layout_api, public_index, schema
+from prettynb_web.api.database import use_database
 from prettynb_web.web_errors import InputErrors
 from prettynb_web.web_routing import MethodPolicy, WebApplication
 from prettynb_web.web_hosts import TrustedHosts
 from prettynb_web.web_reference import register as reference_routes
 
 from expose_api import HTTPException, JSONResponse, Response
-from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from prettynb_web.api.health import health_status
 from prettynb_web.api.search_api import SearchField, results
@@ -79,24 +80,25 @@ class ExposedApplication:
         @asynccontextmanager
         async def lifetime(app):
             self._lifespan_error = None
-            initialized = False
             try:
-                try:
-                    self.state._tortoise_context = await Tortoise.init(db_url=db_url,
-                        modules={'models': ['prettynb_web.api.auth_api', 'prettynb_web.api.forms']}, use_tz=True,
-                        timezone='UTC', _enable_global_fallback=True)
-                    initialized = True
+                async with AsyncExitStack() as stack:
+                    location = urlsplit(db_url)
+                    filename = location.netloc + location.path
+                    if not filename or location.query or location.fragment:
+                        raise RuntimeError('Select a SQLite database path without URL options.')
                     async with self.state.storage_lock:
-                        self.state.schema_migration = await schema.migrate()
-                    self.state.publications = catalog.PublicationStore(self.state.pages_path, lock=self.state.storage_lock)
+                        database = await stack.enter_async_context(await AsyncSQLite.open(filename))
+                        await database.execute('PRAGMA journal_size_limit=16384')
+                        self.state.schema_migration = await schema.migrate(database, filename)
+                    self.state.publications = catalog.PublicationStore(
+                        self.state.pages_path, database, lock=self.state.storage_lock,
+                    )
                     await self.state.publications.start()
                     self.state.public_index = public_index.PublicIndex(self.state.publications)
                     self.state.assets.validate_layout(await layout_api.get_layout_content())
+                    self.state.database = database
+                    stack.callback(delattr, self.state, 'database')
                     yield
-                finally:
-                    if initialized:
-                        await Tortoise.close_connections()
-                        del self.state._tortoise_context
             except BaseException as error:
                 self._lifespan_error = error
                 raise
@@ -117,11 +119,7 @@ class ExposedApplication:
         async def input_error(request, error):
             return JSONResponse({'detail': json_value(error.details)}, status=422)
 
-        @self.http_app.exception_handler(DoesNotExist)
-        async def missing_record(request, error):
-            return JSONResponse({'detail': str(error)}, status=404)
-
-        @self.http_app.exception_handler(IntegrityError)
+        @self.http_app.exception_handler(ConstraintError)
         async def invalid_record(request, error):
             return JSONResponse({'detail': [{'loc': [], 'msg': str(error), 'type': 'IntegrityError'}]}, status=422)
 
@@ -150,7 +148,12 @@ class ExposedApplication:
 
     async def __call__(self, scope, receive, send):
         root = (self.root_path or scope.get('root_path', '')).rstrip('/')
-        await self.http_app({**scope, 'root_path': root}, receive, send)
+        selected_scope = {**scope, 'root_path': root}
+        if scope['type'] == 'http' and hasattr(self.state, 'database'):
+            with use_database(self.state.database):
+                await self.http_app(selected_scope, receive, send)
+        else:
+            await self.http_app(selected_scope, receive, send)
         if scope['type'] == 'lifespan' and self._lifespan_error is not None:
             # Native public startup events are sanitized; local process owners
             # retain the original actionable storage/configuration diagnostic.

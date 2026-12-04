@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import logging
 from uuid import UUID, uuid4
 
-from tortoise import connections
+from .database import current_database
 
 from .auth_api import get_current_user
 from .notebooks import notebook_record
@@ -39,18 +39,17 @@ async def _start(request, user, operation):
         operation_id = str(uuid4())
     now = datetime.now(UTC)
     async with request.app.state.storage_lock:
-        from tortoise.transactions import in_transaction
-        async with in_transaction() as connection:
-            await connection.execute_query('DELETE FROM prettynb_operation_events WHERE notebook_id=? AND started_at<?', [record['id'], (now - timedelta(days=RETENTION_DAYS)).isoformat()])
-            await connection.execute_query('DELETE FROM prettynb_operation_events WHERE id IN (SELECT id FROM prettynb_operation_events WHERE notebook_id=? ORDER BY id DESC LIMIT -1 OFFSET ?)', [record['id'], MAX_EVENTS - 1])
-            _, rows = await connection.execute_query('INSERT INTO prettynb_operation_events (operation_id,notebook_id,user_id,operation,outcome,started_at) VALUES (?,?,?,?,?,?) RETURNING id', [operation_id, record['id'], user.id, operation, 'started', now.isoformat()])
+        async with current_database().transaction() as connection:
+            await connection.execute('DELETE FROM prettynb_operation_events WHERE notebook_id=? AND started_at<?', [record['id'], (now - timedelta(days=RETENTION_DAYS)).isoformat()])
+            await connection.execute('DELETE FROM prettynb_operation_events WHERE id IN (SELECT id FROM prettynb_operation_events WHERE notebook_id=? ORDER BY id DESC LIMIT -1 OFFSET ?)', [record['id'], MAX_EVENTS - 1])
+            rows = await connection.fetch_all('INSERT INTO prettynb_operation_events (operation_id,notebook_id,user_id,operation,outcome,started_at) VALUES (?,?,?,?,?,?) RETURNING id', [operation_id, record['id'], user.id, operation, 'started', now.isoformat()])
     return rows[0]['id'], operation_id
 
 
 async def _finish(request, event_id, status_code):
     try:
         async with request.app.state.storage_lock:
-            await connections.get('default').execute_query('UPDATE prettynb_operation_events SET outcome=?,status_code=?,finished_at=? WHERE id=?', ['succeeded' if status_code < 400 else 'failed', status_code, datetime.now(UTC).isoformat(), event_id])
+            await current_database().execute('UPDATE prettynb_operation_events SET outcome=?,status_code=?,finished_at=? WHERE id=?', ['succeeded' if status_code < 400 else 'failed', status_code, datetime.now(UTC).isoformat(), event_id])
     except Exception:
         logging.getLogger(__name__).error('Could not finalize a server operation receipt.')
 
@@ -85,4 +84,4 @@ async def begin_audit(request):
 
 async def list_logs(request: Request, limit: int = 100, before: int = 0, user=None):
     record = await notebook_record(request.headers.get('X-PRETTYNB-Notebook', 'default'))
-    return await connections.get('default').execute_query_dict('SELECT id,operation_id,user_id,operation,outcome,status_code,started_at,finished_at FROM prettynb_operation_events WHERE notebook_id=? AND (?=0 OR id<?) ORDER BY id DESC LIMIT ?', [record['id'], before, before, limit])
+    return await current_database().fetch_all('SELECT id,operation_id,user_id,operation,outcome,status_code,started_at,finished_at FROM prettynb_operation_events WHERE notebook_id=? AND (?=0 OR id<?) ORDER BY id DESC LIMIT ?', [record['id'], before, before, limit])
