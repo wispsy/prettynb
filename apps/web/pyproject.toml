@@ -20,7 +20,6 @@ dependencies = [
     "passlib==1.7.4",
     "pydantic==2.13.4",
     "PyJWT==2.15.1",
-    "python-decouple==3.8",
     "tortoise-orm==1.1.7",
     "serve-asgi==1.0.0",
     "serve-runner==1.0.0",

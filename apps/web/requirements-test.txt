@@ -11,5 +11,4 @@ Jinja2
 passlib
 PyJWT
 pytest==9.1.1
-python-decouple
 tortoise-orm

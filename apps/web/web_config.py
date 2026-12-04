@@ -1,8 +1,8 @@
 """Runtime configuration for the supported local-host web topology."""
 
+from os import getenv
 from pathlib import Path
 
-from decouple import config
 from prettynb._internal.routes import validate_prefix
 
 WEB_ROOT = Path(__file__).resolve().parent
@@ -11,7 +11,7 @@ DEFAULT_SETTINGS_PATH = WEB_ROOT / "web-settings.json"
 
 def data_root() -> Path:
     """Return the persistent state directory configured before process start."""
-    configured = config("PRETTYNB_DATA_DIR", default=str(WEB_ROOT / "data"))
+    configured = getenv("PRETTYNB_DATA_DIR", str(WEB_ROOT / "data"))
     return Path(configured).expanduser().resolve()
 
 
@@ -19,21 +19,21 @@ DATA_ROOT = data_root()
 PAGES_PATH = (DATA_ROOT / "pages").resolve()
 IMAGES_PATH = (DATA_ROOT / "images").resolve()
 SETTINGS_PATH = (DATA_ROOT / "web-settings.json").resolve()
-DATABASE_URL = config(
+DATABASE_URL = getenv(
     "PRETTYNB_DATABASE_URL",
-    default=f"sqlite://{(DATA_ROOT / 'db.sqlite3').resolve()}",
+    f"sqlite://{(DATA_ROOT / 'db.sqlite3').resolve()}",
 )
 
 
 def url_prefix():
-    return validate_prefix(config("PRETTYNB_URL_PREFIX", default=""))
+    return validate_prefix(getenv("PRETTYNB_URL_PREFIX", ""))
 
 
 def allowed_hosts() -> list[str]:
     """Parse the explicit Host allowlist used by TrustedHostMiddleware."""
-    raw = config(
+    raw = getenv(
         "PRETTYNB_ALLOWED_HOSTS",
-        default="127.0.0.1,localhost,testserver",
+        "127.0.0.1,localhost,testserver",
     )
     hosts = [host.strip() for host in raw.split(",") if host.strip()]
     if not hosts or "*" in hosts:
@@ -45,18 +45,18 @@ def allowed_hosts() -> list[str]:
 
 def web_framework(value=None):
     """Select the supported native runtime before application construction."""
-    selected = config('PRETTYNB_WEB_FRAMEWORK', default='expose-api') if value is None else value
+    selected = getenv('PRETTYNB_WEB_FRAMEWORK', 'expose-api') if value is None else value
     if selected != 'expose-api':
         raise RuntimeError('PRETTYNB_WEB_FRAMEWORK must be expose-api.')
     return selected
 
 
 def asset_mode():
-    return config("PRETTYNB_ASSET_MODE", default="auto")
+    return getenv("PRETTYNB_ASSET_MODE", "auto")
 
 
 def code_highlight():
-    value = config("PRETTYNB_CODE_HIGHLIGHT", default="on")
+    value = getenv("PRETTYNB_CODE_HIGHLIGHT", "on")
     if value not in {"on", "off"}:
         raise RuntimeError("PRETTYNB_CODE_HIGHLIGHT must be on or off.")
     return value == "on"

@@ -22,7 +22,6 @@ pydantic==2.13.4
 pydantic_core==2.46.4
 PyJWT==2.15.1
 pypika-tortoise==0.6.5
-python-decouple==3.8
 pytz==2026.2
 PyYAML==6.0.4
 requ==0.2.0
