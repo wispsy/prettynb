@@ -43,10 +43,9 @@ async def api(scope, receive, send):
                    'PRETTYNB_URL_PREFIX': '', 'PRETTYNB_BOOTSTRAP_TOKEN': 'worker-test-bootstrap-token-32-bytes',
                    'PYTHONPATH': os.pathsep.join((str(tmp_path), str(WEB_ROOT)))}
     with (tmp_path / 'server.log').open('w') as log:
-        process = subprocess.Popen([sys.executable, '-m', 'gunicorn', 'worker_fixture:api',
-                                    '--no-control-socket', '--control-socket', str(tmp_path / 'administration.ctl'),
-                                    '--workers', '4', '--worker-class', 'uvicorn_worker.UvicornWorker',
-                                    '--bind', f'127.0.0.1:{port}'], cwd=WEB_ROOT,
+        run = ('import asyncio, sys; from prettynb_web.launch import run_server; '
+               'raise SystemExit(asyncio.run(run_server(int(sys.argv[1]), 4, application="worker_fixture:api")))')
+        process = subprocess.Popen([sys.executable, '-c', run, str(port)], cwd=WEB_ROOT,
                                    env=environment, stdout=log, stderr=log, start_new_session=True)
         base = f'http://127.0.0.1:{port}'
         try:
@@ -55,7 +54,6 @@ async def api(scope, receive, send):
                 if process.poll() is not None: break
                 try:
                     if http.get(base + '/healthz', timeout=1).status_code == 200:
-                        assert not (tmp_path / "administration.ctl").exists()
                         yield base
                         return
                 except http.RequestException:
@@ -64,7 +62,7 @@ async def api(scope, receive, send):
             pytest.fail('Four-worker startup failed: ' + (tmp_path / 'server.log').read_text()[-6000:])
         finally:
             if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
+                process.terminate()
                 try: process.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     os.killpg(process.pid, signal.SIGKILL)
@@ -79,13 +77,16 @@ def publication(body):
 
 def all_workers_read(base, expected):
     seen = set()
-    for _ in range(20):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
         with ThreadPoolExecutor(max_workers=8) as pool:
             responses = list(pool.map(lambda _: http.get(base + '/shared', timeout=5), range(8)))
         for response in responses:
             assert response.status_code == 200 and expected in response.text
             seen.add(response.headers['X-Test-Worker'])
-        if len(seen) == 4: return
+        if len(seen) == 4:
+            return seen
+        time.sleep(0.05)
     assert len(seen) == 4, 'Requests did not exercise all four workers'
 
 
@@ -122,7 +123,12 @@ def test_four_workers_coordinate_startup_claims_and_checked_writes(tmp_path, leg
         with ThreadPoolExecutor(max_workers=8) as pool: writes = list(pool.map(write, range(8)))
         assert sorted(response.status_code for response in writes) == [200] + [412] * 7
         winner = next(index for index, response in enumerate(writes) if response.status_code == 200)
-        all_workers_read(base, f'Winner {winner}')
+        workers = all_workers_read(base, f'Winner {winner}')
+        if not legacy:
+            stopped = min(workers)
+            os.kill(int(stopped), signal.SIGKILL)
+            recovered = all_workers_read(base, f'Winner {winner}')
+            assert len(recovered - workers) == 1 and stopped not in recovered
         if legacy: assert 'Legacy survives' in http.get(base + '/legacy', timeout=5).text
         with closing(sqlite3.connect(database)) as connection:
             assert connection.execute('SELECT COUNT(*) FROM prettynb_schema_migrations').fetchone()[0] == schema.CURRENT_VERSION

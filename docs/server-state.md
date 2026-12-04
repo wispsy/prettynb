@@ -3,7 +3,7 @@
 The [storage extraction inventory](storage-extraction.md) records reusable
 facilities, the first narrow consumer and the acceptance required before adoption.
 
-The supported web profile is one Gunicorn instance with up to four workers, one local
+The supported web profile is one Serve Runner pool with up to four Serve ASGI workers, one local
 SQLite database, and explicitly owned public notebooks. Starting the application now runs ordered schema migrations before
 accepting requests. It no longer generates the current ORM schema on every
 start. Migration version 1 establishes the supported account and contact inbox
@@ -118,7 +118,7 @@ This profile does not support network filesystems or multiple hosts.
 The earlier single-worker limit reflected process-local locks and untested
 concurrent migration/bootstrap paths. Four workers reading ordinary pages could
 appear healthy while simultaneous writes or fresh startup still raced. The
-0.10 tests now start four real Gunicorn workers on fresh and legacy databases,
+Deployment tests start four real Serve ASGI workers on fresh and legacy databases,
 race owner claims and stale writes, verify reads through every worker, and
 restart the same state. Full-version upgrades still stop the service before
 backing up and migrating; do not mix different application versions.

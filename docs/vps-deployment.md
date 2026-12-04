@@ -2,7 +2,7 @@
 
 `prettynb deploy` prepares inspectable Linux VPS bundles for the
 [supported web profile](web.md). It uses systemd and nginx, one dedicated service
-account, four Gunicorn Uvicorn workers, one local SQLite database, and one owning
+account, one Serve Runner pool with up to four Serve ASGI workers, one local SQLite database, and one owning
 notebook. The web app still comes from a reviewed repository checkout.
 Generating a bundle neither connects to a VPS nor starts services.
 
@@ -50,7 +50,7 @@ sudo bash ./vps-setup/init.sh
 Setup creates a dedicated service account and private data root when absent,
 checks out the pinned commit, installs the hash-locked dependencies and editable
 core package, validates assets/configuration, and installs the service/proxy.
-Gunicorn listens only on loopback. nginx provides HTTPS, request limits, finite
+The installed web launcher listens only on loopback. nginx provides HTTPS, request limits, finite
 timeouts and forwarded-header replacement. All static/dynamic assets stay behind
 the application, including persistent owner stylesheets.
 
@@ -106,7 +106,7 @@ Once a reviewed merged revision passes CI, the same generated upgrade bundle
 can be used by an operator's existing continuous-delivery workflow. The command
 never configures deployment credentials or an external delivery service.
 
-The generated files follow [Gunicorn deployment guidance](https://gunicorn.org/deploy/),
+The generated files follow [Serve ASGI operator guidance](https://github.com/wispsy/serve-asgi/blob/v1.0.0/docs/operator-guide.md),
 [systemd execution settings](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html),
 and nginx's [proxy](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) and
 [request-limit](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) contracts.
@@ -114,6 +114,4 @@ Linux CI parses generated systemd/nginx configuration; the web suite exercises
 real four-worker fresh/legacy startup and restart. Live DNS/TLS, service-account
 permissions and clean-host provisioning still require verification on the target VPS.
 
-The pinned Gunicorn's optional administration socket is explicitly disabled with
-`--no-control-socket`, so startup creates no implicit state in the service user's
-home. Administration uses systemd. See [Gunicorn control settings](https://gunicorn.org/reference/settings/#control_socket_disable).
+Serve Runner supervises the workers, and systemd controls the supervisor. The launcher uses a private temporary directory for per-worker readiness.

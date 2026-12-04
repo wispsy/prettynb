@@ -61,6 +61,7 @@ public-navigation
 :maxdepth: 1
 :caption: Releases and development
 
+release-0.15.0
 release-0.14.0
 release-0.14.0-readiness
 release-0.13.0

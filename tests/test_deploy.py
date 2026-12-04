@@ -33,8 +33,8 @@ def test_bundle_is_deterministic_and_preserves_owner_edits(tmp_path):
     first = write_bundle(spec, tmp_path)
     assert write_bundle(spec, tmp_path) == first
     unit = (tmp_path / 'prettynb.service').read_text()
-    assert '--workers 4' in unit and '--bind 127.0.0.1:8000' in unit
-    assert '--no-control-socket' in unit
+    assert '/.venv/bin/prettynb-web --workers 4 --port 8000' in unit
+    assert 'KillMode=mixed' in unit and 'TimeoutStopSec=75' in unit
     assert 'User=prettynb' in unit and 'UMask=0077' in unit
     proxy = (tmp_path / 'nginx.conf').read_text()
     assert 'location /notes/' in proxy and 'https://notes.example.com$request_uri' in proxy
@@ -144,7 +144,7 @@ def test_diagnostics_check_real_revision_private_state_and_child_failures(tmp_pa
 @pytest.mark.skipif(not shutil.which('systemd-analyze'), reason='Linux unit verifier is not available')
 def test_generated_systemd_unit_passes_platform_parser(tmp_path):
     spec = DeploySpec(REVISION, 'notes.example.com', checkout=tmp_path / 'checkout', data_dir=tmp_path / 'state', env_file=tmp_path / 'environment', backup_dir=tmp_path / 'backups')
-    executable = spec.checkout / '.venv/bin/gunicorn'
+    executable = spec.checkout / '.venv/bin/prettynb-web'
     executable.parent.mkdir(parents=True)
     executable.write_text('#!/bin/sh\nexit 0\n')
     executable.chmod(0o755)

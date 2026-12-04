@@ -46,8 +46,3 @@ def create_app(*, db_url=DEFAULT_DATABASE_URL, allowed_hosts=None, root_path=Non
 
 
 api = create_app()
-
-
-if __name__ == '__main__':
-    import uvicorn
-    uvicorn.run(api, port=8000, host='127.0.0.1')

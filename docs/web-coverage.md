@@ -11,7 +11,7 @@ route, file, host, template, reference and error adapters, `assets`,
 `install_assets` and `web_config`, with **branch coverage enabled** and no excluded
 lines. It excludes templates, JavaScript, vendored libraries and dependency
 internals. Browser behavior has a separate Node suite and responsive checks;
-real Gunicorn worker processes have integration tests. Their child-process code
+real Serve ASGI worker processes have integration tests. Their child-process code
 is not silently counted as parent-process Python coverage.
 
 ## Historical 0.10 measurements
@@ -81,7 +81,7 @@ python -m coverage json -o coverage.json
 node --test tests/*.test.cjs
 ```
 
-The suite starts temporary loopback-only Gunicorn workers using synthetic data.
+The suite starts temporary loopback-only Serve ASGI workers using synthetic data.
 Run it in an environment permitting local socket binds. Inspect the JSON's
 statement, branch and combined percentages separately; a rounded headline loses
 that distinction.

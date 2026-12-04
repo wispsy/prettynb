@@ -23,7 +23,7 @@ def container_bundle(spec, operation='init'):
                      'bind': {'create_host_path': False}}],
         'env_file': [{'path': str(spec.env_file), 'format': 'raw'}],
         'environment': {'PRETTYNB_PORT': str(spec.port), 'PRETTYNB_WORKERS': str(spec.workers)},
-        'restart': 'unless-stopped', 'stop_grace_period': '45s',
+        'restart': 'unless-stopped', 'stop_grace_period': '75s',
     }
     environment = bundle(spec)['environment.example'].replace(str(spec.data_dir), '/var/lib/prettynb')
     environment += f'PRETTYNB_PORT={spec.port}\nPRETTYNB_WORKERS={spec.workers}\n'
@@ -37,7 +37,7 @@ docker build --platform linux/amd64 --build-arg "PRETTYNB_REVISION=$revision" --
 '''
     instructions = f'''Linux x86_64, Docker Engine and Compose 2.30+ only. Review all files before use.
 This bundle neither creates secrets nor changes a service, proxy or persistent state.
-Use one Gunicorn instance (1–4 workers), one private local state root and a host TLS nginx proxy.
+Use one Serve Runner pool (1–4 Serve ASGI workers), one private local state root and a host TLS nginx proxy.
 
 1. Check out {spec.revision} in {spec.checkout}; preserve any existing checkout changes.
 2. Run bash build.sh. The build verifies that checkout and uses the reviewed Dockerfile/base digest and hash-locked wheels.
@@ -57,7 +57,7 @@ Startup runs the established serialized schema migrations. Never run a second VP
 For rollback, stop the new container, restore the verified pre-upgrade state and matching private environment INTO A NEW LOCATION,
 then use the saved old image ID/revision with that restored location. Do not start old code on a migrated database.
 Keep the original and failed state until recovery is verified. Never use compose down --volumes as a backup/restore step.
-Container host networking is deliberate: Gunicorn binds only 127.0.0.1:{spec.port}; host nginx remains the trusted TLS proxy.
+Container host networking is deliberate: the web launcher binds only 127.0.0.1:{spec.port}; host nginx remains the trusted TLS proxy.
 '''
     result = {'compose.json': json.dumps({'name': spec.service, 'services': {'notebook': service}}, indent=2) + '\n',
               'environment.example': environment, 'nginx.conf': bundle(spec)['nginx.conf'],

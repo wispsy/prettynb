@@ -44,7 +44,7 @@ before switching existing installations.
 
 Install the separate web publisher with `pip install prettynb-web` or
 `pip install 'prettynb[web]'`.
-Its supported profile is one Gunicorn instance with 1–4 coordinated workers,
+Its supported profile is one Serve Runner pool with 1–4 coordinated Serve ASGI workers,
 one local SQLite database, trusted editors and a TLS reverse proxy. Hosted
 activation and the experimental macOS URL handlers remain separate from the
 core package contract.

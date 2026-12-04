@@ -11,9 +11,10 @@ import tempfile
 
 
 def check():
-    assert all(find_spec(name) is None for name in ('fastapi', 'starlette'))
+    assert all(find_spec(name) is None for name in ('fastapi', 'starlette', 'click', 'gunicorn', 'uvicorn'))
     assert version('expose-api') == '0.2.0'
     assert version('backpack-store') == '0.2.0'
+    assert version('serve-asgi') == version('serve-runner') == '1.0.0'
     with tempfile.TemporaryDirectory(prefix='prettynb-native-runtime-') as directory:
         os.environ.update(JWT_SECRET='synthetic-runtime-jwt-secret-32-bytes', JWT_ALGO='HS256',
             PRETTYNB_BOOTSTRAP_TOKEN='synthetic-runtime-bootstrap-32-bytes', PRETTYNB_DATA_DIR=directory,
