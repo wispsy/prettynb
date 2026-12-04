@@ -57,6 +57,15 @@ class RevisionConflict(ValueError):
     """A checked write no longer matches the current representation."""
 
 
+def state_etag(note):
+    """Bind lifecycle operations to a head, route ownership and visibility."""
+    if note is None:
+        return None
+    values = [note[key] for key in ("id", "current_revision", "canonical_route", "title", "aliases", "visibility")]
+    digest = hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()
+    return f'"state-{digest}"'
+
+
 def publication_etag(note):
     if note is None or note["visibility"] != "public":
         return None
@@ -227,13 +236,14 @@ class PublicationStore:
                 for name, digest, body, stamp in imports:
                     await self._create(transaction, name, [(digest, body, stamp)])
 
-    async def _claim(self, name, aliases=(), previous_name=None):
+    async def _claim(self, name, aliases=(), previous_name=None, *, allow_deleted_previous=False, connection=None):
+        connection = connection or connections.get("default")
         route = validate_route("/" + name, allow_namespace=True)
-        note = await self._note(name)
+        note = await self._note(name, connection=connection)
         if previous_name is not None:
             validate_route("/" + previous_name, allow_namespace=True)
-            previous = await self._note(previous_name)
-            if previous is None or previous["visibility"] != "public":
+            previous = await self._note(previous_name, connection=connection)
+            if previous is None or (previous["visibility"] != "public" and not allow_deleted_previous):
                 raise RouteConflict("The previous canonical publication does not exist.")
             if note and note["id"] != previous["id"]:
                 raise RouteConflict("The destination route already belongs to another publication.")
@@ -246,7 +256,7 @@ class PublicationStore:
             if note["canonical_route"] != route:
                 claimed.add(note["canonical_route"])
         claimed.discard(route)
-        rows = await connections.get("default").execute_query_dict("SELECT id, canonical_route, aliases, visibility FROM prettynb_notes")
+        rows = await connection.execute_query_dict("SELECT id, canonical_route, aliases, visibility FROM prettynb_notes")
         known = set()
         for row in rows:
             owned = {row["canonical_route"], *json.loads(row["aliases"])}
@@ -266,7 +276,7 @@ class PublicationStore:
             conflicts, seen, sources = [], {}, set()
             for claim in claims:
                 try:
-                    note, aliases = await self._claim(claim["name"], claim.get("aliases", ()), claim.get("previous_name"))
+                    note, aliases = await self._claim(claim["name"], claim.get("aliases", ()), claim.get("previous_name"), allow_deleted_previous=True)
                     identity = note["id"] if note else "/" + claim["name"]
                     if identity in sources:
                         raise RouteConflict("The same publication appears more than once in the route plan.")
@@ -278,6 +288,41 @@ class PublicationStore:
                 except (ValueError, RouteConflict) as error:
                     conflicts.append({"name": claim["name"], "detail": str(error)})
             return {"valid": not conflicts, "conflicts": conflicts, "dry_run": True}
+
+    async def catalog_inventory(self):
+        rows = await connections.get("default").execute_query_dict(
+            "SELECT n.*, r.rendered_hash FROM prettynb_notes n JOIN prettynb_revisions r ON n.id=r.note_id AND n.current_revision=r.revision ORDER BY n.canonical_route")
+        return [{"pub_name": row["canonical_route"][1:] + ".html", "id": row["id"],
+                 "notebook_id": row["notebook_id"], "state": row["visibility"],
+                 "revision": row["current_revision"], "title": row["title"],
+                 "aliases": json.loads(row["aliases"]), "rendered_hash": row["rendered_hash"],
+                 "state_etag": state_etag(row), "etag": publication_etag(row)} for row in rows]
+
+    async def move(self, previous_name, name, *, expected_state, restore=False):
+        """Explicitly move an owned identity, including a retained tombstone."""
+        if type(restore) is not bool:
+            raise ValueError("restore must be boolean.")
+        async with self.lock:
+            async with in_transaction() as transaction:
+                source = await self._note(previous_name, connection=transaction)
+                if source is None or state_etag(source) != expected_state:
+                    raise RevisionConflict("Publication state changed; refresh the catalog before moving.")
+                note, aliases = await self._claim(name, previous_name=previous_name,
+                    allow_deleted_previous=True, connection=transaction)
+                head, = await transaction.execute_query_dict(
+                    "SELECT * FROM prettynb_revisions WHERE note_id=? AND revision=?",
+                    [source["id"], source["current_revision"]])
+                body = await asyncio.to_thread(_read_blob, self.blobs, head["body_hash"])
+                revision = source["current_revision"] + 1
+                await self._revision(transaction, source["id"], revision, head["body_hash"], body, datetime.now(UTC).isoformat())
+                await transaction.execute_query(
+                    "UPDATE prettynb_revisions SET source_hash=?, renderer_fingerprint=? WHERE note_id=? AND revision=?",
+                    [head["source_hash"], head["renderer_fingerprint"], source["id"], revision])
+                visibility = "public" if restore else source["visibility"]
+                await transaction.execute_query(
+                    "UPDATE prettynb_notes SET canonical_route=?, aliases=?, current_revision=?, visibility=? WHERE id=?",
+                    ["/" + name, json.dumps(aliases), revision, visibility, source["id"]])
+                return await self._note(name, connection=transaction)
 
     async def publish(self, name, body, *, title=None, aliases=(), previous_name=None,
                       checked=False, expected_etag=None, source_hash=None, renderer_fingerprint=None):
