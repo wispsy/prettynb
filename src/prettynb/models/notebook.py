@@ -613,9 +613,15 @@ class Notebook:
 		with operation(self.NOTE_PATH, "publish"):
 			return _publishing.post_commits(self, stage_only, prune=prune, refresh_images=refresh_images, mode=mode, accept_remote=accept_remote, progress=progress, directory=directory)
 
-	def publication_plan(self, *, prune=False, refresh_images=False, limit=200, mode="auto", accept_remote=False, progress=None, directory=None):
+	@property
+	def remote(self):
+		"""Explicit remote lifecycle views and checked plans for this notebook."""
+		from prettynb.remote import RemoteNotebook
+		return RemoteNotebook(self)
+
+	def publication_plan(self, *, prune=False, refresh_images=False, limit=200, offset=0, conflicts_only=False, mode="auto", accept_remote=False, progress=None, directory=None):
 		"""Preview negotiated publication actions without writing local or remote state."""
-		return _publishing.publication_plan(self, prune=prune, refresh_images=refresh_images, limit=limit, mode=mode, accept_remote=accept_remote, progress=progress, directory=directory)
+		return _publishing.publication_plan(self, prune=prune, refresh_images=refresh_images, limit=limit, offset=offset, conflicts_only=conflicts_only, mode=mode, accept_remote=accept_remote, progress=progress, directory=directory)
 
 	def prepare_publication(self, *, prune=False, refresh_images=False, mode="checked", accept_remote=False, progress=None, directory=None):
 		"""Build an immutable checked plan; auto/legacy may return None for a legacy server."""

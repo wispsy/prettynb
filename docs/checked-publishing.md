@@ -167,3 +167,38 @@ publish with `prettynb commit-remote --mode checked`. After reviewing a remote c
 `--accept-remote` selects its current checked versions. `--prune` is always explicit
 and requires sole ownership of the target's page namespace. Legacy mode retains
 its 0.9 timestamp and concurrency limits.
+
+## Complete conflict reports
+
+Checked previews include action totals and `conflict_count` for the entire plan.
+Text staging summarizes the plan and shows up to 20 actionable entries with
+reasons. Read every conflict using `commit-stage --json --conflicts-only`, then
+advance `--offset` by `--limit` (1–200) until `truncated` is false. Filtering
+precedes pagination, so conflicts after the first 200 publications remain visible.
+
+Route previews preserve bounded, credential-redacted server diagnostics. Servers
+advertise `route_segments: "ascii-underscore-1"`; older servers rejecting
+underscores receive an explicit update diagnostic. Updating the client or clearing
+notes, receipts or public pages does not update a deployed server's validator.
+
+## Checked route moves and deleted publications
+
+Pruning unpublishes a page and retains its catalog identity, revisions and owned
+routes. Public inventory can therefore be empty while old routes remain reserved.
+`GET /api/publishing/catalog` exposes public/deleted states for the selected
+notebook, including a strong `state_etag` that changes on deletion and movement.
+The capabilities flags `catalog_states` and `checked_moves` advertise this API.
+
+Preview an explicit `previous_name` claim at `/api/routes/preview`, then send
+`POST /api/publishing/move` with `previous_name`, destination `name`, and the
+source catalog token in `If-Match`. Both names omit `.html` and leading `/`.
+The move retains identity, original body and hash metadata, appends a revision,
+and preserves the old canonical route as an alias. Existing aliases and other
+identities cannot be stolen. A stale token fails with 412 before mutation.
+
+Moving a deleted entry keeps it deleted. A later checked publication at its new
+canonical name restores that same identity with newly rendered local content.
+Alternatively, explicit `restore: true` re-exposes the retained body immediately;
+this is a separate author choice. Never release tombstone ownership merely to
+make a new publication claim its URLs. Older servers require an update before
+these operations are available; ordinary publication does not infer a migration.

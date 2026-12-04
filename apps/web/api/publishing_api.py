@@ -6,7 +6,7 @@ from native_requests import ApplicationRequest as Request
 import asyncio
 import hashlib
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import catalog, publish_api
 from .atomic_io import atomic_write_bytes
@@ -17,6 +17,13 @@ class CheckedPublication(publish_api.PublicationInput):
     source_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     rendered_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     renderer_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class MovePublication(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    previous_name: str = Field(max_length=499)
+    name: str = Field(max_length=499)
+    restore: bool = Field(default=False, strict=True)
 
 
 def precondition(request, *, creating=True):
@@ -51,7 +58,7 @@ def image_digest(path):
 
 async def capabilities():
     return {"protocol": "revision-1", "content_hashes": True, "checked_publications": True,
-            "checked_images": True, "legacy_mode": "0.9", "single_notebook": True, "independent_notebooks": True}
+            "checked_images": True, "checked_moves": True, "catalog_states": True, "route_segments": "ascii-underscore-1", "legacy_mode": "0.9", "single_notebook": True, "independent_notebooks": True}
 
 
 async def inventory(request: Request):
@@ -65,6 +72,32 @@ async def inventory(request: Request):
                 digest = await asyncio.to_thread(image_digest, path)
                 images.append({"name": path.name, "source_hash": digest, "etag": image_etag(digest)})
     return {"notebook_id": store.notebook_id, "pages": pages, "images": images}
+
+
+async def catalog_inventory(request: Request):
+    store = await publication_store(request)
+    async with store.lock:
+        pages = await store.catalog_inventory()
+    return {"notebook_id": store.notebook_id, "pages": pages}
+
+
+async def move(request: Request, publication: MovePublication):
+    expected = precondition(request, creating=False)
+    publish_api.publication_path(publication.previous_name)
+    publish_api.publication_path(publication.name)
+    try:
+        note = await (await publication_store(request)).move(publication.previous_name,
+            publication.name, expected_state=expected, restore=publication.restore)
+    except catalog.RevisionConflict as error:
+        raise HTTPException(412, str(error)) from error
+    except catalog.RouteConflict as error:
+        raise HTTPException(409, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    return JSONResponse({"name": publication.name, "previous_name": publication.previous_name,
+        "id": note["id"], "revision": note["current_revision"], "state": note["visibility"],
+        "state_etag": catalog.state_etag(note), "etag": catalog.publication_etag(note)},
+        headers={"ETag": catalog.state_etag(note)})
 
 
 async def publish(request: Request, publication: CheckedPublication):
