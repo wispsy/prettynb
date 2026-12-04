@@ -1,11 +1,19 @@
 """Remote content lifecycle commands; mutation requires explicit application."""
 
+from escape_colors import ansi_print, cyan, green, red, reset, yellow
 from expose_interface import CommandError, Context, Interface, argument, flag, option
 
 from prettynb._internal import http
 from prettynb._internal.cli_tools import limit_value, offset_value
 
-remote = Interface('remote', description='Inspect, move and unpublish remote content with checked revisions.')
+remote = Interface('remote', description='Inspect and manage remote publications with checked revisions.')
+
+
+def _print_action(action, message):
+    color = {'delete': red, 'release': red, 'conflict': red, 'move': yellow,
+             'public': green, 'deleted': yellow}.get(action, cyan)
+    ansi_print(f'{color}{action}:{reset}', end=' ')
+    print(message)
 
 
 def _run(context, action, output_json=False):
@@ -21,7 +29,12 @@ def _run(context, action, output_json=False):
             for record in records:
                 name = record.get('name', record.get('pub_name', ''))
                 previous = record.get('previous_name')
-                print(f"{record.get('action', record.get('state', 'public'))}: " + (f"{previous} -> " if previous else '') + name + (f" — {record['detail']}" if record.get('detail') else ''))
+                action = record.get('action', record.get('state', 'public'))
+                destination = f'{previous} -> {name}' if previous else name
+                detail = f" — {record['detail']}" if record.get('detail') else ''
+                _print_action(action, destination + detail)
+                if record.get('released_routes'):
+                    print('  URL claims: ' + ', '.join(record['released_routes']))
             if report.get('truncated'):
                 print(f"More entries: use --offset {report['offset'] + report['limit']}.")
             if 'conflict_count' in report:
@@ -75,12 +88,15 @@ def move(context: Context, previous_name, name, *, restore: bool = False, apply:
 
 @remote.program(name='delete')
 @argument('name')
+@flag('--release-route', help='Release the canonical URL and all aliases while retaining history.')
 @flag('--apply', help='Unpublish the checked page; otherwise preview only.')
 @flag('--dry-run')
 @flag('--json', dest='output_json')
-def delete(context: Context, name, *, apply: bool = False, dry_run: bool = False, output_json: bool = False):
-    """Unpublish one page while retaining catalog identity and history."""
-    return _run(context, lambda nb: _apply(nb, nb.remote.plan_delete(name), apply, dry_run), output_json)
+def delete(context: Context, name, *, release_route: bool = False, apply: bool = False,
+           dry_run: bool = False, output_json: bool = False):
+    """Unpublish one page, optionally freeing every URL it owns."""
+    return _run(context, lambda nb: _apply(nb, nb.remote.plan_delete(name, release_route=release_route),
+                                            apply, dry_run), output_json)
 
 
 @remote.program(name='prune')

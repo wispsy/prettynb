@@ -122,7 +122,11 @@ def register(app, services, overrides):
     @app.route('/api/publishing/publication/', methods=('DELETE',), authorize=access())
     @app.route('/api/publishing/publication/{name:path}', methods=('DELETE',), authorize=access())
     async def delete(request):
-        return response_for(await publishing_api.delete(context(request), request.path_params.get('name', '')))
+        release = request.query_params.get('release_route')
+        if release not in (None, 'true'):
+            raise HTTPException(400, 'Use release_route=true to release the publication URLs.')
+        return response_for(await publishing_api.delete(
+            context(request), request.path_params.get('name', ''), release_route=release == 'true'))
 
     @app.route('/api/publishing/image', methods=('PUT',), authorize=access(UploadBody))
     async def image(request):

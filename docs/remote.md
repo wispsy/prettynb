@@ -10,6 +10,8 @@ prettynb remote list --json
 prettynb remote list --deleted --json
 prettynb remote diff --json --conflicts-only
 prettynb remote delete tuts/c/example --dry-run
+prettynb remote delete tuts/c/example --release-route
+prettynb remote delete tuts/c/example --release-route --apply
 prettynb remote prune --dry-run
 prettynb remote move tuts/c/builtins/alignof tuts/c/builtins/_alignof
 ```
@@ -31,6 +33,13 @@ public pages absent from local canonical and alias claims; it does not upload
 modified local pages or images. Directory selection uses the existing
 acknowledged-source ownership and discovery-exclusion safeguards. Pruning keeps
 catalog identities, revisions and route ownership.
+
+`delete NAME --release-route` frees the canonical URL and **all** listed aliases,
+including for a publication already unpublished. Preview lists every URL affected.
+A later publication can claim a freed URL with a new identity. The detached
+publication's revisions and bodies remain in server storage and backups, but it
+no longer appears in the route catalog. This operation requires
+`checked_route_release` support on the deployed server.
 
 `move OLD NEW` explicitly changes one catalog identity's canonical route and
 retains the old URL as an alias. Public pages remain public. Deleted pages remain

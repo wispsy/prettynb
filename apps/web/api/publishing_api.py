@@ -58,7 +58,9 @@ def image_digest(path):
 
 async def capabilities():
     return {"protocol": "revision-1", "content_hashes": True, "checked_publications": True,
-            "checked_images": True, "checked_moves": True, "catalog_states": True, "route_segments": "ascii-underscore-1", "legacy_mode": "0.9", "single_notebook": True, "independent_notebooks": True}
+            "checked_images": True, "checked_moves": True, "checked_route_release": True,
+            "catalog_states": True, "route_segments": "ascii-underscore-1", "legacy_mode": "0.9",
+            "single_notebook": True, "independent_notebooks": True}
 
 
 async def inventory(request: Request):
@@ -127,11 +129,15 @@ async def publish(request: Request, publication: CheckedPublication):
     )
 
 
-async def delete(request: Request, name: str):
+async def delete(request: Request, name: str, *, release_route=False):
     expected = precondition(request, creating=False)
     publish_api.publication_path(name)
     try:
-        await (await publication_store(request)).delete(name, checked=True, expected_etag=expected)
+        store = await publication_store(request)
+        if release_route:
+            released = await store.release_routes(name, expected_state=expected)
+            return {"name": name, "deleted": True, **released}
+        await store.delete(name, checked=True, expected_etag=expected)
     except catalog.RevisionConflict as error:
         raise HTTPException(412, str(error)) from error
     except catalog.RouteConflict as error:

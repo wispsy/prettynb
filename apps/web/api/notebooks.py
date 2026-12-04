@@ -83,6 +83,10 @@ class NotebookStore(PublicationStore):
         await self.check_name(name)
         return await super().delete(name, **kwargs)
 
+    async def release_routes(self, name, **kwargs):
+        await self.check_name(name)
+        return await super().release_routes(name, **kwargs)
+
 
 async def publication_store(request):
     record = await notebook_record(request.headers.get('X-PRETTYNB-Notebook', 'default'))

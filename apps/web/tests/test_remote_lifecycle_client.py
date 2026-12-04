@@ -8,6 +8,7 @@ import pytest
 from prettynb.cli import cli
 from test_publishing_client import notebook, publishing_transport
 from test_checked_publishing import payload, put
+from test_catalog import rows
 
 
 @pytest.fixture
@@ -102,6 +103,21 @@ def test_cli_preview_is_read_only_and_apply_is_explicit(published, client, auth_
     assert client.get('/note').status_code == 404
 
 
+def test_remote_delete_labels_are_red_only_on_color_terminals(monkeypatch, capsys):
+    from escape_colors import red, reset
+    from prettynb.commands.remote import _print_action
+
+    monkeypatch.delenv('NO_COLOR', raising=False)
+    monkeypatch.setenv('TERM', 'xterm')
+    monkeypatch.setattr('sys.stdout.isatty', lambda: True)
+    _print_action('delete', 'note.html')
+    assert capsys.readouterr().out == f'{red}delete:{reset} note.html\n'
+
+    monkeypatch.setenv('NO_COLOR', '1')
+    _print_action('delete', 'note.html')
+    assert capsys.readouterr().out == 'delete: note.html\n'
+
+
 def test_catalog_recovery_requires_explicit_server_capabilities(published, monkeypatch):
     from api import publishing_api
     async def old_capabilities():
@@ -111,6 +127,32 @@ def test_catalog_recovery_requires_explicit_server_capabilities(published, monke
     assert published.remote.list()['page_count'] == 1
     with pytest.raises(ValueError, match='update the deployed server'):
         published.remote.plan_move('note', '_note')
+
+
+def test_checked_route_release_preserves_history_and_allows_reclaim(published, client, auth_headers, web_storage):
+    before, = catalog(client, auth_headers)
+    changed = put(client, auth_headers, {**payload(), 'aliases': ['/old-note']}, before['etag'])
+    assert changed.status_code == 200
+    published.remote.execute(published.remote.plan_delete('note'))
+    plan = published.remote.plan_delete('note', release_route=True)
+    action, = plan.preview()['pages']
+    assert action['state'] == 'deleted'
+    assert action['released_routes'] == ('/note', '/old-note')
+    (web_storage.pages / 'note.html').write_text('Uncataloged leftover')
+    route = '/api/publishing/publication/note?release_route=true'
+    stale = client.delete(route, headers={**auth_headers, 'If-Match': before['state_etag']})
+    assert stale.status_code == 412
+    assert catalog(client, auth_headers)[0]['id'] == before['id']
+    released, = published.remote.execute(plan)['pages']
+    assert released['state'] == 'detached'
+    assert catalog(client, auth_headers) == []
+    assert client.get('/note').status_code == client.get('/old-note').status_code == 404
+    assert published.remote.list()['pages'] == []
+    assert rows(client, 'SELECT revision FROM prettynb_revisions WHERE note_id=? ORDER BY revision',
+                [before['id']]) == [{'revision': 1}, {'revision': 2}]
+    assert put(client, auth_headers, {**payload(), 'aliases': ['/old-note']}).status_code == 201
+    after, = catalog(client, auth_headers)
+    assert after['id'] != before['id'] and after['revision'] == 1
 
 
 @pytest.mark.parametrize('change', [
