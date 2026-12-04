@@ -11,7 +11,7 @@ a command-line interface, and an optional Expose API web publisher.
 package and executable. Python 3.14 or newer is required.
 
 ```sh
-python -m pip install prettynb==0.13.0
+python -m pip install prettynb==0.14.0
 prettynb --help
 ```
 
@@ -37,11 +37,15 @@ reverse proxy. The web application is run from a checkout and is separate from
 the core wheel. Read the [deployment contract](docs/web.md) before exposing it.
 The experimental macOS URL handlers remain unsupported.
 
+Typed properties and read-only [queries](docs/metadata.md) project current note
+metadata without rewriting source. [Remote lifecycle commands](docs/remote.md)
+preview checked moves, deletions and pruning before explicit application.
+
 Large notebooks share publication graph work, reuse dependency-checked rendered
 pages, and report planning progress. See [publication performance](docs/publication-performance.md)
 for directory selection, discovery exclusions and measured scale results.
 
-[Documentation](docs/index.md) · [Tutorial](docs/tutorials.md) · [API and CLI](docs/reference.md) · [0.13.0 release notes](docs/release-0.13.0.md) · [Versions](docs/versions.md) · [Roadmap](docs/roadmap.md)
+[Documentation](docs/index.md) · [Tutorial](docs/tutorials.md) · [API and CLI](docs/reference.md) · [0.14.0 release notes](docs/release-0.14.0.md) · [Versions](docs/versions.md) · [Roadmap](docs/roadmap.md)
 
 ```mermaid
 graph BT
