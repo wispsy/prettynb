@@ -132,6 +132,15 @@ wheels = [
 ]
 
 [[package]]
+name = "enforce-type"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/3f/e7/8c7b802f724cd2d70fb66ba46db766273f8780321f938df3ddf162a8feca/enforce_type-0.2.0.tar.gz", hash = "sha256:92514ea428418e7a5820a4e06a2f1edb43ea34c5c7bdd08598dbdb36cdd4aa78", size = 13611, upload-time = "2026-11-17T16:04:32.927Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/28/d921c0b64bc33ccd8da2725ae412edcaef3baaaeaf704854daf6be0b6865/enforce_type-0.2.0-py3-none-any.whl", hash = "sha256:9009c8576714e9b1b8a413b9c8d6483531dadd487dc84593bc064d76cdfa8d8c", size = 16950, upload-time = "2026-11-17T16:04:31.74Z" },
+]
+
+[[package]]
 name = "escape-colors"
 version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -338,6 +347,7 @@ source = { editable = "apps/web" }
 dependencies = [
     { name = "backpack-store" },
     { name = "bcrypt" },
+    { name = "enforce-type" },
     { name = "expose-api" },
     { name = "jinja2" },
     { name = "passlib" },
@@ -353,6 +363,7 @@ dependencies = [
 requires-dist = [
     { name = "backpack-store", specifier = "==0.2.0" },
     { name = "bcrypt", specifier = "==3.2.0" },
+    { name = "enforce-type", specifier = "==0.2.0" },
     { name = "expose-api", specifier = "==0.2.0" },
     { name = "jinja2", specifier = "==3.1.6" },
     { name = "passlib", specifier = "==1.7.4" },

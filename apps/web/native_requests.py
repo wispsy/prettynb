@@ -11,7 +11,8 @@ from types import SimpleNamespace
 
 from expose_api import JSONResponse, MultipartLimits, Response, UploadFile
 from expose_api import HTTPException
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from enforce_type import ValidationError as TypedInputError
+from pydantic import BaseModel, ValidationError
 
 from prettynb_web.web_errors import InputErrors
 
@@ -232,23 +233,24 @@ def raise_inputs(errors):
         raise InputErrors(json_value(errors))
 
 
-async def query_input(request, schema):
-    values = {name: request.query_params[name] for name in schema.model_fields if name in request.query_params}
-    if 'tag' in schema.model_fields:
-        values['tag'] = request.query_params.getlist('tag')
-    errors = []
-    value = validated(TypeAdapter(schema), values, ('query',), errors)
-    raise_inputs(errors)
-    return value
+def query_input(request, plan):
+    query = request.query_params
+    values = {field.name: query[field.name] for field in plan.fields if field.name in query}
+    if 'tag' in values:
+        values['tag'] = query.getlist('tag')
+    return _typed_input(plan, values, 'query')
 
 
-async def form_input(request, schema):
+async def form_input(request, plan):
     form = (await request.resolve(UploadBody)).form
-    values = {name: form[name] for name in schema.model_fields if name in form and form[name] != ''}
-    errors = []
-    value = validated(TypeAdapter(schema), values, ('body',), errors)
-    for detail in errors:
-        if detail['type'] == 'missing':
-            detail['input'] = None
-    raise_inputs(errors)
-    return value
+    values = {field.name: form[field.name] for field in plan.fields
+              if field.name in form and form[field.name] != ''}
+    return _typed_input(plan, values, 'body')
+
+
+def _typed_input(plan, values, location):
+    try:
+        return plan.load(values)
+    except TypedInputError as error:
+        raise InputErrors([{'type': issue.code, 'loc': [location, *issue.path], 'msg': issue.expected}
+                           for issue in error.issues]) from None

@@ -113,6 +113,16 @@ def test_public_query_language_is_bounded_and_literal(client, params):
     assert client.get("/api/search", params=params).status_code == 422
 
 
+def test_search_query_reports_invalid_fields_without_echoing_values(client):
+    response = client.get("/api/search", params={"field": "fixture private input", "limit": "zero"})
+    assert response.status_code == 422
+    assert {tuple(issue["loc"]) for issue in response.json()["detail"]} == {
+        ("query", "q"), ("query", "field"), ("query", "limit"),
+    }
+    assert "fixture private input" not in response.text
+    assert "zero" not in response.text
+
+
 def test_search_page_escapes_queries_titles_and_excerpts_and_preserves_pagination(client):
     body = "<p>&lt;img src=x onerror=alert(1)&gt; &amp; safe</p>"
     for name in ("one", "two", "three"):

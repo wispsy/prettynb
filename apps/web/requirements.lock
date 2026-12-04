@@ -112,6 +112,9 @@ cffi==2.0.0 \
     --hash=sha256:fc33c5141b55ed366cfaad382df24fe7dcbc686de5be719b207bb248e3053dc5 \
     --hash=sha256:fc7de24befaeae77ba923797c7c87834c73648a05a4bde34b3b7e5588973a453 \
     --hash=sha256:fe562eb1a64e67dd297ccc4f5addea2501664954f2692b69a76449ec7913ecbf
+enforce-type==0.2.0 \
+    --hash=sha256:9009c8576714e9b1b8a413b9c8d6483531dadd487dc84593bc064d76cdfa8d8c \
+    --hash=sha256:92514ea428418e7a5820a4e06a2f1edb43ea34c5c7bdd08598dbdb36cdd4aa78
 escape-colors==0.3.0 \
     --hash=sha256:6ed3e7fc6adf924455dfc9ef745e657a95aca04a38ae1d385089887f8dabc256 \
     --hash=sha256:949ce4287e6d5932d8e290cadae53bb249dd5ab60826b6ae1be64704255cde53

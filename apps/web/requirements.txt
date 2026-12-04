@@ -6,6 +6,7 @@ astree==0.1.0
 bcrypt==3.2.0
 certifi==2026.10.18
 cffi==2.0.0
+enforce-type==0.2.0
 escape-colors==0.3.0
 expose-api==0.2.0
 expose-interface==0.1.0

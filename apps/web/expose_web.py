@@ -1,7 +1,11 @@
 """Explicit native handlers over the application's shared services."""
 
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field as dataclass_field
 import logging
+from typing import Annotated
+
+from enforce_type import Length, Max, Min, compile_type
 from tortoise import Tortoise
 
 from prettynb_web.api import catalog, layout_api, public_index, schema
@@ -11,22 +15,25 @@ from prettynb_web.web_hosts import TrustedHosts
 from prettynb_web.web_reference import register as reference_routes
 
 from expose_api import HTTPException, JSONResponse, Response
-from pydantic import BaseModel, Field, ValidationError
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from prettynb_web.api.health import health_status
 from prettynb_web.api.search_api import SearchField, results
-from prettynb_web.native_requests import ApplicationRequest, json_value
+from prettynb_web.native_requests import ApplicationRequest, json_value, query_input
 from prettynb_web.native_publishing import PublishingAudit, register
 from prettynb_web import native_routes
 
 
-class SearchQuery(BaseModel):
-    q: str = Field(min_length=1, max_length=512)
+@dataclass(frozen=True, slots=True)
+class SearchQuery:
+    q: Annotated[str, Length(min=1, max=512)]
     field: SearchField = 'any'
-    tag: list[str] = Field(default_factory=list)
-    limit: int = Field(default=20, ge=1, le=100)
-    offset: int = Field(default=0, ge=0, le=10_000)
+    tag: list[str] = dataclass_field(default_factory=list)
+    limit: Annotated[int, Min(1), Max(100)] = 20
+    offset: Annotated[int, Min(0), Max(10_000)] = 0
+
+
+SEARCH_QUERY = compile_type(SearchQuery, coerce=True)
 
 
 class _SecurityHeaders:
@@ -132,18 +139,7 @@ class ExposedApplication:
 
         @self.http_app.route('/api/search', public=True)
         async def search(request):
-            query = request.query_params
-            values = {name: query[name] for name in ('q', 'field', 'limit', 'offset') if name in query}
-            values['tag'] = query.getlist('tag')
-            try:
-                selected = SearchQuery.model_validate(values)
-            except ValidationError as error:
-                details = error.errors(include_url=False)
-                for detail in details:
-                    detail['loc'] = ['query', *detail['loc']]
-                    if detail['type'] == 'missing':
-                        detail['input'] = None
-                return JSONResponse({'detail': details}, status=422)
+            selected = query_input(request, SEARCH_QUERY)
             service_request = ApplicationRequest(request, self)
             value = await results(service_request, selected.q, selected.field,
                                   selected.tag, selected.limit, selected.offset)
