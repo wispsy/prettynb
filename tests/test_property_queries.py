@@ -80,7 +80,7 @@ def test_malformed_metadata_does_not_return_partial_results_or_write_state(noteb
     root = Path(notebook.NOTE_PATH)
     write(root, 'zeta', 'status: active\nstatus: duplicate')
     notebook.reload()
-    with pytest.raises(MetadataError, match='Duplicate'):
+    with pytest.raises(MetadataError, match='duplicate'):
         notebook.query.notes(properties={'status': 'active'})
     assert not (root / '.prettynb').exists()
 

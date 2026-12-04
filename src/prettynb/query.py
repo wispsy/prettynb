@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 import math
 
-from .metadata import MAX_DEPTH, MAX_NODES, MetadataError, freeze
+from .metadata import METADATA_OPTIONS, MetadataError, freeze
 
 
 def _tag(value):
@@ -21,7 +21,7 @@ def _filters(properties):
     def validate(value, depth=0):
         nonlocal nodes
         nodes += 1
-        if nodes > MAX_NODES or depth > MAX_DEPTH:
+        if nodes > METADATA_OPTIONS.max_nodes or depth > METADATA_OPTIONS.max_depth:
             raise ValueError('Property filters exceed the node or nesting limit.')
         if isinstance(value, Mapping):
             if any(not isinstance(key, str) or not key for key in value):
