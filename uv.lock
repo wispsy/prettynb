@@ -100,7 +100,7 @@ wheels = [
 
 [[package]]
 name = "prettynb"
-version = "0.17.0"
+version = "0.18.0"
 source = { editable = "." }
 dependencies = [
     { name = "escape-colors", extra = ["markdown"] },
@@ -132,7 +132,7 @@ provides-extras = ["web", "legacy-markdown"]
 
 [[package]]
 name = "prettynb-web"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "apps/web" }
 dependencies = [
     { name = "auth-crypto" },
@@ -151,7 +151,7 @@ requires-dist = [
     { name = "backpack-store", specifier = "==0.3.0" },
     { name = "enforce-type", specifier = "==0.2.0" },
     { name = "expose-api", specifier = "==0.2.0" },
-    { name = "prettynb", specifier = ">=0.17,<0.18" },
+    { name = "prettynb", specifier = ">=0.18,<0.19" },
     { name = "serve-asgi", specifier = "==1.0.0" },
     { name = "serve-runner", specifier = "==1.0.0" },
     { name = "spatial-ui", specifier = "==0.2.0" },
