@@ -20,6 +20,7 @@ concurrency:
 jobs:
   build:
     name: Build and verify Pretty Notebook
+    if: startsWith(inputs.release_tag || github.ref_name, 'prettynb-tui-v') == false
     runs-on: ubuntu-latest
 
     steps:
@@ -192,3 +193,85 @@ jobs:
 
       - name: Publish web distributions to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+
+  build-tui:
+    name: Build and verify Pretty Notebook TUI
+    if: startsWith(inputs.release_tag || github.ref_name, 'prettynb-tui-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Verify the published TUI prerelease
+        env:
+          TUI_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("apps/tui/pyproject.toml", "rb"))["project"]["version"])')
+          test "$TUI_RELEASE_TAG" = "prettynb-tui-v$version"
+          git merge-base --is-ancestor HEAD origin/main
+          gh release view "$TUI_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease --jq '(.isDraft == false) and (.isPrerelease == true)' > "$RUNNER_TEMP/tui-prerelease"
+          test "$(cat "$RUNNER_TEMP/tui-prerelease")" = true
+
+      - name: Build and inspect the TUI distributions
+        env:
+          TUI_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          python -m pip install build twine
+          python -m build --outdir dist/prettynb-tui apps/tui
+          python -m twine check --strict dist/prettynb-tui/*
+          python scripts/check_tui_release.py dist/prettynb-tui --tag "$TUI_RELEASE_TAG" > tui-release.json
+
+      - name: Qualify each installed distribution against PyPI dependencies
+        shell: bash
+        run: |
+          for artifact in "$PWD"/dist/prettynb-tui/*.whl "$PWD"/dist/prettynb-tui/*.tar.gz; do
+            environment="$(mktemp -d "$RUNNER_TEMP/tui-install.XXXXXX")"
+            python -m venv "$environment"
+            "$environment/bin/python" -m pip install "$artifact"
+            "$environment/bin/python" -m pip check
+            "$environment/bin/prettynb-tui" --help
+            (cd "$RUNNER_TEMP" && "$environment/bin/python" -I -m unittest discover -s "$GITHUB_WORKSPACE/apps/tui/tests" -v)
+          done
+
+      - name: Store the qualified TUI distributions
+        uses: actions/upload-artifact@v5
+        with:
+          name: tui-package-distributions
+          path: dist/prettynb-tui/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Store the TUI artifact receipt
+        uses: actions/upload-artifact@v5
+        with:
+          name: tui-release-receipt
+          path: tui-release.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-tui:
+    name: Publish Pretty Notebook TUI to PyPI
+    needs: build-tui
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-tui
+      url: https://pypi.org/project/prettynb-tui/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: tui-package-distributions
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
