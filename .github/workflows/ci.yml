@@ -109,6 +109,24 @@ jobs:
             "$test_venv/bin/python" -c \
             'from prettynb import Notebook; nb = Notebook(); assert "example" in nb.notes'
 
+      - name: Compare default web dependency graphs
+        shell: bash
+        run: |
+          core=( "$PWD"/dist/prettynb/*.whl )
+          web=( "$PWD"/dist/prettynb-web/*.whl )
+          for choice in direct extra; do
+            environment="$RUNNER_TEMP/prettynb-web-$choice"
+            python -m venv "$environment"
+            requirement="${web[0]}"
+            if [[ "$choice" == extra ]]; then
+              requirement="prettynb[web] @ file://${core[0]}"
+            fi
+            "$environment/bin/python" -m pip install --find-links dist/prettynb --find-links dist/prettynb-web "$requirement"
+            "$environment/bin/python" -m pip check
+            "$environment/bin/python" scripts/check_web_dependencies.py > "$environment/dependencies.txt"
+          done
+          cmp "$RUNNER_TEMP/prettynb-web-direct/dependencies.txt" "$RUNNER_TEMP/prettynb-web-extra/dependencies.txt"
+
   web-test:
     name: Web API (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
