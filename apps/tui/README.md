@@ -4,7 +4,11 @@ A separate Python 3.14 application for terminal workflows. It carries forward
 the Peaches 0.1.0 Text Workbench over Function Sequence, Hidden Moves, and
 Carets. The Pretty Notebook library and web app have their own packages.
 
-From the repository root, install both source projects into one environment:
+Install the opt-in PyPI alpha on Python 3.14:
+
+    python -m pip install prettynb-tui==0.1.0a1
+
+For development, install both source projects from the repository root:
 
     python -m pip install -e . -e ./apps/tui
 
