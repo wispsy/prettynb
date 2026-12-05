@@ -1,0 +1,28 @@
+[project]
+name = "prettynb-tui"
+version = "0.1.0a1"
+description = "Terminal workbench alpha for Pretty Notebook"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "prettynb>=0.18.0,<0.19",
+    "function-sequence[terminal]>=0.2.0,<0.3",
+    "hidden-moves[composition]>=0.2.0,<0.3",
+    "headless-spreadsheets>=0.1.1,<0.2",
+]
+
+[project.scripts]
+prettynb-tui = "prettynb_tui.cli:main"
+
+[project.urls]
+Source = "https://github.com/wispsy/prettynb/tree/main/apps/tui"
+Project = "https://github.com/orgs/wispsy/projects/20"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+source-include = ["tests/*.py"]

@@ -1,0 +1,36 @@
+# Pretty Notebook TUI alpha
+
+A separate Python 3.14 application for terminal workflows. It carries forward
+the Peaches 0.1.0 Text Workbench over Function Sequence, Hidden Moves, and
+Carets. The Pretty Notebook library and web app have their own packages.
+
+From the repository root, install both source projects into one environment:
+
+    python -m pip install -e . -e ./apps/tui
+
+The text commands retain the workflow's report, Markdown table, and terminal
+review paths:
+
+    prettynb-tui inspect
+    prettynb-tui report ' Hello   WORLD ' --checkpoint progress.json --pace function
+    prettynb-tui report ' Hello   WORLD ' --checkpoint progress.json --resume
+    prettynb-tui markdown --text ' Hello WORLD ' --text ' More words '
+    prettynb-tui review ' Hello WORLD ' --checkpoint review.json
+
+Interactive review requires a POSIX terminal. It prompts for both selected
+operations. Start new checkpoints in this alpha because the Function Sequence
+resolver and fingerprints differ from the original Peaches release.
+
+Local notebook commands expose a small read-only path through existing notebook
+operations:
+
+    prettynb-tui search ./notes 'keyword'
+    prettynb-tui preview ./notes MyNote
+    prettynb-tui move-plan ./notes MyNote.md archive/MyNote.md
+
+The move plan invokes Pretty Notebook's checked dry run. Notebook permissions,
+identities and link rules remain those of the underlying API.
+
+The original workbench and release remain available at
+[Peaches v0.1.0](https://github.com/wispsy/peaches/tree/v0.1.0). Current work is
+tracked under [TUI-01](https://github.com/wispsy/prettynb/issues/280).
