@@ -127,3 +127,11 @@ knowledge entities remain v0.15 discussion topics. Package publication is
 authorized for this release; live activation and notebook republishing remain
 separate. The [release notes](release-0.14.0.md) and
 [readiness record](release-0.14.0-readiness.md) retain its scope and gates.
+
+## Terminal workbench alpha
+
+The independent [apps/tui package](../apps/tui/README.md) carries the Peaches
+0.1.0 Text Workbench and its checkpoint, table and terminal review contracts.
+It also uses Pretty Notebook's read-only search and checked move planning.
+Follow [TUI-01](https://github.com/wispsy/prettynb/issues/280) in the
+[Pretty Notebook Project](https://github.com/orgs/wispsy/projects/20).
