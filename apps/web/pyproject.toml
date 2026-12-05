@@ -13,11 +13,9 @@ license-files = ["LICENSE"]
 dependencies = [
     "prettynb>=0.17,<0.18",
     "backpack-store==0.3.0",
-    "bcrypt==3.2.0",
+    "auth-crypto==0.1.0",
     "enforce-type==0.2.0",
     "expose-api==0.2.0",
-    "passlib==1.7.4",
-    "PyJWT==2.15.1",
     "serve-asgi==1.0.0",
     "serve-runner==1.0.0",
     "spatial-ui==0.2.0",

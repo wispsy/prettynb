@@ -13,8 +13,9 @@ import tempfile
 def check():
     assert all(find_spec(name) is None for name in (
         'fastapi', 'starlette', 'click', 'gunicorn', 'uvicorn', 'decouple', 'aiofiles', 'pydantic', 'yaml',
-        'tortoise', 'aiosqlite', 'jinja2', 'markupsafe',
+        'tortoise', 'aiosqlite', 'jinja2', 'markupsafe', 'bcrypt', 'cffi', 'passlib', 'pycparser', 'jwt', 'six',
     ))
+    assert version('auth-crypto') == '0.1.0'
     assert version('expose-api') == '0.2.0'
     assert version('backpack-store') == '0.3.0'
     assert version('spatial-ui') == '0.2.0'

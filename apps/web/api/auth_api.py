@@ -1,21 +1,21 @@
 """Bearer authentication and single-use owner bootstrap."""
 
-from prettynb_web.native_requests import ResponseMetadata
-from expose_api import HTTPException
-from prettynb_web.native_requests import ApplicationRequest as Request
-
+import asyncio
 import secrets
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from os import getenv
-
-import jwt
-from passlib.hash import bcrypt
-from dataclasses import dataclass
+from threading import BoundedSemaphore
 from typing import Annotated
 
-from enforce_type import Length
+from auth_crypto import ExpiredTokenError, InvalidTokenError, decode_jwt, encode_jwt, hash_password, verify_password
 from backpack_store import ConstraintError
+from enforce_type import Length
+from expose_api import HTTPException
+from prettynb_web.native_requests import ApplicationRequest as Request, ResponseMetadata
+
 from .database import current_database
+from .passwords import MIN_PASSWORD_CHARACTERS, password_supported
 
 
 JWT_SECRET = getenv("JWT_SECRET", "")
@@ -23,8 +23,8 @@ JWT_ALGO = getenv("JWT_ALGO", "HS256")
 TOKEN_LIFETIME = timedelta(days=30)
 BOOTSTRAP_HEADER = "X-PRETTYNB-Bootstrap-Token"
 MIN_SECRET_BYTES = 32
-MIN_PASSWORD_CHARACTERS = 12
-MAX_PASSWORD_BYTES = 72
+_PASSWORD_SLOTS = BoundedSemaphore(2)
+_SESSION_CLAIMS = ("sub", "tok_uuid", "iat", "exp")
 
 
 def validate_jwt_settings(secret: str, algorithm: str) -> None:
@@ -38,15 +38,32 @@ def validate_jwt_settings(secret: str, algorithm: str) -> None:
 validate_jwt_settings(JWT_SECRET, JWT_ALGO)
 
 
+async def _run_password_kdf(operation, *args):
+    """Bound work per worker and hold its slot until the thread actually exits."""
+    if not _PASSWORD_SLOTS.acquire(blocking=False):
+        raise HTTPException(status=503, detail="Password service is busy. Retry shortly.",
+                            headers={"Retry-After": "1"})
+
+    def run():
+        try:
+            return operation(*args)
+        finally:
+            _PASSWORD_SLOTS.release()
+
+    try:
+        pending = asyncio.get_running_loop().run_in_executor(None, run)
+    except RuntimeError:
+        _PASSWORD_SLOTS.release()
+        raise
+    return await asyncio.shield(pending)
+
+
 @dataclass(frozen=True, slots=True)
 class User:
     id: int
     username: str
     password_hash: str
     tok_uuid: str
-
-    def verify_password(self, password: str) -> bool:
-        return bcrypt.verify(password, self.password_hash)
 
 
 async def find_user(user_id: int) -> User | None:
@@ -61,7 +78,7 @@ class PasswordInput:
     password_hash: Annotated[str, Length(min=MIN_PASSWORD_CHARACTERS, max=128)]
 
     def __post_init__(self):
-        if not _password_supported(self.password_hash):
+        if not password_supported(self.password_hash):
             raise ValueError("Password may contain at most 72 UTF-8 bytes")
 
 
@@ -115,7 +132,7 @@ def _require_bootstrap_token(request: Request) -> None:
 
 
 async def _save_user(user: UserInput, *, role='reader'):
-    password_hash = bcrypt.hash(user.password_hash)
+    password_hash = await _run_password_kdf(hash_password, user.password_hash)
     token_id = secrets.token_urlsafe(32)
     async with current_database().transaction() as connection:
         try:
@@ -159,15 +176,8 @@ async def create_user(
     return await _save_user(user)
 
 
-def _password_supported(password: str) -> bool:
-    byte_length = len(password.encode("utf-8"))
-    return (
-        MIN_PASSWORD_CHARACTERS <= len(password) and byte_length <= MAX_PASSWORD_BYTES
-    )
-
-
 async def authenticate_user(username: str, password: str):
-    if not _password_supported(password):
+    if not password_supported(password):
         return False
     rows = await current_database().fetch_all(
         'SELECT id, username, password_hash, tok_uuid FROM "user" WHERE username=?', [username.strip()],
@@ -175,7 +185,7 @@ async def authenticate_user(username: str, password: str):
     if not rows:
         return False
     user = User(**rows[0])
-    if not user.verify_password(password=password):
+    if not await _run_password_kdf(verify_password, password, user.password_hash):
         return False
     return user
 
@@ -183,16 +193,21 @@ async def authenticate_user(username: str, password: str):
 async def _generate_token(user: User) -> str:
     now = datetime.now(UTC)
     token_id = secrets.token_urlsafe(32)
-    await current_database().execute('UPDATE "user" SET tok_uuid=? WHERE id=?', [token_id, user.id])
+    rows = await current_database().fetch_all(
+        'UPDATE "user" SET tok_uuid=? WHERE id=? AND password_hash=? RETURNING id',
+        [token_id, user.id, user.password_hash],
+    )
+    if not rows:
+        raise HTTPException(status=401, detail="Invalid username or password")
 
     payload = {
         "sub": str(user.id),
         "username": user.username,
         "tok_uuid": token_id,
-        "iat": now,
-        "exp": now + TOKEN_LIFETIME,
+        "iat": int(now.timestamp()),
+        "exp": int((now + TOKEN_LIFETIME).timestamp()),
     }
-    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGO)
+    return encode_jwt(payload, JWT_SECRET.encode("utf-8"), alg="HS256")
 
 
 async def generate_token(
@@ -228,25 +243,29 @@ async def get_current_user(token: str):
     if token.startswith('prettynb_'):
         return await authenticate_credential(token)
     try:
-        payload = jwt.decode(
+        payload = decode_jwt(
             token,
-            JWT_SECRET,
-            algorithms=[JWT_ALGO],
-            options={"require": ["sub", "tok_uuid", "iat", "exp"]},
+            JWT_SECRET.encode("utf-8"),
+            algorithms=("HS256",),
+            require=_SESSION_CLAIMS,
+            verify_iat=True,
         )
-    except jwt.ExpiredSignatureError as exc:
+    except ExpiredTokenError as exc:
         raise unauthorized("Token expired") from exc
-    except jwt.InvalidTokenError as exc:
+    except InvalidTokenError as exc:
         raise unauthorized("Could not validate credentials") from exc
 
-    try:
-        user_id = int(payload["sub"])
-        token_id = payload["tok_uuid"]
-    except (KeyError, TypeError, ValueError) as exc:
-        raise unauthorized("Could not validate credentials") from exc
+    subject, token_id = payload["sub"], payload["tok_uuid"]
+    if (not isinstance(subject, str) or not subject.isascii() or not subject.isdecimal()
+            or len(subject) > 19 or not isinstance(token_id, str) or not token_id.isascii()
+            or payload.get("aud") or ("jti" in payload and not isinstance(payload["jti"], str))):
+        raise unauthorized("Could not validate credentials")
+    user_id = int(subject)
+    if not 1 <= user_id < 2**63:
+        raise unauthorized("Could not validate credentials")
 
     user = await find_user(user_id)
-    if user is None or not isinstance(token_id, str):
+    if user is None:
         raise unauthorized("Could not validate credentials")
     if not secrets.compare_digest(token_id, user.tok_uuid):
         raise unauthorized("Token revoked or superseded")
@@ -268,9 +287,10 @@ async def reset_password(
         raise unauthorized("Could not validate credentials")
     await authorize(user, 'account')
 
+    password_hash = await _run_password_kdf(hash_password, password.password_hash)
     await current_database().execute(
         'UPDATE "user" SET password_hash=?, tok_uuid=? WHERE id=?',
-        [bcrypt.hash(password.password_hash), secrets.token_urlsafe(32), account.id],
+        [password_hash, secrets.token_urlsafe(32), account.id],
     )
     return public_user(account)
 

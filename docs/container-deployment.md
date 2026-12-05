@@ -69,6 +69,9 @@ Record the old image ID/revision and back up the complete stopped state,
 private environment and proxy configuration. Stop the previous VPS/container
 before starting the replacement; never run both on the same state directory.
 The application performs serialized migrations when the new container starts.
+When upgrading from web 0.3 to 0.4, follow the
+[credential cutover](web.md#upgrade-existing-credentials-to-web-04) and verify
+the owner login after starting the replacement.
 
 Rerunning `up` reuses persistent state. A failed start leaves that state available
 for diagnosis. For rollback, stop the failed container and restore the verified

@@ -6,16 +6,25 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from stat import S_IMODE
 
-import jwt
+from auth_crypto import encode_jwt
+from expose_interface import CommandError
 import pytest
+from prettynb_web import launch
 from prettynb_web.api import auth_api, schema
 from starlette.testclient import TestClient
 from prettynb_web.main import create_app
-from passlib.hash import bcrypt
+
+# Fixtures made with the 0.3.0 credential dependencies and the test-only signing secret.
+LEGACY_PASSWORD_HASH = "$2b$12$3oigga0hhpw88ZuEXK7fPuXseW.gJne7Os85U2KUTgbo7P/PJdDuG"
+LEGACY_SESSION = (
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+    "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJvd25lciIsInRva191dWlkIjoiZXhpc3RpbmctdG9rZW4tc3RhdGUiLCJpYXQiOjE3MDAwMDAwMDAs"
+    "ImV4cCI6MjEwMDAwMDAwMH0.Pm8SKERh1zuuInPX7Slcos7Uf6ErqYGU5SWz0gMQ0EA"
+)
 
 
 def seed_legacy(database, credentials):
-    password = bcrypt.hash(credentials["password_hash"])
+    password = LEGACY_PASSWORD_HASH
     with closing(sqlite3.connect(database)) as connection:
         connection.executescript('''
             CREATE TABLE "user" (
@@ -49,7 +58,9 @@ def legacy_rows(database):
 
 def token(token_id):
     now = datetime.now(UTC)
-    return jwt.encode({"sub": "1", "tok_uuid": token_id, "iat": now, "exp": now + timedelta(hours=1)}, auth_api.JWT_SECRET, algorithm="HS256")
+    claims = {"sub": "1", "tok_uuid": token_id, "iat": int(now.timestamp()),
+              "exp": int((now + timedelta(hours=1)).timestamp())}
+    return encode_jwt(claims, auth_api.JWT_SECRET.encode("utf-8"))
 
 
 def test_legacy_upgrade_preserves_state_tokens_messages_and_backup(tmp_path, web_storage, root_credentials, bootstrap_headers):
@@ -59,7 +70,7 @@ def test_legacy_upgrade_preserves_state_tokens_messages_and_backup(tmp_path, web
     (web_storage.pages / "legacy.html").write_text("Legacy body {{ 7 * 7 }}")
     app = create_app(db_url=f"sqlite://{database}")
     with TestClient(app) as client:
-        assert client.get("/api/users/me", headers={"Authorization": f"Bearer {token('existing-token-state')}"}).json()["id"] == 1
+        assert client.get("/api/users/me", headers={"Authorization": f"Bearer {LEGACY_SESSION}"}).json()["id"] == 1
         revoked = client.get("/api/users/me", headers={"Authorization": f"Bearer {token('superseded-token-state')}"})
         assert revoked.status_code == 401
         assert "revoked" in revoked.json()["detail"]
@@ -82,6 +93,59 @@ def test_legacy_upgrade_preserves_state_tokens_messages_and_backup(tmp_path, web
         assert restarted.app.state.schema_migration["backup_path"] is None
         assert restarted.get("/healthz").status_code == 200
     assert list(backup.parent.glob("*.sqlite3")) == [backup]
+
+
+def test_existing_owner_recovery_revokes_sessions_and_scoped_tokens(
+    tmp_path, web_storage, root_credentials, monkeypatch,
+):
+    database = tmp_path / "legacy.sqlite3"
+    seed_legacy(database, root_credentials)
+    legacy_headers = {"Authorization": f"Bearer {LEGACY_SESSION}"}
+    with TestClient(create_app(db_url=f"sqlite://{database}")) as client:
+        assert client.get("/api/users/me", headers=legacy_headers).status_code == 200
+        old_login = {"username": root_credentials["username"], "password": root_credentials["password_hash"]}
+        assert client.post("/api/token", data=old_login).status_code == 401
+        scoped = client.post("/api/credentials", headers=legacy_headers, json={"scopes": ["publish"]})
+        assert scoped.status_code == 201
+        scoped_headers = {"Authorization": "Bearer " + scoped.json()["access_token"]}
+        assert client.get("/api/publishing/inventory", headers=scoped_headers).status_code == 200
+
+    before = legacy_rows(database)
+    replacement = "replacement passphrase"
+    monkeypatch.setattr(launch.getpass, "getpass", lambda _prompt: replacement)
+    launch.reset_password(database=database, username=root_credentials["username"])
+    after = legacy_rows(database)
+    assert after["users"][0][2].startswith("$scrypt$")
+    assert after["users"][1:] == before["users"][1:]
+    assert after["messages"] == before["messages"]
+
+    with TestClient(create_app(db_url=f"sqlite://{database}")) as client:
+        assert client.get("/api/users/me", headers=legacy_headers).status_code == 401
+        assert client.get("/api/publishing/inventory", headers=scoped_headers).status_code == 401
+        assert client.post("/api/token", data=old_login).status_code == 401
+        response = client.post("/api/token", data={**old_login, "password": replacement})
+        assert response.status_code == 200
+        headers = {"Authorization": "Bearer " + response.json()["access_token"]}
+        assert client.get("/api/users/me", headers=headers).json()["id"] == 1
+
+
+def test_local_password_reset_refuses_missing_database_and_confirmation_mismatch(
+    tmp_path, root_credentials, monkeypatch,
+):
+    database = tmp_path / "missing.sqlite3"
+    replacement = "replacement passphrase"
+    monkeypatch.setattr(launch.getpass, "getpass", lambda _prompt: replacement)
+    with pytest.raises(CommandError, match="selected site database"):
+        launch.reset_password(database=database, username=root_credentials["username"])
+    assert not database.exists()
+
+    seed_legacy(database, root_credentials)
+    before = legacy_rows(database)
+    responses = iter((replacement, "different passphrase"))
+    monkeypatch.setattr(launch.getpass, "getpass", lambda _prompt: next(responses))
+    with pytest.raises(CommandError, match="do not match"):
+        launch.reset_password(database=database, username=root_credentials["username"])
+    assert legacy_rows(database) == before
 
 
 def test_fresh_database_records_version_without_unnecessary_backup(tmp_path, web_storage):

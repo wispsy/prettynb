@@ -2,15 +2,21 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
-import jwt
+from auth_crypto import decode_jwt, encode_jwt
 import pytest
 from prettynb_web.api import auth_api
+from prettynb_web.api.database import current_database
 from starlette.testclient import TestClient
 from prettynb_web.main import create_app
 
 
 def token_payload(token: str) -> dict:
-    return jwt.decode(token, options={"verify_signature": False})
+    return decode_jwt(token, auth_api.JWT_SECRET.encode("utf-8"))
+
+
+def sign_token(payload, *, secret=None):
+    key = auth_api.JWT_SECRET if secret is None else secret
+    return encode_jwt(payload, key.encode("utf-8"))
 
 
 def test_create_user_redacts_authentication_secrets(
@@ -63,7 +69,7 @@ def test_invalid_bearer_token_is_not_downgraded_to_anonymous_bootstrap(
     "password",
     ["short", "é" * 37],
 )
-def test_owner_creation_enforces_bcrypt_password_bounds(
+def test_owner_creation_enforces_password_bounds(
     client,
     bootstrap_headers,
     password,
@@ -237,57 +243,45 @@ def test_protected_routes_reject_missing_bearer_token(
     [
         (lambda payload: "not-a-jwt", "Could not validate credentials"),
         (
-            lambda payload: jwt.encode(
+            lambda payload: sign_token(
                 payload,
-                "incorrect-secret-that-is-at-least-32-bytes",
-                algorithm="HS256",
+                secret="incorrect-secret-that-is-at-least-32-bytes",
             ),
             "Could not validate credentials",
         ),
         (
-            lambda payload: jwt.encode(
+            lambda payload: sign_token(
                 {key: value for key, value in payload.items() if key != "exp"},
-                auth_api.JWT_SECRET,
-                algorithm=auth_api.JWT_ALGO,
             ),
             "Could not validate credentials",
         ),
         (
-            lambda payload: jwt.encode(
+            lambda payload: sign_token(
                 {
                     **payload,
-                    "iat": datetime.now(UTC) - timedelta(minutes=2),
-                    "exp": datetime.now(UTC) - timedelta(minutes=1),
+                    "iat": int((datetime.now(UTC) - timedelta(minutes=2)).timestamp()),
+                    "exp": int((datetime.now(UTC) - timedelta(minutes=1)).timestamp()),
                 },
-                auth_api.JWT_SECRET,
-                algorithm=auth_api.JWT_ALGO,
             ),
             "Token expired",
         ),
         (
-            lambda payload: jwt.encode(
-                {**payload, "sub": "not-an-integer"},
-                auth_api.JWT_SECRET,
-                algorithm=auth_api.JWT_ALGO,
-            ),
+            lambda payload: sign_token({**payload, "sub": "not-an-integer"}),
             "Could not validate credentials",
         ),
         (
-            lambda payload: jwt.encode(
-                {**payload, "sub": "999999"},
-                auth_api.JWT_SECRET,
-                algorithm=auth_api.JWT_ALGO,
-            ),
+            lambda payload: sign_token({**payload, "sub": "999999"}),
             "Could not validate credentials",
         ),
         (
-            lambda payload: jwt.encode(
-                {**payload, "tok_uuid": 123},
-                auth_api.JWT_SECRET,
-                algorithm=auth_api.JWT_ALGO,
-            ),
+            lambda payload: sign_token({**payload, "tok_uuid": 123}),
             "Could not validate credentials",
         ),
+        (lambda payload: sign_token({**payload, "sub": 1}), "Could not validate credentials"),
+        (lambda payload: sign_token({**payload, "sub": str(2**63)}), "Could not validate credentials"),
+        (lambda payload: sign_token({**payload, "aud": "another-app"}), "Could not validate credentials"),
+        (lambda payload: sign_token({**payload, "jti": 1}), "Could not validate credentials"),
+        (lambda payload: sign_token({**payload, "iat": payload["iat"] + 3600}), "Could not validate credentials"),
     ],
 )
 def test_invalid_tokens_are_rejected(
@@ -302,6 +296,26 @@ def test_invalid_tokens_are_rejected(
     assert response.status_code == 401
     assert response.json() == {"detail": expected_detail}
     assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_login_cannot_issue_a_session_after_concurrent_password_reset(client, root_user, root_credentials, monkeypatch):
+    authenticate_user = auth_api.authenticate_user
+
+    async def reset_after_verification(username, password):
+        user = await authenticate_user(username, password)
+        assert user
+        await current_database().execute(
+            'UPDATE "user" SET password_hash=?, tok_uuid=? WHERE id=?',
+            ["replacement-hash", "replacement-generation", user.id],
+        )
+        return user
+
+    monkeypatch.setattr(auth_api, "authenticate_user", reset_after_verification)
+    response = client.post("/api/token", data={
+        "username": root_credentials["username"], "password": root_credentials["password_hash"],
+    })
+    assert response.status_code == 401
+    assert "access_token" not in response.json()
 
 
 def test_issuing_a_new_token_revokes_the_previous_token(
