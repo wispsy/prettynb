@@ -1,11 +1,18 @@
 """Start the installed Pretty Notebook web publisher."""
 
 import asyncio
+from contextlib import closing
+import getpass
 import os
+from pathlib import Path
+import secrets
 import signal
+import sqlite3
 import sys
 from tempfile import TemporaryDirectory
+import warnings
 
+from auth_crypto import hash_password
 from expose_interface import CommandError, Interface, option
 from serve_runner import (
     DeploymentProfile, HealthPolicy, ListeningSocket, Manager, PoolConfig, Service,
@@ -14,6 +21,44 @@ from serve_runner import (
 
 
 app = Interface("prettynb-web", description="Run the installed Pretty Notebook publisher.")
+
+
+@app.program(name="reset-password")
+@option("--database", required=True, help="Path to an existing site SQLite database.")
+@option("--username", required=True, help="Exact username of an existing account.")
+def reset_password(*, database: Path, username: str):
+    """Reset one local account and revoke its sessions and scoped credentials."""
+    from prettynb_web.api.passwords import password_supported
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass("New password: ")
+            confirmation = getpass.getpass("Repeat new password: ")
+    except (EOFError, getpass.GetPassWarning) as error:
+        raise CommandError("A private interactive terminal is required.") from error
+    if not password_supported(password):
+        raise CommandError("Use at least 12 characters and at most 72 UTF-8 bytes.")
+    if password != confirmation:
+        raise CommandError("Passwords do not match.")
+
+    try:
+        database_uri = database.resolve(strict=True).as_uri() + "?mode=rw"
+        with closing(sqlite3.connect(database_uri, uri=True)) as connection, connection:
+            row = connection.execute(
+                'SELECT id, password_hash FROM "user" WHERE username=?', [username],
+            ).fetchone()
+            if row is None:
+                raise CommandError("Account not found in the selected database.")
+            updated = connection.execute(
+                'UPDATE "user" SET password_hash=?, tok_uuid=? WHERE id=? AND password_hash=?',
+                [hash_password(password), secrets.token_urlsafe(32), *row],
+            )
+            if updated.rowcount != 1:
+                raise CommandError("Account changed during recovery. Retry on the stopped site.")
+    except (OSError, sqlite3.Error) as error:
+        raise CommandError("Could not reset the password in the selected site database.") from error
+    print("Password reset. Previous sessions and scoped credentials have been revoked.")
 
 
 @app.program(name=None)

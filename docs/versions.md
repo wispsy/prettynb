@@ -3,6 +3,7 @@
 Pretty Notebook requires Python 3.14 or newer. The core distribution,
 Python package and executable use `prettynb`. The optional publisher
 is installed with `prettynb-web` or the core package's `[web]` extra.
+The [0.18 notes](release-0.18.0.md) cover the credential cutover and runtime dependency closure.
 The [0.17 notes](release-0.17.0.md) describe the storage and rendering cutover.
 The [0.16 notes](release-0.16.0.md) cover input validation and metadata.
 The [0.15 notes](release-0.15.0.md) record the CLI and web runtime transition.

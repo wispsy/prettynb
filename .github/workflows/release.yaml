@@ -126,10 +126,12 @@ jobs:
             fi
             "$environment/bin/python" -m pip install --find-links dist/prettynb --find-links dist/prettynb-web "$requirement"
             "$environment/bin/python" -m pip check
+            "$environment/bin/python" scripts/check_web_dependencies.py > "$environment/dependencies.txt"
             "$environment/bin/prettynb-web" --help
             "$environment/bin/python" -m prettynb_web.install_assets --check
             (cd "$RUNNER_TEMP" && "$environment/bin/python" "$GITHUB_WORKSPACE/scripts/check_web_runtime.py")
           done
+          cmp "$RUNNER_TEMP/prettynb-web-direct/dependencies.txt" "$RUNNER_TEMP/prettynb-web-extra/dependencies.txt"
 
       - name: Store core distributions
         uses: actions/upload-artifact@v5

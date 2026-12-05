@@ -118,7 +118,42 @@ Compose. For a manual launch, export the values before invoking `prettynb-web`.
 
 The bootstrap token is temporary. It authorizes only the initial owner claim
 and should be removed after that claim succeeds. `JWT_SECRET` is durable state:
-changing it invalidates every bearer token.
+changing it invalidates every HS256 session.
+
+## Upgrade existing credentials to web 0.4
+
+Before upgrading, make a [stopped-site checkpoint](backups.md) with the database,
+site files, private environment, and matching application version. Keep the same
+`JWT_SECRET`. Existing unexpired HS256 sessions and scoped script credentials
+continue to work until expiry or revocation.
+
+Web 0.4 stores new passwords with Auth Crypto's scrypt hasher. Passwords
+stored as bcrypt need an explicit reset. An existing session can change its own
+password through the usual account endpoint. If the account has no active
+session, stop the publisher and run the new command as the service account,
+pointing it at the site's existing SQLite database:
+
+```bash
+prettynb-web reset-password --database /srv/prettynb-web/db.sqlite3 --username owner
+```
+
+Enter the password twice at the private terminal. The reset preserves the
+account and its grants, revokes that account's sessions and scoped credentials,
+and leaves other accounts' credentials intact. Restart and verify owner login
+and any publishing automation. Reissue scoped credentials for reset accounts.
+
+For a container, use the new image and its generated bundle after stopping the
+previous container and backing up the site:
+
+```bash
+docker compose --file ./container-plan/compose.json run --rm --no-deps \
+  --entrypoint prettynb-web notebook reset-password \
+  --database /var/lib/prettynb/db.sqlite3 --username owner
+```
+
+For rollback, restore the complete pre-upgrade checkpoint with the matching old
+application and private environment. Web 0.3 expects bcrypt password records.
+The checkpoint also restores its session and credential revocation state.
 
 ## Start the supported process
 

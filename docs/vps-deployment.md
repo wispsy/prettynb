@@ -83,6 +83,12 @@ installs the new revision, verifies its configuration/dependencies/assets,
 starts the service (which runs coordinated schema migrations), checks health and
 reloads nginx. Keep the printed checkpoint path private.
 
+For a web 0.3 to 0.4 upgrade, follow the [credential cutover](web.md#upgrade-existing-credentials-to-web-04)
+and verify an owner login before treating the upgrade as complete. The upgrade
+installs requirements into the managed virtual environment in place. To remove
+leftover dependencies from an older version, rebuild that dedicated environment
+from the new hash lock while the service is stopped.
+
 A failed upgrade stops the application and retains its checkpoint and failed
 state. Repair a configuration problem and retry deliberately, or restore the
 matching code and complete state with the reviewed rollback script:
