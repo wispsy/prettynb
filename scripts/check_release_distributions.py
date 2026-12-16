@@ -23,7 +23,8 @@ def check_distributions(directory=Path("dist/prettynb")):
         assert metadata["Requires-Python"] == ">=3.14"
         assert metadata["License-Expression"] == "MIT"
         requirements = metadata.get_all("Requires-Dist", [])
-        assert any(item.startswith("prettynb-web") and 'extra == "web"' in item for item in requirements)
+        web_marker = re.compile(r"""\bextra\s*==\s*(['"])web\1""")
+        assert any(item.startswith("prettynb-web") and web_marker.search(item) for item in requirements)
         assert "web" in metadata.get_all("Provides-Extra", [])
         names = {re.split(r"[\s\[;<>=!~]", item, maxsplit=1)[0].lower().replace("_", "-") for item in requirements}
         assert not names & {"pretty-notebook", "pnbp"}, "Legacy distributions must not be dependencies"
