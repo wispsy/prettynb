@@ -23,7 +23,8 @@ def check_distributions(directory=Path("dist/prettynb")):
         assert metadata["Requires-Python"] == ">=3.14"
         assert metadata["License-Expression"] == "MIT"
         requirements = metadata.get_all("Requires-Dist", [])
-        assert any(item.startswith("prettynb-web") and 'extra == "web"' in item for item in requirements)
+        web_marker = re.compile(r"""\bextra\s*==\s*(['"])web\1""")
+        assert any(item.startswith("prettynb-web") and web_marker.search(item) for item in requirements)
         assert "web" in metadata.get_all("Provides-Extra", [])
         names = {re.split(r"[\s\[;<>=!~]", item, maxsplit=1)[0].lower().replace("_", "-") for item in requirements}
         assert not names & {"pretty-notebook", "pnbp"}, "Legacy distributions must not be dependencies"
@@ -41,8 +42,8 @@ def check_distributions(directory=Path("dist/prettynb")):
         entries = ConfigParser()
         entries.read_string(wheel.read(entry_path).decode())
         assert dict(entries["console_scripts"]) == {"prettynb": "prettynb.cli:cli"}
-        top_level, = [path for path in files if path.endswith(".dist-info/top_level.txt")]
-        assert wheel.read(top_level).decode().split() == ["prettynb"]
+        dist_info = metadata_path.split("/")[0] + "/"
+        assert all(path.startswith(("prettynb/", dist_info)) for path in files)
     with tarfile.open(source_path, "r:gz") as source:
         files = source.getnames()
         prefix = f"prettynb-{project['version']}/"

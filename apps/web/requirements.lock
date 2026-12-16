@@ -16,6 +16,8 @@ enforce-type==0.2.0 \
 escape-colors==0.3.0 \
     --hash=sha256:6ed3e7fc6adf924455dfc9ef745e657a95aca04a38ae1d385089887f8dabc256 \
     --hash=sha256:949ce4287e6d5932d8e290cadae53bb249dd5ab60826b6ae1be64704255cde53
+evok-build==0.2.0 \
+    --hash=sha256:6d63ddd589efb10136fa724483ac89955664404253cb7bd2035e648f62ad1940
 expose-api==0.2.0 \
     --hash=sha256:03d1970143a64e40ef9230dcb6cfc2b5c988af789a04b392d6d458f1f515e91c \
     --hash=sha256:ca8b894b91caa176e77426580da37e2a5dd2060c19d41b28e34fcadd287c255a
