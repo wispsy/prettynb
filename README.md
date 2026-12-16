@@ -1,8 +1,14 @@
-# prettynb
+<table>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/wispsy/prettynb/main/docs/_static/prettynb-avatar.png" width="75" alt="" /></td>
+    <td>
+      <h1>prettynb</h1>
+      <a href="https://pypi.org/project/prettynb/"><img src="https://img.shields.io/pypi/v/prettynb" alt="PyPI" /></a>
+      <a href="https://pypi.org/project/prettynb/"><img src="https://img.shields.io/pypi/pyversions/prettynb" alt="Supported Python versions" /></a>
+    </td>
+  </tr>
+</table>
 
-<p align="center">
-  <img src="docs/_static/prettynb.jpg" alt="prettynb" width="320">
-</p>
 
 A pretty notebook engine for interconnected Markdown notes: a Python library,
 a command-line interface, and an optional Expose API web publisher.
@@ -10,15 +16,24 @@ a command-line interface, and an optional Expose API web publisher.
 `prettynb` is the single name for the repository, PyPI distribution, Python
 package and executable. Python 3.14 or newer is required.
 
+## Quickstart
+
 ```sh
-python -m pip install prettynb==0.14.0
+python -m pip install prettynb==0.18.0
 prettynb --help
 ```
 
 ```python
-from prettynb import Notebook, Note
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-nb = Notebook.open("~/notes", settings={"NOTE_NESTED": "recurs"})
+from prettynb import Notebook
+
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    (root / "hello.md").write_text("# Hello\n", encoding="utf-8")
+    notebook = Notebook.open(root)
+    assert notebook.get("hello", fuzzy=False) is not None
 ```
 
 A notebook is an existing directory of Markdown files. Wiki links, tags, stable

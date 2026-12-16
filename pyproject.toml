@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=84.1.0"]
-build-backend = "setuptools.build_meta"
+requires = ["evok-build==0.2.0"]
+build-backend = "evok_build.backend"
 
 [project]
 name = "prettynb"
@@ -40,7 +40,7 @@ legacy-markdown = ["markdown>=3.3.4"]
 [project.urls]
 Homepage = "https://wispsy.com"
 Repository = "https://github.com/wispsy/prettynb"
-Documentation = "https://github.com/wispsy/prettynb/tree/v0.14.0/docs"
+Documentation = "https://github.com/wispsy/prettynb/tree/main/docs"
 Issues = "https://github.com/wispsy/prettynb/issues"
 
 [project.scripts]
@@ -49,16 +49,8 @@ prettynb = "prettynb.cli:cli"
 [tool.uv.sources]
 prettynb-web = {path = "apps/web", editable = true}
 
-[tool.setuptools]
-package-dir = { "" = "src" }
-
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["prettynb*"]
-namespaces = false
-
-[tool.setuptools.package-data]
-prettynb = ["resources/deploy/*.tmpl"]
+[tool.evok-build]
+source-include = ["README.md", "tests/test_*.py", "tests/fixtures/markdown/*.json", "tests/fixtures/markdown/*.md"]
 
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-config", "--strict-markers"]

@@ -77,17 +77,22 @@ jobs:
           python-version: "3.14"
 
       - name: Install build tools
-        run: python -m pip install --upgrade build twine
+        run: |
+          python -m pip --isolated install --only-binary=:all: --require-hashes -r .ci/bootstrap.txt
+          python -m pip install --upgrade build twine
 
       - name: Build wheel and source distribution
         run: |
-          python -m build --outdir dist/prettynb
+          ev build --backend declared --dist dist/prettynb
           python scripts/check_release_distributions.py
+          ev build apps/tui --backend declared --dist dist/prettynb-tui
+          tui_version=$(python -c "import tomllib; print(tomllib.load(open('apps/tui/pyproject.toml', 'rb'))['project']['version'])")
+          python scripts/check_tui_release.py dist/prettynb-tui --tag "prettynb-tui-v$tui_version"
           python -m build --outdir dist/prettynb-web apps/web
           python scripts/check_web_distribution.py
 
       - name: Check distribution metadata
-        run: python -m twine check --strict dist/prettynb/* dist/prettynb-web/*
+        run: python -m twine check --strict dist/prettynb/* dist/prettynb-tui/* dist/prettynb-web/*
 
       - name: Test the installed wheel
         shell: bash

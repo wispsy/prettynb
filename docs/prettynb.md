@@ -1,8 +1,14 @@
-# prettynb
+<table>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/wispsy/prettynb/main/docs/_static/prettynb-avatar.png" width="75" alt="" /></td>
+    <td>
+      <h1>prettynb</h1>
+      <a href="https://pypi.org/project/prettynb/"><img src="https://img.shields.io/pypi/v/prettynb" alt="PyPI" /></a>
+      <a href="https://pypi.org/project/prettynb/"><img src="https://img.shields.io/pypi/pyversions/prettynb" alt="Supported Python versions" /></a>
+    </td>
+  </tr>
+</table>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/wispsy/prettynb/v0.16.0/docs/_static/prettynb.jpg" alt="prettynb" width="320">
-</p>
 
 A pretty notebook engine for interconnected Markdown notes, with a Python
 library, command-line interface and optional Expose API web publisher.
@@ -10,16 +16,24 @@ library, command-line interface and optional Expose API web publisher.
 The distribution, Python package and executable share one name: `prettynb`.
 Python 3.14 or newer is required.
 
+## Quickstart
+
 ```sh
-python -m pip install prettynb==0.16.0
+python -m pip install prettynb==0.18.0
 prettynb --help
 ```
 
 ```python
-from prettynb import Notebook, Note
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-nb = Notebook.open("~/notes", settings={"NOTE_NESTED": "recurs"})
-note = nb.get("guides/overview", fuzzy=False)
+from prettynb import Notebook
+
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    (root / "hello.md").write_text("# Hello\n", encoding="utf-8")
+    notebook = Notebook.open(root)
+    assert notebook.get("hello", fuzzy=False) is not None
 ```
 
 A notebook is an existing directory of Markdown files. Notes have explicit
@@ -32,14 +46,14 @@ explicitly with `prettynb init PATH`; configuration and private state live under
 `.prettynb/`. `NOTE_PATH` selects the notebook for environment-based use.
 
 This is a breaking rename with no legacy import, executable or configuration
-aliases. See the [namespace guide](https://github.com/wispsy/prettynb/blob/v0.16.0/docs/package-migration.md)
+aliases. See the [namespace guide](https://github.com/wispsy/prettynb/blob/main/docs/package-migration.md)
 before switching existing installations.
 
-- [Workflow tutorial](https://github.com/wispsy/prettynb/blob/v0.16.0/docs/tutorials.md)
-- [Settings and profiles](https://github.com/wispsy/prettynb/blob/v0.16.0/docs/settings.md)
-- [API and CLI reference](https://github.com/wispsy/prettynb/blob/v0.16.0/docs/reference.md)
-- [Checked publishing](https://github.com/wispsy/prettynb/blob/v0.16.0/docs/checked-publishing.md)
-- [Web deployment](https://github.com/wispsy/prettynb/blob/v0.16.0/docs/web.md)
+- [Workflow tutorial](https://github.com/wispsy/prettynb/blob/main/docs/tutorials.md)
+- [Settings and profiles](https://github.com/wispsy/prettynb/blob/main/docs/settings.md)
+- [API and CLI reference](https://github.com/wispsy/prettynb/blob/main/docs/reference.md)
+- [Checked publishing](https://github.com/wispsy/prettynb/blob/main/docs/checked-publishing.md)
+- [Web deployment](https://github.com/wispsy/prettynb/blob/main/docs/web.md)
 - [Source and issue queue](https://github.com/wispsy/prettynb)
 
 Install the separate web publisher with `pip install prettynb-web` or

@@ -41,8 +41,8 @@ def check_distributions(directory=Path("dist/prettynb")):
         entries = ConfigParser()
         entries.read_string(wheel.read(entry_path).decode())
         assert dict(entries["console_scripts"]) == {"prettynb": "prettynb.cli:cli"}
-        top_level, = [path for path in files if path.endswith(".dist-info/top_level.txt")]
-        assert wheel.read(top_level).decode().split() == ["prettynb"]
+        dist_info = metadata_path.split("/")[0] + "/"
+        assert all(path.startswith(("prettynb/", dist_info)) for path in files)
     with tarfile.open(source_path, "r:gz") as source:
         files = source.getnames()
         prefix = f"prettynb-{project['version']}/"
