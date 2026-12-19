@@ -1,6 +1,6 @@
 [project]
 name = "prettynb-tui"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "Terminal workbench alpha for Pretty Notebook"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,8 @@ dependencies = [
     "hidden-moves[composition]>=0.2.0,<0.3",
     "headless-spreadsheets>=0.1.1,<0.2",
 ]
+
+keywords = ["markdown", "notebooks", "terminal", "textual"]
 
 [project.scripts]
 prettynb-tui = "prettynb_tui.cli:main"

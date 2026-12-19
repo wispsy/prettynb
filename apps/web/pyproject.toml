@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prettynb-web"
-version = "0.4.0"
+version = "0.4.1"
 description = "Installable web publisher for Pretty Notebook"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -20,6 +20,8 @@ dependencies = [
     "serve-runner==1.0.0",
     "spatial-ui==0.2.0",
 ]
+
+keywords = ["markdown", "notebooks", "publishing", "asgi"]
 
 [project.urls]
 Repository = "https://github.com/wispsy/prettynb"
