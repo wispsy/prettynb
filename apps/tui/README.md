@@ -1,4 +1,25 @@
-# Pretty Notebook TUI alpha
+<table>
+  <tr>
+    <td valign="middle">
+      <img src="https://raw.githubusercontent.com/wispsy/prettynb/main/apps/tui/docs/assets/prettynb-tui-avatar.png" width="75" alt="prettynb-tui mark" />
+    </td>
+    <td valign="middle">
+      <h1>prettynb-tui</h1>
+      <a href="https://github.com/wispsy/prettynb/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-private-blue" alt="CI 🍑 | private" /></a>
+      <a href="https://pypi.org/project/prettynb-tui/"><img src="https://img.shields.io/pypi/v/prettynb-tui" alt="pypi | version" /></a>
+      <a href="#quickstart"><img src="https://img.shields.io/badge/python-3.14%2B-blue" alt="python | 3.14+" /></a>
+    </td>
+  </tr>
+</table>
+
+## Quickstart
+
+```sh
+python -m pip install prettynb-tui
+```
+
+In a compatible [Evok](https://github.com/wispsy/evok) project, run
+`ev add prettynb-tui` followed by `ev install`.
 
 A separate Python 3.14 application for terminal workflows. It carries forward
 the Peaches 0.1.0 Text Workbench over Function Sequence, Hidden Moves, and
@@ -6,7 +27,7 @@ Carets. The Pretty Notebook library and web app have their own packages.
 
 Install the opt-in PyPI alpha on Python 3.14:
 
-    python -m pip install prettynb-tui==0.1.0a1
+    python -m pip install prettynb-tui==0.1.0a2
 
 For development, install both source projects from the repository root:
 

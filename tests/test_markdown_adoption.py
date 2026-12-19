@@ -58,11 +58,16 @@ def test_parser_version_and_installed_sources_are_in_publication_fingerprints(tm
     nb = Notebook(tmp_path)
     initial = publication_plan.renderer_fingerprint(nb)
     identity = rendering.backend_identity(nb)['engine']
-    assert identity['version'] == '0.1.0'
+    installed_version = importlib.metadata.version('parse-md')
+    assert identity['version'] == installed_version
     assert identity['dialect'] == parse_md.EXTENDED.identity
     assert len(identity['implementation']) == 64
     original = importlib.metadata.version
-    monkeypatch.setattr(importlib.metadata, 'version', lambda name: '0.1.1' if name == 'parse-md' else original(name))
+    monkeypatch.setattr(
+        importlib.metadata,
+        'version',
+        lambda name: f'{installed_version}.post1' if name == 'parse-md' else original(name),
+    )
     assert publication_plan.renderer_fingerprint(nb) != initial
     monkeypatch.setattr(importlib.metadata, 'version', original)
     module = tmp_path/'engine'
