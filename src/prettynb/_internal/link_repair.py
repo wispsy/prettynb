@@ -123,7 +123,10 @@ def _markdown_targets(text, masked):
 
 
 def _relative_path(address, source):
-    path = posixpath.normpath(posixpath.join(posixpath.dirname(source), unquote(address)))
+    decoded = unquote(address)
+    if any(char in decoded for char in ":\\\x00") or decoded.startswith("/"):
+        return None
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(source), decoded))
     return path if path not in {".", ".."} and not path.startswith(("../", "/")) else None
 
 

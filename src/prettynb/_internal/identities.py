@@ -9,6 +9,7 @@ import platform
 import re
 import stat
 import tempfile
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
@@ -110,7 +111,7 @@ class IdentityIndex:
 
 def load_index(root):
 	path = Path(root) / METADATA
-	if path.parent.is_symlink() or path.is_symlink():
+	if path.parent.is_symlink() or path.parent.is_junction() or path.is_symlink():
 		raise IdentityError("Refusing a symlinked identity index; restore a regular metadata.json file.")
 	if not path.exists():
 		return None
@@ -200,26 +201,32 @@ def identity_status(root, *, limit=200):
 	files, records = _snapshot(root), index.by_path()
 	missing = sorted(set(records) - set(files))
 	unindexed = sorted(set(files) - set(records))
+	all_counts = Counter(files.values())
+	historical = [records[path] for path in missing] + list(index.tombstones)
+	historical_counts = Counter(note.source_hash for note in historical)
+	new_by_hash = defaultdict(list)
+	for path in unindexed:
+		new_by_hash[files[path]].append(path)
 	candidates = []
-	for old in missing:
-		digest = records[old].source_hash
-		matches = [path for path in unindexed if digest is not None and files[path] == digest]
-		duplicate_content = sum(value == digest for value in files.values()) > 1
-		duplicate_missing = sum(records[path].source_hash == digest for path in missing) > 1
+	for note in historical:
+		digest = note.source_hash
+		matches = new_by_hash[digest]
 		if matches:
-			candidates.append({"from": old, "candidates": matches[:limit],
-				"ambiguous": len(matches) != 1 or duplicate_content or duplicate_missing,
+			candidates.append({"from": note.path, "note_id": note.id, "candidates": matches[:limit],
+				"ambiguous": all_counts[digest] != 1 or historical_counts[digest] != 1,
 				"candidate_count": len(matches)})
 	return {"state": "initialized", "notebook_id": index.notebook_id,
 		"missing": missing[:limit], "unindexed": unindexed[:limit], "rename_candidates": candidates[:limit],
+		"tombstones": [{"path": note.path, "note_id": note.id} for note in index.tombstones[:limit]],
 		"missing_count": len(missing), "unindexed_count": len(unindexed),
-		"truncated": max(len(missing), len(unindexed), len(candidates)) > limit}
+		"tombstone_count": len(index.tombstones),
+		"truncated": max(len(missing), len(unindexed), len(candidates), len(index.tombstones)) > limit}
 
 
 @contextmanager
 def identity_operation(root, *, recovery=False):
 	state = Path(root) / ".prettynb"
-	if state.is_symlink():
+	if state.is_symlink() or state.is_junction():
 		raise IdentityError("Refusing to write identity state through a symlinked directory.")
 	state.mkdir(parents=True, exist_ok=True, mode=0o700)
 	lock = state / "metadata.lock"
@@ -235,6 +242,8 @@ def identity_operation(root, *, recovery=False):
 			except _journal.JournalError as error:
 				raise IdentityError(str(error)) from error
 		path = state / "metadata.json"
+		if path.is_symlink():
+			raise IdentityError("Refusing a symlinked identity index.")
 		yield path.read_bytes() if path.exists() else None
 	finally:
 		lock.unlink(missing_ok=True)
@@ -295,8 +304,8 @@ def check_note_write(root, note, expected_notebook_id):
 	current = index.by_path().get(path)
 	if note.note_id is not None and (current is None or current.id != note.note_id):
 		raise IdentityError("Note identity changed; reopen the notebook before saving.")
-	if current is None and set(index.by_path()) - set(_snapshot(root)):
-		raise IdentityError("Unresolved external note moves require explicit identity reconciliation before adding identities.")
+	if current is None and note._source_exists:
+		raise IdentityError("This source has no registered identity; review identity reconciliation before saving.")
 	return index
 
 

@@ -123,7 +123,7 @@ class RemoteNotebook:
         state.binding(checkpoint, plan)
         return plan
 
-    def plan_move(self, previous_name, name, *, restore=False):
+    def plan_move(self, previous_name, name, *, restore=False, expected_identity=None):
         if type(restore) is not bool:
             raise ValueError('restore must be boolean.')
         previous_name, name = _name(previous_name), _name(name)
@@ -133,6 +133,8 @@ class RemoteNotebook:
         source = catalog.get(previous_name)
         if source is None:
             raise ValueError('The previous canonical publication is absent from the selected catalog.')
+        if expected_identity is not None and source['id'] != expected_identity:
+            raise ValueError('The previous canonical route no longer belongs to the reviewed publication identity.')
         claim = {'name': name[:-5], 'previous_name': previous_name[:-5]}
         preview = self.notebook._api_request(http.post, '/api/routes/preview',
             json=[claim], headers=self.notebook.get_headers()).json()

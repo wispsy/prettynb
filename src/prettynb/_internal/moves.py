@@ -53,8 +53,6 @@ def _plan(root, source, destination, rename):
 	if index is None:
 		raise _identities.IdentityError("Run prettynb init before moving notes so their identities can be preserved.")
 	files = _files(root)
-	if set(index.by_path()) - set(files):
-		raise _identities.IdentityError("Reconcile missing indexed paths before moving notes.")
 	graph = _links.GraphIndex({path: value.decode("utf-8") for path, value in files.items()}, index)
 	selection = graph.resolve(source)
 	if selection.state != "resolved":
@@ -101,6 +99,7 @@ def move_note(notebook, source, destination, *, rename=False, dry_run=False):
 	if dry_run:
 		report, _, _, _ = _plan(root, source, destination, rename)
 		return {**report, "dry_run": True, "operation_id": None}
+	notebook._reconcile_current()
 	with _identities.identity_operation(root):
 		report, changes, files, metadata = _plan(root, source, destination, rename)
 		if notebook.notebook_id is not None and _identities.load_index(root).notebook_id != notebook.notebook_id:
@@ -112,7 +111,7 @@ def move_note(notebook, source, destination, *, rename=False, dry_run=False):
 		_destination(root, report["from"], report["to"], False)
 		operation_id = _journal.prepare(root, changes, source=report["from"], destination=report["to"])
 		_journal.recover(root, operation_id)
-	notebook.reload()
+	notebook.reload(reconcile=False)
 	return {**report, "dry_run": False, "operation_id": operation_id}
 
 
@@ -124,5 +123,5 @@ def recover_move(notebook, operation_id, *, action="resume", dry_run=False):
 		return _journal.recover(root, operation_id, action=action, dry_run=True)
 	with _identities.identity_operation(root, recovery=True):
 		report = _journal.recover(root, operation_id, action=action)
-	notebook.reload()
+	notebook.reload(reconcile=False)
 	return report

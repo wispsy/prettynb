@@ -219,17 +219,13 @@ class Note(namedtuple('Note', ['name', 'md', 'links', 'tags', 'urls', 'codeblock
 
 		root = Path(nb.NOTE_PATH).expanduser().resolve()
 		relative_path = self.source_path or f"{self.name}.md"
-		path = (root / relative_path).resolve()
-
-		try:
-			path.relative_to(root)
-		except ValueError as e:
-			raise ValueError("Note path escapes NOTE_PATH") from e
+		path = _storage.local_source_path(root, relative_path)
 
 		if path.suffix.lower() != ".md":
 			raise ValueError(f"Not a Markdown note: {path}")
 
-		has_identity_state = nb.notebook_id is not None or (root / ".prettynb" / "metadata.json").exists()
+		nb._reconcile_current(write_path=relative_path)
+		has_identity_state = nb.notebook_id is not None
 		operation = _identities.identity_operation(root) if has_identity_state else nullcontext()
 		with operation as expected_bytes:
 			index = _identities.check_note_write(root, self, nb.notebook_id)
@@ -257,6 +253,7 @@ class Note(namedtuple('Note', ['name', 'md', 'links', 'tags', 'urls', 'codeblock
 			file_stat.st_ino,
 			file_stat.st_size,
 			file_stat.st_mtime_ns,
+			file_stat.st_ctime_ns,
 		)
 
 	def _require_unchanged_source(self, path):

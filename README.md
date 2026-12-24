@@ -43,8 +43,10 @@ with TemporaryDirectory() as directory:
 
 A notebook is an existing directory of Markdown files. Wiki links, tags, stable
 note identities, pending edits, checked publication, search, navigation, appearance
-preferences and operation logs build on those files. Opening a notebook reads
-its contents; use `prettynb init PATH` to create `.prettynb` configuration and state.
+preferences and operation logs build on those files. Use `prettynb init PATH`
+to create `.prettynb` configuration and state. An initialized notebook
+reconciles external changes on refresh. Use `identity reconcile` to preview a
+batch and its link repairs. [Stable identities](https://github.com/wispsy/prettynb/blob/main/docs/identities.md)
 
 The namespace rename is a breaking boundary. Legacy imports, commands,
 configuration names and transition distributions are removed. Read the
