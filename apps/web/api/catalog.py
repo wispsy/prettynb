@@ -351,6 +351,9 @@ class PublicationStore:
 
     async def publish(self, name, body, *, title=None, aliases=(), previous_name=None,
                       checked=False, expected_etag=None, source_hash=None, renderer_fingerprint=None):
+        from .public_index import prepare_derivative
+
+        derivative = await asyncio.to_thread(prepare_derivative, body)
         async with self.lock:
             note, claimed = await self._claim(name, aliases, previous_name)
             original = await self._unclaimed_legacy(name) if note is None else None
@@ -367,15 +370,20 @@ class PublicationStore:
                 return await self._commit_publication(
                     name, note, bodies, title=title, aliases=claimed,
                     checked=True, expected_etag=expected_etag,
-                    source_hash=source_hash, renderer_fingerprint=renderer_fingerprint,
+                    source_hash=source_hash, renderer_fingerprint=renderer_fingerprint, derivative=derivative,
                 )
             if title is None and not claimed and previous_name is None:
-                await self._commit_publication(name, note, bodies)
+                await self._commit_publication(name, note, bodies, derivative=derivative)
             else:
-                await self._commit_publication(name, note, bodies, title=title, aliases=claimed)
+                await self._commit_publication(name, note, bodies, title=title, aliases=claimed, derivative=derivative)
 
     async def _commit_publication(self, name, note, bodies, *, title=None, aliases=None,
-                                  checked=False, expected_etag=None, source_hash=None, renderer_fingerprint=None):
+                                  checked=False, expected_etag=None, source_hash=None, renderer_fingerprint=None,
+                                  derivative=None):
+        from .public_index import _blob_stamp, save_derivative
+
+        digest = bodies[-1][0]
+        stamp = await asyncio.to_thread(_blob_stamp, self, digest) if derivative is not None else None
         async with self.database.transaction() as transaction:
             if checked:
                 current_name = note["canonical_route"][1:] if note else name
@@ -401,6 +409,8 @@ class PublicationStore:
                     "UPDATE prettynb_revisions SET source_hash=?, renderer_fingerprint=? WHERE note_id=? AND revision=(SELECT current_revision FROM prettynb_notes WHERE id=?)",
                     [source_hash, renderer_fingerprint, note_id, note_id],
                 )
+            if derivative is not None:
+                await save_derivative(transaction, note_id, digest, stamp, derivative)
             return await self._note(name, connection=transaction)
 
     async def resolve(self, name):

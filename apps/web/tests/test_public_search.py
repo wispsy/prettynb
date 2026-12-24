@@ -93,6 +93,40 @@ def test_restart_rebuilds_derived_index_and_imports_only_stable_legacy_pages(tmp
         assert search(restarted, "replacement")["total"] == 1
 
 
+def test_workers_reuse_derivatives_and_only_parse_the_changed_body(tmp_path, web_storage, monkeypatch):
+    database = tmp_path / "shared.sqlite3"
+    parses = []
+    original = public_index._VisibleText.feed
+
+    def parse(parser, html):
+        parses.append(html)
+        return original(parser, html)
+
+    with TestClient(create_app(db_url=f"sqlite://{database}")) as writer:
+        for ordinal in range(24):
+            publish(writer, f"nested/note-{ordinal}", f"<p>#public entry {ordinal}</p>")
+        monkeypatch.setattr(public_index._VisibleText, "feed", parse)
+        with TestClient(create_app(db_url=f"sqlite://{database}")) as reader:
+            assert search(reader, "entry")["total"] == 24
+            assert not parses
+            stats = []
+            original_stat = public_index._blob_stamp
+
+            def stamp(store, digest):
+                stats.append(digest)
+                return original_stat(store, digest)
+
+            monkeypatch.setattr(public_index, "_blob_stamp", stamp)
+            assert search(reader, "entry")["total"] == 24
+            assert len(stats) < 24
+            publish(writer, "nested/note-0", "<p>replacement</p>")
+            assert search(reader, "entry")["total"] == 23
+            assert search(reader, "replacement")["total"] == 1
+            assert parses == ["<p>replacement</p>"]
+            writer.portal.call(partial(writer.app.state.publications.delete, "nested/note-0"))
+            assert search(reader, "replacement")["total"] == 0
+
+
 def test_visibility_filter_precedes_snippets_counts_and_blob_reads(client, monkeypatch):
     publish(client, "deleted", "Never visible in the public index", title="Hidden title")
     client.portal.call(partial(client.app.state.publications.delete, "deleted"))

@@ -114,7 +114,7 @@ def test_restart_after_blob_before_catalog_commit_keeps_previous_head(tmp_path, 
     with TestClient(create_app(db_url=f"sqlite://{database}")) as client:
         call(client, "publish", "note", "Original head")
         with monkeypatch.context() as patch:
-            async def stopped(*args):
+            async def stopped(*args, **kwargs):
                 raise OSError("process stopped before catalog commit")
             patch.setattr(client.app.state.publications, "_commit_publication", stopped)
             with pytest.raises(OSError):

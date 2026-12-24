@@ -148,8 +148,19 @@ class PublicNavigation:
 
 
 async def snapshot_navigation(request):
+    index = request.app.state.public_index
     try:
-        documents = await request.app.state.public_index.snapshot()
+        documents = await index.snapshot()
     except IndexCapacityError as error:
         raise HTTPException(503, str(error)) from error
-    return await asyncio.to_thread(PublicNavigation, documents, prefix=request.scope.get("root_path", ""))
+    return await navigation_for(index, documents, prefix=request.scope.get("root_path", ""))
+
+
+async def navigation_for(index, documents, *, prefix=""):
+    cached = index.navigation_cache
+    if cached is not None and cached[0] is documents and cached[1].prefix == prefix:
+        return cached[1]
+    navigation = await asyncio.to_thread(PublicNavigation, documents, prefix=prefix)
+    if index.documents is documents:
+        index.navigation_cache = documents, navigation
+    return navigation
