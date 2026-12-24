@@ -39,7 +39,7 @@ def _legacy_publication_plan(notebook, *, prune=False, refresh_images=False, lim
 	if type(limit) is not int or not 1 <= limit <= 200:
 		raise ValueError("Publication plan limit must be 1-200.")
 	notebook._require_clean_notes("preview remote commits")
-	notebook.open_md()
+	notebook.open_md(reconcile=False)
 	notes, images = notebook._publication_preflight(include_images=True)
 	route_preview = _remote_route_preview(notebook)
 	pages_remote = notebook.get_pub_commits()
@@ -225,6 +225,9 @@ def delete_unlisted_post(notebook, rname):
 def post_commits(notebook, stage_only=False, *, prune=False, refresh_images=False, mode="auto", accept_remote=False, progress=None, directory=None):
 	from prettynb._internal import publication_plan as _publication_plan, publication_execute as _publication_execute
 	from prettynb._internal.cli_tools import print_action
+	if not stage_only:
+		notebook._require_clean_notes("publish notes")
+		notebook._reconcile_current()
 	plan = _publication_plan.prepare(notebook, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, progress=progress, directory=directory)
 	if plan is None:
 		return _legacy_post_commits(notebook, stage_only, prune=prune, refresh_images=refresh_images)
@@ -259,7 +262,7 @@ def _legacy_post_commits(
 	:param refresh_images: resend referenced images even when names exist remotely
 	"""
 	notebook._require_clean_notes("preview or publish remote commits")
-	notebook.open_md()
+	notebook.open_md(reconcile=False)
 	notes, publication_images = notebook._publication_preflight(include_images=True)
 	route_entries = {entry["source_path"]: entry for entry in notebook.publication_routes()["routes"]}
 	_remote_route_preview(notebook)

@@ -75,7 +75,7 @@ def iter_note_files(notebook) -> Iterator[Path]:
 		return sorted(
 			path
 			for path in directory.iterdir()
-			if not excluded(path) and path.is_file() and path.suffix.lower() == ".md"
+			if path.suffix.lower() == ".md" and not excluded(path) and not path.is_symlink() and path.is_file()
 		)
 
 	def child_directories(directory: Path) -> list[Path]:
@@ -85,6 +85,7 @@ def iter_note_files(notebook) -> Iterator[Path]:
 			if (
 				not excluded(path) and path.is_dir()
 				and not path.is_symlink()
+				and not path.is_junction()
 				and path.name not in notebook.SKIP_DIRECTORIES
 				and (include_hidden or not path.name.startswith("."))
 			)
@@ -110,6 +111,25 @@ def iter_note_files(notebook) -> Iterator[Path]:
 		pending.extend(reversed(child_directories(directory)))
 
 
+def local_source_path(root, path):
+	"""Select a lexical path inside the notebook without following source links."""
+	path = Path(path).expanduser()
+	if not path.is_absolute():
+		path = root / path
+	try:
+		parts = path.relative_to(root).parts
+	except ValueError as error:
+		raise ValueError("Note path escapes NOTE_PATH") from error
+	if ".." in parts:
+		raise ValueError("Note path must not contain parent traversal")
+	current = root
+	for part in parts:
+		current /= part
+		if current.is_symlink() or current.is_junction():
+			raise ValueError(f"Refusing a symlinked note path: {path.relative_to(root)}")
+	return path
+
+
 def read_note(notebook, f):
 	"""
 	:param str f: the .md note to open
@@ -118,17 +138,8 @@ def read_note(notebook, f):
 
 	root = Path(notebook.NOTE_PATH).expanduser().resolve()
 	raw_path = f"{f.name}.md" if isinstance(f, Note) else f
-	path = Path(raw_path).expanduser()
-
-	if not path.is_absolute():
-		path = root / path
-
-	path = path.resolve()
-
-	try:
-		relative_path = path.relative_to(root)
-	except ValueError as e:
-		raise ValueError("Note path escapes NOTE_PATH") from e
+	path = local_source_path(root, raw_path)
+	relative_path = path.relative_to(root)
 
 	if path.suffix.lower() != ".md":
 		raise ValueError(f"Not a Markdown note: {path}")
@@ -172,12 +183,8 @@ def generate_note(notebook, name, md_out, overwrite=False, prettynb=False):
 		raise ValueError("A note name is required.")
 
 	root = Path(notebook.NOTE_PATH).expanduser().resolve()
-	destination = (root / f"{name}.md").resolve()
-
-	try:
-		relative_path = destination.relative_to(root)
-	except ValueError as e:
-		raise ValueError("Note path escapes NOTE_PATH") from e
+	destination = local_source_path(root, f"{name}.md")
+	relative_path = destination.relative_to(root)
 
 	existing_paths = []
 	if destination.parent.exists():

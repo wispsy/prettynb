@@ -15,8 +15,9 @@ _environment.start()
 
 ## 1. Open and initialize deliberately
 
-Opening an existing directory is read-only. For a scratch notebook, create a
-temporary directory; substitute your own existing path when keeping the notes:
+Opening a directory without an identity catalog leaves it uninitialized. For a
+scratch notebook, create a temporary directory. Substitute an existing path
+when keeping the notes.
 
 ```{doctest} workflow
 >>> from pathlib import Path

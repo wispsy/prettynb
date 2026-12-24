@@ -69,13 +69,15 @@ def diff(context: Context, *, output_json: bool = False, conflicts_only: bool = 
 @remote.program(name='move')
 @argument('previous_name')
 @argument('name')
+@option('--expected-id', help='Require the publication ID returned by the reviewed move preview.')
 @flag('--restore', help='Explicitly expose the retained body when recovering a deleted page.')
 @flag('--apply', help='Apply the freshly checked move; otherwise preview only.')
 @flag('--dry-run')
 @flag('--json', dest='output_json')
-def move(context: Context, previous_name, name, *, restore: bool = False, apply: bool = False, dry_run: bool = False, output_json: bool = False):
+def move(context: Context, previous_name, name, *, restore: bool = False, apply: bool = False, dry_run: bool = False, output_json: bool = False, expected_id=None):
     """Move one canonical publication identity, retaining old URLs and history."""
-    return _run(context, lambda nb: _apply(nb, nb.remote.plan_move(previous_name, name, restore=restore), apply, dry_run), output_json)
+    return _run(context, lambda nb: _apply(nb, nb.remote.plan_move(previous_name, name, restore=restore,
+        expected_identity=expected_id), apply, dry_run), output_json)
 
 
 @remote.program(name='delete')

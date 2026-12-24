@@ -111,9 +111,36 @@ links inside a moved note are repaired when their directory context changes.
 Repairs use an explicit root path when a source-local note would otherwise
 shadow the intended target. Labels, fragments, literal code, prose, whitespace, exact newline bytes, and
 file permissions are retained. Ambiguous or broken references remain visible
-in diagnostics rather than being assigned an arbitrary target. Existing files,
-case-colliding destinations, symlink paths, and unresolved external identity
-moves are refused. Case-only filenames can be renamed safely.
+in diagnostics rather than being assigned an arbitrary target. Existing files, case-colliding destinations, symlink paths, and moves of
+unresolved candidates are refused. Case-only filenames can be renamed safely.
+
+## External moves
+
+A reconciliation batch builds the old and new path graphs together. It repairs
+inbound wikilinks and outgoing relative wiki and Markdown destinations. Link
+labels, fragments, titles, whitespace, line endings, and literal code remain
+intact. Markdown inline links, image links, and reference definitions can keep
+pointing at existing relative resources. A source edited during a move can
+already use the new context. When both contexts resolve an address to different
+targets, reconciliation reports the alternatives for review.
+
+For example, initialize a disposable notebook with `drafts/A.md` containing
+`[[../Overview#Start|overview]]`, and `Overview.md` containing
+`[[drafts/A|the draft]]`. Move the directory outside Pretty Notebook.
+
+```sh
+prettynb init ./notes
+mkdir -p ./notes/reference
+mv ./notes/drafts ./notes/reference/guides
+prettynb --notebook ./notes identity reconcile
+prettynb --notebook ./notes identity reconcile --apply
+```
+
+The batch retains the UUID of `reference/guides/A.md`. Its outgoing reference
+becomes `[[../../Overview#Start|overview]]` and the inbound reference becomes
+`[[reference/guides/A|the draft]]`. Preview shows both changes and any proposed
+route changes. The [checked remote move](remote.md#route-migration-after-a-local-move)
+is a separate operation.
 
 ## Interrupted operations
 

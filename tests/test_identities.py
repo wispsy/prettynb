@@ -56,9 +56,8 @@ def test_explicit_copy_gets_new_identity_even_when_content_matches(root):
 	before = _identities.load_index(root)
 	shutil.copyfile(root / "first.md", root / "copied.md")
 	nb = Notebook(root)
-	assert nb.notes["copied"].note_id is None
-	assert nb.identity_status()["unindexed"] == ["copied.md"]
-	nb.initialize_identities()
+	assert nb.notes["copied"].note_id is not None
+	assert nb.identity_status()["unindexed"] == []
 	after = _identities.load_index(root)
 	assert after.notebook_id == before.notebook_id
 	assert after.by_path()["first.md"].id == before.by_path()["first.md"].id
@@ -118,7 +117,7 @@ def test_duplicate_ids_and_corrupt_metadata_leave_markdown_readable(root):
 	assert Notebook(root).identity_status()["state"] == "invalid"
 
 
-@pytest.mark.parametrize("field,value", [("version", True), ("version", 2), ("API_TOKEN", "private-value")])
+@pytest.mark.parametrize("field,value", [("version", True), ("version", 3), ("API_TOKEN", "private-value")])
 def test_invalid_schema_is_recoverable_and_does_not_echo_values(root, field, value):
 	_identities.initialize_identities(root)
 	path = root / ".prettynb" / "metadata.json"
@@ -135,7 +134,7 @@ def test_ambiguous_external_rename_is_reported_and_never_auto_reconciled(root):
 	original = _identities.load_index(root).by_path()["first.md"].id
 	(root / "first.md").rename(root / "renamed.md")
 	shutil.copyfile(root / "renamed.md", root / "other.md")
-	status = Notebook(root).identity_status()
+	status = Notebook(root, reconcile=False).identity_status()
 	assert status["missing"] == ["first.md"]
 	assert status["rename_candidates"][0]["ambiguous"] is True
 	assert status["rename_candidates"][0]["candidate_count"] == 2
@@ -159,13 +158,22 @@ def test_case_only_external_rename_preserves_id_through_reconciliation(root):
 	assert Notebook(root).notes["First"].note_id == original
 
 
-def test_unindexed_moves_block_identity_creation_before_writing_note(root):
+def test_unrelated_creation_and_move_proceed_with_ambiguous_paths(root, monkeypatch):
+	monkeypatch.setattr(_identities, "_file_key", lambda *args: None)
 	_identities.initialize_identities(root)
 	(root / "first.md").rename(root / "moved.md")
 	nb = Notebook(root)
-	with pytest.raises(IdentityError, match="reconciliation"):
-		nb.generate_note("new", "New")
-	assert not (root / "new.md").exists()
+	assert nb.notes["moved"].note_id is None
+	assert nb.reconciliation_report["conflicts"][0]["reason"] == "ambiguous-content"
+	moved = nb.notes["moved"]
+	moved.md_out = "Pending edits"
+	with pytest.raises(IdentityError, match="conflict at moved.md"):
+		moved.save(nb)
+	assert moved.md_out == "Pending edits"
+	moved.discard_changes()
+	created = nb.generate_note("new", "New")
+	assert created.note_id
+	assert nb.move_note("new", "somewhere/New")['note_id'] == created.note_id
 
 
 def test_failed_index_replacement_preserves_previous_index_and_lock_is_cleaned(root, monkeypatch):
@@ -253,12 +261,22 @@ def test_case_path_collision_reconciliation_is_refused(root):
 		_identities.reconcile_identity(root, "first.md", "nested/second.MD")
 
 
-def test_symlinked_index_is_never_replaced(root):
-	_identities.initialize_identities(root)
+def _symlink_catalog(root):
 	path = root / ".prettynb" / "metadata.json"
 	backup = root / ".prettynb" / "original.json"
 	path.rename(backup)
-	path.symlink_to(backup)
+	try:
+		path.symlink_to(backup)
+	except OSError as error:
+		if getattr(error, "winerror", None) != 1314:
+			raise
+		pytest.skip("Windows symlink creation requires additional privileges")
+	return backup
+
+
+def test_symlinked_index_is_never_replaced(root):
+	_identities.initialize_identities(root)
+	backup = _symlink_catalog(root)
 	original = backup.read_bytes()
 	with pytest.raises(IdentityError, match="symlinked"):
 		_identities.fork_identities(root)
@@ -270,10 +288,7 @@ def test_symlinked_index_blocks_save_before_changing_markdown(root):
 	nb = Notebook(root)
 	note = nb.notes["first"]
 	note.md_out = "Pending content"
-	path = root / ".prettynb" / "metadata.json"
-	backup = root / ".prettynb" / "original.json"
-	path.rename(backup)
-	path.symlink_to(backup)
+	_symlink_catalog(root)
 	with pytest.raises(IdentityError, match="symlinked"):
 		note.save(nb)
 	assert (root / "first.md").read_bytes() == b"Identical source\r\n"
