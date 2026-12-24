@@ -307,7 +307,7 @@ def test_failed_atomic_backlink_replace_keeps_original_and_cleans_temp(notebook,
 	before = _snapshot(Path(notebook.NOTE_PATH))
 	real_replace = _journal.os.replace
 	def fail_backlink(source, destination):
-		if str(source).split("/")[-1].startswith(".prettynb-change-") and str(destination).endswith("/Reader.md"):
+		if Path(source).name.startswith(".prettynb-change-") and Path(destination).name == "Reader.md":
 			raise OSError("cannot replace backlink")
 		return real_replace(source, destination)
 	monkeypatch.setattr(_journal.os, "replace", fail_backlink)
