@@ -31,7 +31,7 @@ def check_distributions(directory=Path("dist/prettynb")):
         assert not any(item.lower().startswith("markdown") and ";" not in item for item in requirements), "Python-Markdown must remain optional"
         assert not any(path.startswith(("pnbp/", "pretty_notebook/")) for path in files)
         assert not any(path.startswith("prettynb_web/") for path in files)
-        for module in ("metadata.py", "query.py", "remote.py", "commands/remote.py"):
+        for module in ("metadata.py", "query.py", "remote.py", "publication_session.py", "commands/remote.py"):
             assert "prettynb/" + module in files
         assert not any(set(Path(path).parts) & {".prettynb", ".pnbp"} or Path(path).name == "pnbp_settings.json" for path in files), "Private notebook state must not enter a wheel"
         assert "prettynb/markdown/parser.py" in files
