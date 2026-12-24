@@ -60,10 +60,12 @@ def test_move_dry_run_has_exact_changes_and_writes_nothing(notebook):
 
 def test_move_preserves_source_bytes_identity_metadata_and_permissions(notebook):
 	original = notebook.notes["nested/Original"].note_id
-	(Path(notebook.NOTE_PATH) / "nested" / "Original.md").chmod(0o640)
+	source = Path(notebook.NOTE_PATH) / "nested" / "Original.md"
+	source.chmod(0o640)
+	mode = stat.S_IMODE(source.stat().st_mode)
 	plan = notebook.move_note(notebook.notes["nested/Original"], "elsewhere/Renamed")
 	_assert_moved(notebook, original)
-	assert stat.S_IMODE((Path(notebook.NOTE_PATH) / "elsewhere" / "Renamed.md").stat().st_mode) == 0o640
+	assert stat.S_IMODE((Path(notebook.NOTE_PATH) / "elsewhere" / "Renamed.md").stat().st_mode) == mode
 	assert notebook.move_operations()[0]["state"] == "committed"
 	assert plan["operation_id"] == notebook.move_operations()[0]["id"]
 	assert not (Path(notebook.NOTE_PATH) / ".prettynb" / "metadata.lock").exists()
@@ -211,12 +213,20 @@ def test_cli_move_preview_apply_operations_and_rollback(notebook):
 	assert json.loads(rolled_back.output)["state"] == "rolled_back"
 
 
-def test_recovery_rejects_corrupt_backup_and_symlinked_destinations(notebook):
+def test_move_rejects_symlinked_destination(notebook):
 	outside = Path(notebook.NOTE_PATH) / "outside"
 	outside.mkdir()
-	(Path(notebook.NOTE_PATH) / "symlink").symlink_to(outside, target_is_directory=True)
+	try:
+		(Path(notebook.NOTE_PATH) / "symlink").symlink_to(outside, target_is_directory=True)
+	except OSError as error:
+		if getattr(error, "winerror", None) != 1314:
+			raise
+		pytest.skip("Windows symlink creation requires additional privileges")
 	with pytest.raises(_journal.JournalError, match="regular directories"):
 		notebook.move_note("nested/Original", "symlink/Note")
+
+
+def test_recovery_rejects_corrupt_backup(notebook):
 	plan = notebook.move_note("nested/Original", "elsewhere/Renamed")
 	operation = Path(notebook.NOTE_PATH) / ".prettynb" / "operations" / plan["operation_id"]
 	(operation / "before" / "0000").write_bytes(b"corrupted backup")
@@ -297,7 +307,7 @@ def test_failed_atomic_backlink_replace_keeps_original_and_cleans_temp(notebook,
 	before = _snapshot(Path(notebook.NOTE_PATH))
 	real_replace = _journal.os.replace
 	def fail_backlink(source, destination):
-		if str(source).split("/")[-1].startswith(".prettynb-change-") and str(destination).endswith("/Reader.md"):
+		if Path(source).name.startswith(".prettynb-change-") and Path(destination).name == "Reader.md":
 			raise OSError("cannot replace backlink")
 		return real_replace(source, destination)
 	monkeypatch.setattr(_journal.os, "replace", fail_backlink)

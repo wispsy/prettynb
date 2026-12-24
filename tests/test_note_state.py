@@ -1,3 +1,6 @@
+from pathlib import Path
+
+
 import pytest
 
 from prettynb.commands.correct import _collect_unlinked_mentions
@@ -65,6 +68,7 @@ def test_reload_requires_explicit_discard_of_pending_edits(notebook) -> None:
 
 def test_failed_reload_preserves_loaded_notes(notebook, monkeypatch) -> None:
 	original_notes = notebook.notes
+	(Path(notebook.NOTE_PATH) / "new.md").write_text("Unreadable source", encoding="utf-8")
 
 	def fail_to_open(*args, **kwargs):
 		raise OSError("simulated read failure")

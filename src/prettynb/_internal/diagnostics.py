@@ -21,7 +21,7 @@ def diagnose_notebook(selection):
         except (metadata.PackageNotFoundError, ValueError, ImportError):
             record(distribution, 'error', 'Required runtime package is unavailable.')
     try:
-        notebook = Notebook(**selection)
+        notebook = Notebook(**selection, reconcile=False)
     except (ValueError, OSError, RuntimeError, ImportError, KeyError):
         record('settings', 'error', 'Notebook settings or source could not be loaded; inspect local configuration.')
     else:

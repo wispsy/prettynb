@@ -49,11 +49,12 @@ publish_commands = app.add_interface(
 cli = app.main
 
 
-def _open_notebook(context):
+def _open_notebook(context, *, reconcile=True):
 	state = context.obj
 	if state["notebook"] is None:
 		try:
-			state["notebook"] = Notebook(**state["selection"])
+			selection = state["selection"] if reconcile else {**state["selection"], "reconcile": False}
+			state["notebook"] = Notebook(**selection)
 		except (SettingsError, ImportError, OSError) as error:
 			raise CommandError(str(error)) from error
 	return state["notebook"]
@@ -134,7 +135,7 @@ identity_commands = app.add_interface(Interface("identity", description="Inspect
 @option('--limit', type=limit_value, default=200)
 @_command_errors
 def identity_status(context: Context, *, output_json: bool = False, limit = 200):
-	nb = _open_notebook(context)
+	nb = _open_notebook(context, reconcile=False)
 	report = nb.identity_status(limit=limit)
 	if output_json:
 		_json_echo(report, nb)
@@ -143,20 +144,41 @@ def identity_status(context: Context, *, output_json: bool = False, limit = 200)
 
 
 @identity_commands.program(name="reconcile")
-@argument('old_path')
-@argument('new_path')
+@argument('old_path', required=False)
+@argument('new_path', required=False)
+@option('--manifest', help='JSON file with reviewed moves, new_paths and replace_ids.')
+@option('--expect', help='Apply only if the current plan token matches this reviewed preview.')
+@flag('--apply', help='Apply the local batch. Without this flag, batch mode previews only.')
 @flag('--dry-run')
 @_command_errors
-def reconcile_identity(context: Context, old_path, new_path, *, dry_run: bool = False):
-	nb = _open_notebook(context)
-	_json_echo(_identities.reconcile_identity(nb.NOTE_PATH, old_path, new_path, dry_run=dry_run), nb)
+def reconcile_identity(context: Context, old_path=None, new_path=None, *, manifest=None, expect=None,
+		apply: bool = False, dry_run: bool = False):
+	"""Preview or apply a checked local identity and link reconciliation batch."""
+	if apply and dry_run:
+		raise ValueError("Choose --apply or --dry-run.")
+	if (old_path is None) != (new_path is None) or (old_path is not None and manifest is not None):
+		raise ValueError("Pass both old and new paths, or supply a batch manifest.")
+	nb = _open_notebook(context, reconcile=False)
+	options = {"moves": {old_path: new_path}} if old_path is not None else {}
+	if manifest is not None:
+		options = json.loads(Path(manifest).read_text(encoding="utf-8"))
+		if not isinstance(options, dict) or set(options) - {"moves", "new_paths", "replace_ids"}:
+			raise ValueError("A reconciliation manifest may contain moves, new_paths, and replace_ids.")
+	plan = nb.plan_reconciliation(**options)
+	if expect is not None and plan.token != expect:
+		raise ValueError("Reconciliation plan token changed; review a fresh preview.")
+	report = nb.apply_reconciliation(plan) if apply or (old_path is not None and not dry_run) else plan.preview()
+	if old_path is not None:
+		selected = next(item for item in plan.actions if item.path == new_path and item.evidence == "explicit")
+		report.update({"from": old_path, "to": new_path, "note_id": selected.note_id, "content_matches": selected.content_matches})
+	_json_echo(report, nb)
 
 
 @identity_commands.program(name="fork")
 @flag('--dry-run')
 @_command_errors
 def fork_identity(context: Context, *, dry_run: bool = False):
-	nb = _open_notebook(context)
+	nb = _open_notebook(context, reconcile=False)
 	_json_echo(nb.fork_identities(dry_run=dry_run), nb)
 
 
@@ -217,7 +239,7 @@ def note_edit(context: Context, name, *, content = None, source = None):
 @_command_errors
 def note_rename(context: Context, source, new_name, *, dry_run: bool = False):
 	"""Rename within the current directory and repair matching wiki targets."""
-	nb = _open_notebook(context)
+	nb = _open_notebook(context, reconcile=not dry_run)
 	_json_echo(nb.rename_note(source, new_name, dry_run=dry_run), nb)
 
 
@@ -228,7 +250,7 @@ def note_rename(context: Context, source, new_name, *, dry_run: bool = False):
 @_command_errors
 def note_move(context: Context, source, destination, *, dry_run: bool = False):
 	"""Move to a notebook-relative path with recoverable backlink updates."""
-	nb = _open_notebook(context)
+	nb = _open_notebook(context, reconcile=not dry_run)
 	_json_echo(nb.move_note(source, destination, dry_run=dry_run), nb)
 
 
@@ -237,7 +259,7 @@ def note_move(context: Context, source, destination, *, dry_run: bool = False):
 @_command_errors
 def note_operations(context: Context, *, limit = 200):
 	"""List local move journals and their recovery state."""
-	nb = _open_notebook(context)
+	nb = _open_notebook(context, reconcile=False)
 	_json_echo({"operations": nb.move_operations(limit=limit)}, nb)
 
 
@@ -248,7 +270,7 @@ def note_operations(context: Context, *, limit = 200):
 @_command_errors
 def note_recover(context: Context, operation_id, *, action = 'resume', dry_run: bool = False):
 	"""Resume or roll back a checked local move journal."""
-	nb = _open_notebook(context)
+	nb = _open_notebook(context, reconcile=False)
 	_json_echo(nb.recover_move(operation_id, action=action, dry_run=dry_run), nb)
 
 
@@ -328,7 +350,7 @@ def _publication_progress(phase, completed, total):
 
 def _open_publication_notebook(context):
 	_publication_progress("loading", 0, 0)
-	return _open_notebook(context)
+	return _open_notebook(context, reconcile=False)
 
 
 def _publish_notebook(notebook, **kwargs):

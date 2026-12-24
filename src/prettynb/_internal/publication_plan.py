@@ -85,7 +85,8 @@ def source_snapshot(notebook):
     metadata = root / ".prettynb" / "metadata.json"
     if metadata.parent.is_symlink() or metadata.is_symlink():
         raise ValueError("Publication state must not use symlinks.")
-    if _identities.load_index(root) != notebook._identity_index:
+    if (_identities.load_index(root) != notebook._identity_index
+            or any(note.identity != notebook._identity_paths.get(note.source_path) for note in notebook.notes.values())):
         raise ValueError("Notebook identities changed during publication planning; reload and retry.")
     return tuple(sorted(sources)), digest(metadata.read_bytes()) if metadata.exists() else None
 
@@ -95,7 +96,7 @@ def refresh_sources(notebook):
     try:
         return source_snapshot(notebook)
     except (ValueError, FileNotFoundError):
-        notebook.open_md()
+        notebook.open_md(reconcile=False)
         return source_snapshot(notebook)
 
 
@@ -286,6 +287,8 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
     sources, identity_hash = refresh_sources(notebook)
     report(progress, "discovered", len(notebook.notes), len(notebook.notes))
     notes, images = notebook._publication_preflight(include_images=True, directory=directory)
+    if notebook.notebook_id is not None and any(note.note_id is None for note in notes):
+        raise ValueError("Publication includes an unindexed note; review identity reconciliation first.")
     report(progress, "validated", len(notes), len(notes))
     report(progress, "capabilities")
     capabilities = negotiate(notebook, mode)

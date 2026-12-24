@@ -21,6 +21,38 @@ def catalog(client, headers):
     return client.get('/api/publishing/catalog', headers=headers).json()['pages']
 
 
+def test_reconcile_then_move_only_the_reviewed_remote_identity(published, client, auth_headers, publishing_transport):
+    before, = catalog(client, auth_headers)
+    published.initialize_identities()
+    note_id = published.notes['note'].note_id
+    root = Path(published.NOTE_PATH)
+    (root / 'note.md').rename(root / 'moved.md')
+    publishing_transport.calls.clear()
+    published.refresh()
+    assert published.notes['moved'].note_id == note_id
+    mapping, = published.reconciliation_report['route_mappings']
+    assert (mapping['previous_route'], mapping['proposed_route']) == ('/note', '/moved')
+    assert not publishing_transport.calls
+    assert client.get('/note').status_code == 200
+
+    with pytest.raises(ValueError, match='reviewed publication identity'):
+        published.remote.plan_move('/note', '/moved', expected_identity=note_id)
+    plan = published.remote.plan_move('/note', '/moved', expected_identity=before['id'])
+    published.remote.execute(plan)
+    after, = catalog(client, auth_headers)
+    assert after['id'] == before['id'] and '/note' in after['aliases']
+    assert client.get('/moved').status_code == 200
+    assert rows(client, 'SELECT revision FROM prettynb_revisions WHERE note_id=? ORDER BY revision',
+                [before['id']])[0] == {'revision': 1}
+
+    (root / 'moved.md').unlink()
+    publishing_transport.calls.clear()
+    published.refresh()
+    assert published.identity_status()['tombstone_count'] == 1
+    assert not publishing_transport.calls
+    assert client.get('/moved').status_code == 200
+
+
 def test_deleted_route_move_and_republish_retain_identity_and_acknowledged_receipts(published, client, auth_headers):
     before, = catalog(client, auth_headers)
     plan = published.remote.plan_delete('note')
