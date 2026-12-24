@@ -119,7 +119,7 @@ class PublicDocument:
     links: tuple[str, ...] = ()
 
 
-PUBLIC_INDEX_SCHEMA = (
+PUBLIC_INDEX_TABLES = (
     """CREATE TABLE prettynb_public_generation (
         slot INTEGER PRIMARY KEY CHECK (slot=1),
         generation INTEGER NOT NULL
@@ -138,6 +138,9 @@ PUBLIC_INDEX_SCHEMA = (
         stamp TEXT NOT NULL,
         data TEXT NOT NULL
     )""",
+)
+PUBLIC_INDEX_SCHEMA = (
+    *PUBLIC_INDEX_TABLES,
     *(
         f"""CREATE TRIGGER prettynb_public_{event.split()[0].lower()}{suffix}
         AFTER {event} ON {table} WHEN {condition}

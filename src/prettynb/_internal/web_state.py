@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-MIGRATION_NAMES = {1: 'base-schema', 2: 'publication-catalog', 3: 'scoped-permissions', 4: 'notebook-ownership', 5: 'operation-logs', 6: 'released-publication-routes', 7: 'incremental-public-index'}
+MIGRATION_NAMES = {1: 'base-schema', 2: 'publication-catalog', 3: 'scoped-permissions', 4: 'notebook-ownership', 5: 'operation-logs', 6: 'released-publication-routes', 7: 'incremental-public-index', 8: 'transactional-publishing'}
 CURRENT_VERSION = max(MIGRATION_NAMES)
 BASE_COLUMNS = {
     'user': {'id', 'username', 'password_hash', 'tok_uuid'},
@@ -28,6 +28,11 @@ PUBLIC_INDEX_COLUMNS = {
     'prettynb_public_generation': {'slot', 'generation'},
     'prettynb_public_changes': {'note_id', 'generation'},
     'prettynb_public_derivatives': {'note_id', 'body_hash', 'stamp', 'data'},
+}
+SESSION_COLUMNS = {
+    'prettynb_publish_sessions': {'id', 'notebook_id', 'user_id', 'manifest_hash', 'state', 'expires', 'receipt'},
+    'prettynb_publish_items': {'session_id', 'position', 'entry', 'staged_hash', 'stamp', 'derivative', 'feature_flags', 'staged_bytes'},
+    'prettynb_published_images': {'notebook_id', 'name', 'digest', 'modified'},
 }
 
 
@@ -75,6 +80,8 @@ def inspect_web_state(root, *, allow_new=False, allow_pending=False):
                 required['prettynb_released_routes'] = {'route', 'note_id'}
             if version >= 7:
                 required.update(PUBLIC_INDEX_COLUMNS)
+            if version >= 8:
+                required.update(SESSION_COLUMNS)
             for table, columns in required.items():
                 found = {row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')}
                 if not columns <= found:
@@ -95,6 +102,17 @@ def inspect_web_state(root, *, allow_new=False, allow_pending=False):
                     if path.is_symlink() or not path.is_file() or checksum(path) != digest:
                         raise ValueError('A retained publication blob is missing or corrupt.')
                     blobs += 1
+            if version >= 8:
+                images = root / 'pages' / '.image-blobs'
+                for name, digest in connection.execute('SELECT DISTINCT name,digest FROM prettynb_published_images'):
+                    suffix = Path(name).suffix.lower()
+                    if (suffix not in {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+                        or not re.fullmatch('[0-9a-f]{64}', digest)
+                        or images.is_symlink()):
+                        raise ValueError('State contains invalid published image metadata.')
+                    path = images / (digest + suffix)
+                    if path.is_symlink() or not path.is_file() or checksum(path) != digest:
+                        raise ValueError('A published image blob is missing or corrupt.')
             counts = {table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0] for table in ('user', 'formsubmission')}
         for name in ('pages', 'images'):
             if (root / name).is_symlink() or not (root / name).is_dir():

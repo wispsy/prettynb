@@ -59,7 +59,8 @@ async def begin_audit(request):
     path = request.url.path.removeprefix(request.scope.get('root_path', ''))
     operation = None
     if request.method in {'POST', 'PUT'}:
-        if path in {'/api/publishment', '/api/publishing/publication', '/api/publishing/move'}:
+        if (path in {'/api/publishment', '/api/publishing/publication', '/api/publishing/move'}
+            or path.startswith('/api/publishing/sessions/') and path.endswith('/commit')):
             operation = 'publish'
         elif path in {'/api/image', '/api/publishing/image'}:
             operation = 'image'

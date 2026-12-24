@@ -413,6 +413,68 @@ def commit_stage(context: Context, *, local: bool = False, output_json: bool = F
 		_publish_notebook(nb, stage_only=True, mode=mode, prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, directory=directory)
 
 
+@publish_commands.program(name="begin")
+@option("--session", help="Use this session UUID to retry an interrupted begin.")
+@flag("--prune", help="Include reviewed prunes in the session manifest.")
+@flag("--refresh-images", help="Include checked updates for referenced images.")
+@flag("--accept-remote", help="Use reviewed current remote versions after a conflict.")
+@option("--directory", help="Limit the manifest to this notebook-relative directory.")
+@_command_errors
+def begin_publication(context: Context, *, session=None, prune: bool = False,
+                      refresh_images: bool = False, accept_remote: bool = False, directory=None):
+	"""Begin a checked publishing session with the reviewed notebook state."""
+	nb = _open_publication_notebook(context)
+	handle = nb.publication_session(session)
+	options = dict(prune=prune, refresh_images=refresh_images, accept_remote=accept_remote, directory=directory)
+	try:
+		plan = nb.prepare_publication(progress=_publication_progress, **options)
+		print(f"Publishing session {handle.id}", file=sys.stderr, flush=True)
+		_json_echo(handle.begin(plan, plan_options=options), nb)
+	except http.RequestException as error:
+		raise CommandError(f"Could not begin publishing session {handle.id}. {error}") from error
+
+
+def _publication_session_operation(context, session, operation):
+	nb = _open_publication_notebook(context)
+	handle = nb.publication_session(session)
+	try:
+		_json_echo(getattr(handle, operation)(), nb)
+	except http.RequestException as error:
+		raise CommandError(f"Publishing session {session} failed. {error}") from error
+
+
+@publish_commands.program(name="stage")
+@argument("session")
+@_command_errors
+def stage_publication(context: Context, session):
+	"""Upload missing reviewed content without changing the public catalog."""
+	_publication_session_operation(context, session, "stage")
+
+
+@publish_commands.program(name="status")
+@argument("session")
+@_command_errors
+def publication_status(context: Context, session):
+	"""Inspect a publishing session and its durable progress."""
+	_publication_session_operation(context, session, "status")
+
+
+@publish_commands.program(name="commit")
+@argument("session")
+@_command_errors
+def finish_publication(context: Context, session):
+	"""Explicitly commit all staged publications in this session."""
+	_publication_session_operation(context, session, "commit")
+
+
+@publish_commands.program(name="abort")
+@argument("session")
+@_command_errors
+def abort_publication(context: Context, session):
+	"""Discard an open publishing session."""
+	_publication_session_operation(context, session, "abort")
+
+
 @publish_commands.program(name='settings')
 @flag('--local', default=False, help='post to localhost instead of the configured API_BASE')
 @_command_errors

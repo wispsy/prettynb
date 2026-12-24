@@ -118,6 +118,9 @@ class PageAction:
     aliases: tuple[str, ...] = ()
     detail: str | None = None
     content: str | None = field(default=None, repr=False)
+    remote_id: str | None = None
+    remote_revision: int | None = None
+    remote_hash: str | None = None
 
     def preview(self):
         return {key: getattr(self, key) for key in (
@@ -135,6 +138,7 @@ class ImageAction:
     content_type: str
     content: bytes = field(repr=False)
     detail: str | None = None
+    remote_hash: str | None = None
 
     def preview(self):
         return {key: getattr(self, key) for key in ("name", "action", "source_hash", "expected_etag", "detail")}
@@ -334,14 +338,19 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
         action = "conflict" if reason else "create" if current is None else "unchanged" if unchanged else "update"
         aliases = tuple(sorted(set(entry["aliases"]) | set(current.get("aliases", [])))) if current else tuple(entry["aliases"])
         pages.append(PageAction(name, action, current.get("etag") if current else None, note.source_path,
-                                source_hashes[note.source_path], rendered_hash, fingerprint, entry["title"], aliases, reason, content))
+                                source_hashes[note.source_path], rendered_hash, fingerprint, entry["title"], aliases, reason, content,
+                                remote_id=current.get("id") if current else None,
+                                remote_revision=current.get("revision") if current else None,
+                                remote_hash=current.get("rendered_hash") if current else None))
         report(progress, "rendering", position, len(notes))
     receipts = checkpoints["targets"].get(api_target(notebook), {}).get("pages", {})
     for name in sorted(set(remote) - local_names):
         etag = remote[name].get("etag")
         remove = prune and name not in claimed and discovery.may_prune(notebook, directory, receipts, name)
         action = "conflict" if remove and etag is None else "delete" if remove else "preserve"
-        pages.append(PageAction(name, action, etag, detail="Legacy publication needs catalog import." if action == "conflict" else None))
+        pages.append(PageAction(name, action, etag, detail="Legacy publication needs catalog import." if action == "conflict" else None,
+                                remote_id=remote[name].get("id"), remote_revision=remote[name].get("revision"),
+                                remote_hash=remote[name].get("rendered_hash")))
     image_actions = []
     report(progress, "images", 0, len(images))
     for name, (path, content_type) in sorted(images.items()):
@@ -349,7 +358,8 @@ def prepare(notebook, *, mode="auto", prune=False, refresh_images=False, accept_
         image_hash = digest(data)
         current = remote_images.get(name)
         action = "create" if current is None else "unchanged" if current["source_hash"] == image_hash and not refresh_images else "update"
-        image_actions.append(ImageAction(name, action, image_hash, current["etag"] if current else None, path, content_type, data))
+        image_actions.append(ImageAction(name, action, image_hash, current["etag"] if current else None, path, content_type, data,
+                                         remote_hash=current["source_hash"] if current else None))
         report(progress, "images", len(image_actions), len(images))
     if source_snapshot(notebook) != (sources, identity_hash):
         raise ValueError("Notebook changed during publication planning; reload and retry.")

@@ -1,5 +1,8 @@
 # Checked publishing
 
+For a single atomic catalog change across pages, images and prunes, use
+[transactional publishing sessions](publishing-sessions.md).
+
 The optional web server supports the authenticated `revision-1` protocol alongside
 the legacy 0.9 publishing endpoints. It retains the supported one-host, local-SQLite
 deployment profile and selects one explicitly granted notebook per API request.

@@ -86,7 +86,20 @@ def register(app, services):
 
     @app.route('/static/imgs/{path:path}', methods=('GET', 'HEAD'), public=True, name='published-images')
     async def image(request):
-        return ImageResponse(services.state.images_path, request.path_params['path'])
+        from .api.publishing_sessions import image_object
+
+        path = request.path_params['path']
+        parts = path.split('/')
+        if len(parts) == 1 or len(parts) == 3 and parts[0] == 'n':
+            slot, name = ('default', path) if len(parts) == 1 else parts[1:]
+            store = services.state.publications
+            rows = await store.database.fetch_all(
+                """SELECT i.digest FROM prettynb_published_images i JOIN prettynb_notebooks n
+                ON i.notebook_id=n.id WHERE n.slot=? AND i.name=?""", [slot, name])
+            if rows:
+                target = image_object(store, name, rows[0]['digest'])
+                return ImageResponse(target.parent, target.name)
+        return ImageResponse(services.state.images_path, path)
 
     @app.route('/static/', methods=('GET', 'HEAD'), public=True)
     async def empty(request):

@@ -52,6 +52,7 @@ RELEASED_ROUTES_SCHEMA = (
         PRIMARY KEY (route, note_id)
     )""",
 )
+_SELECT_CURRENT = object()
 
 
 class RouteConflict(ValueError):
@@ -127,32 +128,39 @@ def _sync_directory(path):
         os.close(descriptor)
 
 
-def blob_path(directory, digest):
+def blob_path(directory, digest, *, suffix=".html"):
     if not isinstance(digest, str) or not DIGEST_PATTERN.fullmatch(digest):
         raise RuntimeError("Invalid publication blob hash; preserve state and restore a verified backup.")
     if directory.is_symlink() or directory.parent.is_symlink():
         raise RuntimeError("Publication storage must not use symlink directories.")
-    return directory / f"{digest}.html"
+    return directory / f"{digest}{suffix}"
 
 
 def _read_blob(directory, digest):
-    path = blob_path(directory, digest)
+    return _read_blob_bytes(directory, digest).decode("utf-8")
+
+
+def _read_blob_bytes(directory, digest, suffix=".html"):
+    path = blob_path(directory, digest, suffix=suffix)
     if path.is_symlink():
         raise RuntimeError("Publication blobs must be regular files.")
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != digest:
         raise RuntimeError("Publication blob checksum mismatch; restore a verified backup.")
-    return data.decode("utf-8")
+    return data
 
 
 def _write_blob(directory, body):
-    data = body.encode("utf-8")
+    return _write_blob_bytes(directory, body.encode("utf-8"))
+
+
+def _write_blob_bytes(directory, data, suffix=".html"):
     digest = hashlib.sha256(data).hexdigest()
-    target = blob_path(directory, digest)
+    target = blob_path(directory, digest, suffix=suffix)
     directory.mkdir(parents=True, mode=0o700, exist_ok=True)
     _sync_directory(directory.parent)
     if target.exists() or target.is_symlink():
-        _read_blob(directory, digest)
+        _read_blob_bytes(directory, digest, suffix)
         return digest
     descriptor, name = tempfile.mkstemp(prefix=".body-", suffix=".tmp", dir=directory)
     try:
@@ -163,7 +171,7 @@ def _write_blob(directory, body):
         try:
             os.link(name, target)
         except FileExistsError:
-            _read_blob(directory, digest)
+            _read_blob_bytes(directory, digest, suffix)
         _sync_directory(directory)
     finally:
         Path(name).unlink(missing_ok=True)
@@ -413,7 +421,7 @@ class PublicationStore:
                 await save_derivative(transaction, note_id, digest, stamp, derivative)
             return await self._note(name, connection=transaction)
 
-    async def resolve(self, name):
+    async def resolve(self, name, *, include_deleted=False):
         validate_route("/" + name, allow_namespace=True)
         rows = await self.database.fetch_all(
             "SELECT * FROM prettynb_notes WHERE canonical_route=? OR EXISTS (SELECT 1 FROM json_each(aliases) WHERE value=?)",
@@ -421,15 +429,15 @@ class PublicationStore:
         )
         if len(rows) > 1:
             raise RuntimeError("Ambiguous catalog route; preserve state and repair the catalog.")
-        return rows[0] if rows and rows[0]["visibility"] == "public" else None
+        return rows[0] if rows and (include_deleted or rows[0]["visibility"] == "public") else None
 
     async def read(self, name):
         page = await self.read_page(name)
         return page["body"] if page else None
 
-    async def read_page(self, name):
+    async def read_page(self, name, *, selected=_SELECT_CURRENT):
         """Read body and feature metadata from the same immutable revision."""
-        note = await self._note(name)
+        note = await self._note(name) if selected is _SELECT_CURRENT else selected
         if note is None:
             legacy = await self._unclaimed_legacy(name)
             return {"body": legacy[0], "feature_flags": [], "legacy": True} if legacy else None
@@ -509,7 +517,10 @@ class PublicationStore:
         if type(limit) is not int or not 1 <= limit <= 200:
             raise ValueError("Orphan collection limit must be 1-200.")
         async with self.lock:
-            rows = await self.database.fetch_all("SELECT DISTINCT body_hash FROM prettynb_revisions")
+            rows = await self.database.fetch_all(
+                """SELECT body_hash FROM prettynb_revisions
+                UNION SELECT staged_hash FROM prettynb_publish_items
+                WHERE staged_hash IS NOT NULL AND json_extract(entry, '$.kind')='page'""")
             referenced = {row["body_hash"] for row in rows}
             for digest in referenced:
                 blob_path(self.blobs, digest)

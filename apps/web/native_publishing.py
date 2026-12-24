@@ -4,9 +4,10 @@ from typing import Annotated
 
 from expose_api import HTTPRequest, JSONResponse
 from expose_api import HTTPException
-from enforce_type import Length, compile_type
+from enforce_type import Length, Limits, compile_type
 
-from prettynb_web.api import operation_logs, permissions, publish_api, publishing_api
+from prettynb_web.api import operation_logs, permissions, publish_api, publishing_api, publishing_sessions
+from prettynb_web.api.notebooks import image_directory
 from prettynb_web.native_requests import (ApplicationRequest, Authentication, BODY_LIMIT, JSONBody,
     UploadBody, authentication, file_input, json_body, model_input, response_for, upload_body)
 
@@ -49,6 +50,8 @@ def register(app, services, overrides):
     claims = compile_type(Annotated[list[publish_api.RouteClaim], Length(max=200)])
     checked = compile_type(publishing_api.CheckedPublication)
     move_input = compile_type(publishing_api.MovePublication)
+    manifest = compile_type(publishing_sessions.Manifest, limits=Limits(max_items=publishing_sessions.MAX_ITEMS))
+    page_upload = compile_type(publishing_sessions.PageUpload)
     async def load_authentication(request):
         return await authentication(request, overrides)
     app.provide(Authentication, load_authentication)
@@ -131,3 +134,46 @@ def register(app, services, overrides):
     @app.route('/api/publishing/image', methods=('PUT',), authorize=access(UploadBody))
     async def image(request):
         return response_for(await publishing_api.image(context(request), await file_input(request)))
+
+    async def owner(request):
+        return (await request.resolve(Authentication)).user.id
+
+    def session_id(request):
+        return request.path_params['session']
+
+    def position(request):
+        selected = request.path_params['position']
+        if not selected.isascii() or not selected.isdecimal() or len(selected) > 4:
+            raise HTTPException(404, 'No such manifest entry.')
+        return int(selected)
+
+    @app.route('/api/publishing/sessions', methods=('POST',), authorize=access(JSONBody))
+    async def begin(request):
+        data = await model_input(request, manifest)
+        return response_for(await publishing_sessions.begin(context(request), await owner(request), data))
+
+    @app.route('/api/publishing/sessions/{session}', authorize=access())
+    async def status(request):
+        return response_for(await publishing_sessions.status(context(request), await owner(request), session_id(request)))
+
+    @app.route('/api/publishing/sessions/{session}', methods=('DELETE',), authorize=access())
+    async def abort(request):
+        return response_for(await publishing_sessions.abort(context(request), await owner(request), session_id(request)))
+
+    @app.route('/api/publishing/sessions/{session}/commit', methods=('POST',), authorize=access())
+    async def commit(request):
+        return response_for(await publishing_sessions.commit(context(request), await owner(request), session_id(request)))
+
+    @app.route('/api/publishing/sessions/{session}/pages/{position}', methods=('PUT',), authorize=access(JSONBody))
+    async def stage_page(request):
+        data = await model_input(request, page_upload)
+        return response_for(await publishing_sessions.stage(
+            context(request), await owner(request), session_id(request), position(request), 'page', data.content))
+
+    @app.route('/api/publishing/sessions/{session}/images/{position}', methods=('PUT',), authorize=access(UploadBody))
+    async def stage_image(request):
+        file = await file_input(request)
+        _, content = await publish_api.read_image_upload(file, directory=await image_directory(context(request)))
+        return response_for(await publishing_sessions.stage(
+            context(request), await owner(request), session_id(request), position(request), 'image', content,
+            filename=file.filename))

@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from prettynb._internal import http
-from prettynb_web.api import publishing_api
+from prettynb_web.api import publish_api
 from prettynb import Notebook
 from prettynb._internal import publication_plan as plans
 
@@ -119,8 +119,42 @@ def test_actual_lost_response_recovery_and_image_storage_failure_stop_before_pru
     (Path(notebook.IMG_PATH) / "photo.png").write_bytes(b"\x89PNG\r\n\x1a\nNew image")
     async def fail_write(*args):
         raise OSError("image storage unavailable")
-    monkeypatch.setattr(publishing_api, "atomic_write_bytes", fail_write)
+    monkeypatch.setattr(publish_api, "atomic_write_bytes", fail_write)
     with pytest.raises(http.HTTPError, match="500"):
         notebook.post_commits_to_web_api(prune=True)
     assert client.get("/unlisted").status_code == 200
+
+
+def test_session_client_resumes_staging_and_records_commit_once(notebook, publishing_transport, client, auth_headers):
+    plan = notebook.prepare_publication()
+    session = notebook.publication_session()
+    assert session.begin(plan)["pending"] == [0, 1]
+    assert client.get("/note").status_code == 404
+    assert client.get("/static/imgs/photo.png").status_code == 404
+
+    direct = publishing_transport.call
+    interrupted = []
+
+    def fail_image(method, url, **kwargs):
+        if method == "PUT" and "/images/" in url and not interrupted:
+            interrupted.append(True)
+            raise http.ConnectionError("transfer interrupted")
+        return direct(method, url, **kwargs)
+
+    publishing_transport.call = fail_image
+    with pytest.raises(http.ConnectionError):
+        session.stage(plan)
+    resumed = notebook.publication_session(session.id)
+    assert resumed.status()["pending"] == [1]
+    assert resumed.stage()["pending"] == []
+    assert client.get("/note").status_code == 404
+    assert client.get("/static/imgs/photo.png").status_code == 404
+
+    committed = resumed.commit()
+    assert committed["state"] == "committed"
+    assert resumed.commit() == committed
+    assert client.get("/note").status_code == 200
+    assert client.get("/static/imgs/photo.png").content.endswith(b"First")
+    assert inventory(client, auth_headers)["pages"][0]["revision"] == 1
+    assert notebook.publication_plan()["pages"][0]["action"] == "unchanged"
     assert not any(method == "DELETE" for method, _ in publishing_transport.calls)

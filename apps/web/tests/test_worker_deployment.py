@@ -41,7 +41,7 @@ async def api(scope, receive, send):
                    'PRETTYNB_DATABASE_URL': f'sqlite://{state / "db.sqlite3"}',
                    'PRETTYNB_ALLOWED_HOSTS': '127.0.0.1', 'PRETTYNB_ASSET_MODE': 'local',
                    'PRETTYNB_URL_PREFIX': '', 'PRETTYNB_BOOTSTRAP_TOKEN': 'worker-test-bootstrap-token-32-bytes',
-                   'PYTHONPATH': os.pathsep.join((str(tmp_path), str(WEB_ROOT)))}
+                   'PYTHONPATH': os.pathsep.join(filter(None, (str(tmp_path), str(WEB_ROOT), os.environ.get('PYTHONPATH'))))}
     with (tmp_path / 'server.log').open('w') as log:
         run = ('import asyncio, sys; from prettynb_web.launch import run_server; '
                'raise SystemExit(asyncio.run(run_server(int(sys.argv[1]), 4, application="worker_fixture:api")))')
@@ -53,11 +53,12 @@ async def api(scope, receive, send):
             while time.monotonic() < deadline:
                 if process.poll() is not None: break
                 try:
-                    if http.get(base + '/healthz', timeout=1).status_code == 200:
-                        yield base
-                        return
+                    ready = http.get(base + '/healthz', timeout=1).status_code == 200
                 except http.RequestException:
-                    pass
+                    ready = False
+                if ready:
+                    yield base
+                    return
                 time.sleep(0.05)
             pytest.fail('Four-worker startup failed: ' + (tmp_path / 'server.log').read_text()[-6000:])
         finally:

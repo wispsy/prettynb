@@ -1199,6 +1199,408 @@
           }
         ]
       }
+    },
+    "/api/publishing/sessions": {
+      "post": {
+        "summary": "Begin or reopen a reviewed publishing session",
+        "operationId": "begin_publishing_session",
+        "parameters": [
+          {
+            "name": "X-PRETTYNB-Notebook",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "default": "default"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingSessionStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Publishing permission required"
+          },
+          "409": {
+            "description": "Session, notebook, or route claim conflict"
+          },
+          "412": {
+            "description": "Reviewed state changed"
+          },
+          "422": {
+            "description": "Invalid manifest"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishingSessionManifest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/publishing/sessions/{session}": {
+      "get": {
+        "summary": "Read publishing session state and pending positions",
+        "operationId": "get_publishing_session",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-PRETTYNB-Notebook",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "default": "default"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingSessionStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Publishing permission required"
+          },
+          "404": {
+            "description": "Session or entry not found, or session expired"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Abort an uncommitted publishing session",
+        "operationId": "abort_publishing_session",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-PRETTYNB-Notebook",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "default": "default"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingSessionStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Publishing permission required"
+          },
+          "404": {
+            "description": "Session or entry not found, or session expired"
+          },
+          "409": {
+            "description": "Session already committed"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/publishing/sessions/{session}/commit": {
+      "post": {
+        "summary": "Commit the entire reviewed manifest",
+        "operationId": "commit_publishing_session",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-PRETTYNB-Notebook",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "default": "default"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingSessionStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Publishing permission required"
+          },
+          "404": {
+            "description": "Session or entry not found, or session expired"
+          },
+          "409": {
+            "description": "Incomplete manifest or route conflict"
+          },
+          "412": {
+            "description": "Reviewed state changed"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/publishing/sessions/{session}/pages/{position}": {
+      "put": {
+        "summary": "Stage a reviewed HTML body",
+        "operationId": "stage_publishing_page",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "position",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4999
+            }
+          },
+          {
+            "name": "X-PRETTYNB-Notebook",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "default": "default"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingStageReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Publishing permission required"
+          },
+          "404": {
+            "description": "Session or entry not found, or session expired"
+          },
+          "400": {
+            "description": "Manifest digest mismatch"
+          },
+          "409": {
+            "description": "Session or entry conflict"
+          },
+          "413": {
+            "description": "Upload or staged content exceeds the allowed size"
+          },
+          "422": {
+            "description": "Invalid upload"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "content"
+                ],
+                "properties": {
+                  "content": {
+                    "type": "string",
+                    "maxLength": 2000000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/publishing/sessions/{session}/images/{position}": {
+      "put": {
+        "summary": "Stage a reviewed image",
+        "operationId": "stage_publishing_image",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "position",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4999
+            }
+          },
+          {
+            "name": "X-PRETTYNB-Notebook",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "default": "default"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingStageReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Publishing permission required"
+          },
+          "404": {
+            "description": "Session or entry not found, or session expired"
+          },
+          "400": {
+            "description": "Manifest digest mismatch"
+          },
+          "409": {
+            "description": "Session or entry conflict"
+          },
+          "413": {
+            "description": "Upload or staged content exceeds the allowed size"
+          },
+          "422": {
+            "description": "Invalid upload"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1829,6 +2231,286 @@
         ],
         "title": "MovePublication",
         "type": "object"
+      },
+      "PublishingSessionManifest": {
+        "type": "object",
+        "required": [
+          "id",
+          "notebook_id",
+          "entries"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notebook_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entries": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/components/schemas/PublishingSessionEntry"
+            }
+          }
+        }
+      },
+      "PublishingSessionEntry": {
+        "type": "object",
+        "required": [
+          "kind",
+          "action",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "page",
+              "image"
+            ]
+          },
+          "action": {
+            "enum": [
+              "put",
+              "check",
+              "delete"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 499
+          },
+          "etag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_hash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_hash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "renderer_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aliases": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string"
+            }
+          },
+          "previous_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restore": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "PublishingStageReceipt": {
+        "type": "object",
+        "required": [
+          "position",
+          "digest"
+        ],
+        "properties": {
+          "position": {
+            "type": "integer"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "PublishingSessionStatus": {
+        "type": "object",
+        "required": [
+          "id",
+          "notebook_id",
+          "state",
+          "manifest_hash",
+          "expires"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notebook_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "committed",
+              "aborted"
+            ]
+          },
+          "manifest_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "expires": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "receipt": {
+            "type": "object",
+            "required": [
+              "generation",
+              "entries"
+            ],
+            "properties": {
+              "generation": {
+                "type": "integer"
+              },
+              "entries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "position",
+                    "kind",
+                    "name",
+                    "digest"
+                  ],
+                  "properties": {
+                    "position": {
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "enum": [
+                        "page",
+                        "image"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "etag": {
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {

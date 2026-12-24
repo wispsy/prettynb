@@ -1,7 +1,9 @@
 
 from expose_api import HTTPException, UploadFile
 from prettynb_web.native_requests import ApplicationRequest as Request
+import asyncio
 import datetime
+import hashlib
 from pathlib import Path
 
 from dataclasses import asdict, dataclass, field
@@ -13,7 +15,7 @@ from prettynb_web.web_config import IMAGES_PATH, PAGES_PATH
 from .atomic_io import atomic_write_bytes
 from .notebooks import publication_store, image_directory
 from prettynb._internal.routes import validate_route
-from .catalog import RouteConflict
+from .catalog import RouteConflict, _write_blob_bytes
 from .catalog import publication_body as publication_body
 from .catalog import LEGACY_PAGE_PREFIX as LEGACY_PAGE_PREFIX, LEGACY_PAGE_SUFFIX as LEGACY_PAGE_SUFFIX
 
@@ -125,9 +127,35 @@ def image_path(filename: str | None, directory=None) -> Path:
 async def image_post(request: Request, file: UploadFile):
     """Validate and atomically store a bounded image upload."""
     target, content = await read_image_upload(file, directory=await image_directory(request))
-    async with request.app.state.publications.lock:
-        await atomic_write_bytes(target, content)
+    await store_image(request, target, content)
     return {"filename": file.filename}
+
+
+async def store_image(request, target, content, *, expected=None):
+    from .publishing_api import image_digest, image_etag
+    from .publishing_sessions import image_object
+
+    store = await publication_store(request)
+    digest = hashlib.sha256(content).hexdigest()
+    async with store.lock:
+        rows = await store.database.fetch_all(
+            "SELECT digest FROM prettynb_published_images WHERE notebook_id=? AND name=?",
+            [store.notebook_id, target.name])
+        if expected is not None:
+            current = rows[0]["digest"] if rows else (
+                await asyncio.to_thread(image_digest, target) if target.exists() else None)
+            etag = image_etag(current) if current is not None else None
+            if (expected == "*" and etag is not None) or (expected != "*" and expected != etag):
+                raise HTTPException(412, "Image changed; refresh the inventory before retrying.")
+        if rows:
+            path = image_object(store, target.name, digest)
+            await asyncio.to_thread(_write_blob_bytes, path.parent, content, path.suffix)
+            await store.database.execute(
+                "UPDATE prettynb_published_images SET digest=?, modified=? WHERE notebook_id=? AND name=?",
+                [digest, datetime.datetime.now(datetime.UTC).isoformat(), store.notebook_id, target.name])
+        else:
+            await atomic_write_bytes(target, content)
+    return digest
 
 
 async def read_image_upload(file, *, directory=None):
@@ -163,7 +191,13 @@ async def images_get(request: Request) -> list:
             )
             img_data.append({"img_name": i.name, "mod_date": mod_date})
 
-    return img_data
+    from .publishing_sessions import image_records
+
+    store = await publication_store(request)
+    indexed = {row["img_name"]: row for row in img_data}
+    for row in await image_records(store.database, store.notebook_id):
+        indexed[row["name"]] = {"img_name": row["name"], "mod_date": datetime.datetime.fromisoformat(row["modified"])}
+    return [indexed[name] for name in sorted(indexed)]
 
 
 async def publishment_delete(pub_name: str, request: Request):

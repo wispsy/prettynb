@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from prettynb._internal import publication_plan as plans, routes as _routes, discovery
 
 MAX_STATE_BYTES = 8 * 1024 * 1024
+_ANY_CHECKPOINT = object()
 
 
 def _validate(data):
@@ -74,6 +75,11 @@ def binding(data, plan):
 
 def record(plan, kind, action, etag=None):
     """Merge one successful receipt under a short exclusive local write lock."""
+    record_many(plan, [(kind, action, etag)])
+
+
+def record_many(plan, receipts, *, checkpoint=_ANY_CHECKPOINT):
+    """Install a complete set of session receipts with one atomic replacement."""
     state = Path(plan.root) / ".prettynb"
     if state.is_symlink():
         raise ValueError("Sync receipts must not use symlinks.")
@@ -86,22 +92,28 @@ def record(plan, kind, action, etag=None):
     temporary = None
     try:
         os.close(descriptor)
-        data, _ = read(plan.root)
+        data, actual_checkpoint = read(plan.root)
+        original = json.dumps(data, sort_keys=True)
         saved = binding(data, plan) or {"notebook_id": plan.notebook_id,
             "server_notebook_id": plan.server_notebook_id, "pages": {}, "images": {}}
         saved["notebook_id"] = plan.notebook_id
-        if kind == "delete":
-            saved["pages"].pop(action.name, None)
-        elif kind == "pages":
-            saved["pages"][action.name] = {"etag": etag, "source_hash": action.source_hash,
-                "rendered_hash": action.rendered_hash, "renderer_fingerprint": action.renderer_fingerprint,
-                "source_path": action.source_path}
-        elif kind == "images":
-            saved["images"][action.name] = {"etag": etag, "source_hash": action.source_hash}
-        else:
-            raise ValueError("Unknown sync receipt kind.")
+        for kind, action, etag in receipts:
+            if kind == "delete":
+                saved["pages"].pop(action.name, None)
+            elif kind == "pages":
+                saved["pages"][action.name] = {"etag": etag, "source_hash": action.source_hash,
+                    "rendered_hash": action.rendered_hash, "renderer_fingerprint": action.renderer_fingerprint,
+                    "source_path": action.source_path}
+            elif kind == "images":
+                saved["images"][action.name] = {"etag": etag, "source_hash": action.source_hash}
+            else:
+                raise ValueError("Unknown sync receipt kind.")
         data["targets"][plan.target] = saved
         _validate(data)
+        if checkpoint is not _ANY_CHECKPOINT and actual_checkpoint != checkpoint:
+            if json.dumps(data, sort_keys=True) == original:
+                return
+            raise ValueError("Remote commit succeeded, but local sync receipts changed. Review the committed receipt before replacing local state.")
         raw = (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
         if len(raw) > MAX_STATE_BYTES:
             raise ValueError("Sync receipts exceed the supported size limit.")
