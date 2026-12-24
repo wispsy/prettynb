@@ -4,7 +4,7 @@ build-backend = "evok_build.backend"
 
 [project]
 name = "prettynb"
-version = "0.18.1"
+version = "0.19.0"
 description = "Python tools for parsing and querying wiki-linked, tagged Markdown notebooks."
 readme = "README.md"
 requires-python = ">=3.14"
@@ -34,7 +34,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-web = ["prettynb-web>=0.4.0,<0.5"]
+web = ["prettynb-web>=0.5.0,<0.6"]
 legacy-markdown = ["markdown>=3.3.4"]
 
 [project.urls]
