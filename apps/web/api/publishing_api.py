@@ -13,7 +13,6 @@ from typing import Annotated
 from enforce_type import Length
 
 from . import catalog, publish_api
-from .atomic_io import atomic_write_bytes
 from .notebooks import publication_store, image_directory
 
 
@@ -70,20 +69,24 @@ async def capabilities():
     return {"protocol": "revision-1", "content_hashes": True, "checked_publications": True,
             "checked_images": True, "checked_moves": True, "checked_route_release": True,
             "catalog_states": True, "route_segments": "ascii-underscore-1", "legacy_mode": "0.9",
-            "single_notebook": True, "independent_notebooks": True}
+            "single_notebook": True, "independent_notebooks": True,
+            "publishing_sessions": "session-1"}
 
 
 async def inventory(request: Request):
+    from .publishing_sessions import image_records
+
     store = await publication_store(request)
     async with store.lock:
         pages = await store.inventory(detailed=True)
-        images = []
+        images = {row["name"]: row["digest"] for row in await image_records(store.database, store.notebook_id)}
         directory = await image_directory(request)
         for path in sorted(directory.iterdir()) if directory.exists() else ():
-            if path.is_file() and path.suffix.lower() in publish_api.ALLOWED_IMAGE_EXTENSIONS:
-                digest = await asyncio.to_thread(image_digest, path)
-                images.append({"name": path.name, "source_hash": digest, "etag": image_etag(digest)})
-    return {"notebook_id": store.notebook_id, "pages": pages, "images": images}
+            if path.name not in images and path.is_file() and path.suffix.lower() in publish_api.ALLOWED_IMAGE_EXTENSIONS:
+                images[path.name] = await asyncio.to_thread(image_digest, path)
+    return {"notebook_id": store.notebook_id, "pages": pages,
+            "images": [{"name": name, "source_hash": digest, "etag": image_etag(digest)}
+                       for name, digest in sorted(images.items())]}
 
 
 async def catalog_inventory(request: Request):
@@ -158,12 +161,7 @@ async def delete(request: Request, name: str, *, release_route=False):
 async def image(request: Request, file: UploadFile):
     expected = precondition(request)
     target, content = await publish_api.read_image_upload(file, directory=await image_directory(request))
-    digest = hashlib.sha256(content).hexdigest()
-    async with request.app.state.publications.lock:
-        current = image_etag(await asyncio.to_thread(image_digest, target)) if target.exists() else None
-        if (expected == "*" and current is not None) or (expected != "*" and expected != current):
-            raise HTTPException(412, "Image changed; refresh the inventory before retrying.")
-        await atomic_write_bytes(target, content)
+    digest = await publish_api.store_image(request, target, content, expected=expected)
     etag = image_etag(digest)
     return JSONResponse({"name": file.filename, "source_hash": digest, "etag": etag},
                         status=201 if expected == "*" else 200, headers={"ETag": etag})

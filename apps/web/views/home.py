@@ -170,13 +170,27 @@ async def content(request: Request, content: str, related: bool = True):
         if b"%" in request.scope.get("raw_path", b"").split(b"?", 1)[0]:
             raise HTTPException(404, "Invalid encoded path")
         publication_path(content)
-        resolved = await request.app.state.publications.resolve(content)
-        if resolved and resolved["canonical_route"] != "/" + content:
-            return RedirectResponse(template_content["root_path"] + resolved["canonical_route"], status=308)
-        page = await request.app.state.publications.read_page(content)
+        store = request.app.state.publications
+        index = request.app.state.public_index
+        for _ in range(3):
+            generation = await index._generation()
+            resolved = await store.resolve(content, include_deleted=True)
+            if resolved:
+                if resolved["visibility"] != "public":
+                    raise FileNotFoundError
+                if resolved["canonical_route"] != "/" + content:
+                    return RedirectResponse(template_content["root_path"] + resolved["canonical_route"], status=308)
+            navigation = await snapshot_navigation(request)
+            if await index._generation() == generation:
+                break
+        else:
+            raise HTTPException(503, "The publication changed during this request. Retry the page.")
+        page = await store.read_page(content, selected=resolved)
         if page is None:
             raise FileNotFoundError
-    except (HTTPException, FileNotFoundError, IsADirectoryError):
+    except (HTTPException, FileNotFoundError, IsADirectoryError) as error:
+        if isinstance(error, HTTPException) and error.status >= 500:
+            raise
         template_content["unavailable_content"] = content
         template_content["page_title"] = "Page not found"
         return templates.TemplateResponse(
@@ -188,7 +202,6 @@ async def content(request: Request, content: str, related: bool = True):
 
     template_content["page_title"] = resolved["title"] if resolved else content
     template_content["page_content"] = replace_legacy_icons(page["body"])
-    navigation = await snapshot_navigation(request)
     template_content["navigation"] = navigation.page("/" + content, related=related)
     template_content["diagram_mode"] = "detect" if page["legacy"] else "required" if "mermaid" in page["feature_flags"] else None
     template_content["code_mode"] = "detect" if page["legacy"] else "required" if "code" in page["feature_flags"] else None

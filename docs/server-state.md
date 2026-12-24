@@ -12,6 +12,8 @@ Version 2 creates the publication catalog and its revision/head constraints.
 Version 3 adds explicit roles, notebook grants and hashed script credentials,
 while preserving account-token revocation state. The original owner remains
 a site owner; existing other accounts receive editor grants on `default` only.
+Schema 7 records committed public catalog generations and incremental index
+derivatives. Schema 8 adds publishing sessions and committed image pointers.
 
 Existing 0.9 tables are retained. Account IDs, password hashes, token revocation
 state, inbox payloads/timestamps, and SQLite sequence counters are preserved.
@@ -94,6 +96,13 @@ the publication write lock, checks payload hashes, and considers every revision,
 including historical and deleted notes. It leaves unmanaged files and partial
 temporary files alone. A truncated report can be repeated for subsequent batches.
 No automatic history deletion or blob collection runs at startup.
+
+`prettynb-web clean-publishing --database /path/to/db.sqlite3 --pages /path/to/pages`
+previews one bounded cleanup pass on a stopped site. Add `--apply` to expire up
+to eight abandoned sessions and collect up to 200 unreferenced objects of each
+kind. Open sessions retain their staged objects. Preserve the complete pages
+tree in backups, including `pages/.image-blobs` for transactionally published
+images.
 
 Use a complete backup before deliberate maintenance. A failed upload's orphan
 body can be removed only after the catalog proves it is unreferenced; existing

@@ -711,6 +711,11 @@ class Notebook:
 		from prettynb._internal import publication_execute as _publication_execute
 		return _publication_execute.execute(self, plan)
 
+	def publication_session(self, session_id=None):
+		"""Open a new or previously started checked publishing session."""
+		from prettynb.publication_session import PublicationSession
+		return PublicationSession(self, session_id)
+
 	def web_settings_post(self):
 		""" request method to POST layout update
 			from self.NOTE_PATH/.prettynb/settings.json

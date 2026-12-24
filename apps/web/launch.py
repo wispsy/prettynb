@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import closing
 import getpass
+import json
 import os
 from pathlib import Path
 import secrets
@@ -13,7 +14,7 @@ from tempfile import TemporaryDirectory
 import warnings
 
 from auth_crypto import hash_password
-from expose_interface import CommandError, Interface, option
+from expose_interface import CommandError, Interface, flag, option
 from serve_runner import (
     DeploymentProfile, HealthPolicy, ListeningSocket, Manager, PoolConfig, Service,
     SystemdNotifier, build_runtime,
@@ -83,6 +84,33 @@ def rebuild_public_index(*, database: Path, pages: Path):
     except (OSError, ValueError, RuntimeError, StorageError) as error:
         raise CommandError("Public index rebuild failed. Verify the selected site, schema and retained blobs.") from error
     print(f"Verified and rebuilt {len(documents)} public publications.")
+
+
+@app.program(name="clean-publishing")
+@option("--database", required=True, help="Path to an existing site SQLite database.")
+@option("--pages", required=True, help="Path to the site's persistent pages directory.")
+@flag("--apply", help="Expire abandoned sessions and remove verified unreferenced objects.")
+def clean_publishing(*, database: Path, pages: Path, apply: bool = False):
+    """Preview or run one bounded cleanup pass on a stopped site."""
+    from backpack_store import AsyncSQLite, StorageError
+    from prettynb_web.api.catalog import PublicationStore
+    from prettynb_web.api.publishing_sessions import collect_images, expire_sessions
+
+    if database.is_symlink() or not database.is_file() or pages.is_symlink() or not pages.is_dir():
+        raise CommandError("Select an existing site database and pages directory without symlinks.")
+
+    async def clean():
+        async with await AsyncSQLite.open(database) as connection:
+            store = PublicationStore(pages, connection)
+            expired = await expire_sessions(connection, dry_run=not apply)
+            pages_report = await store.collect_orphans(dry_run=not apply)
+            return {"dry_run": not apply, "expired_sessions": expired,
+                    "page_objects": pages_report["orphans"], "image_objects": await collect_images(store, dry_run=not apply)}
+
+    try:
+        print(json.dumps(asyncio.run(clean()), indent=2))
+    except (OSError, ValueError, RuntimeError, StorageError) as error:
+        raise CommandError("Publishing cleanup failed. Verify the selected site, schema and retained blobs.") from error
 
 
 @app.program(name=None)
