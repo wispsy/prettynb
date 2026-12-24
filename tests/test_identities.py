@@ -261,12 +261,22 @@ def test_case_path_collision_reconciliation_is_refused(root):
 		_identities.reconcile_identity(root, "first.md", "nested/second.MD")
 
 
-def test_symlinked_index_is_never_replaced(root):
-	_identities.initialize_identities(root)
+def _symlink_catalog(root):
 	path = root / ".prettynb" / "metadata.json"
 	backup = root / ".prettynb" / "original.json"
 	path.rename(backup)
-	path.symlink_to(backup)
+	try:
+		path.symlink_to(backup)
+	except OSError as error:
+		if getattr(error, "winerror", None) != 1314:
+			raise
+		pytest.skip("Windows symlink creation requires additional privileges")
+	return backup
+
+
+def test_symlinked_index_is_never_replaced(root):
+	_identities.initialize_identities(root)
+	backup = _symlink_catalog(root)
 	original = backup.read_bytes()
 	with pytest.raises(IdentityError, match="symlinked"):
 		_identities.fork_identities(root)
@@ -278,10 +288,7 @@ def test_symlinked_index_blocks_save_before_changing_markdown(root):
 	nb = Notebook(root)
 	note = nb.notes["first"]
 	note.md_out = "Pending content"
-	path = root / ".prettynb" / "metadata.json"
-	backup = root / ".prettynb" / "original.json"
-	path.rename(backup)
-	path.symlink_to(backup)
+	_symlink_catalog(root)
 	with pytest.raises(IdentityError, match="symlinked"):
 		note.save(nb)
 	assert (root / "first.md").read_bytes() == b"Identical source\r\n"
