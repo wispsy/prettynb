@@ -170,10 +170,13 @@ def observe_sources(root, cache=None):
 			files[rel] = previous
 			continue
 		with path.open("rb") as stream:
-			if _signature(os.fstat(stream.fileno())) != signature:
+			opened = _signature(os.fstat(stream.fileno()))
+			# Windows descriptor and path stats can report different file IDs
+			# and timestamps for the same file. Compare like observations there.
+			if (os.name != "nt" and opened != signature) or _signature(path.lstat()) != signature:
 				raise IdentityError(f"Source changed during reconciliation scan: {rel}")
 			digest = hashlib.file_digest(stream, "sha256").hexdigest()
-			if _signature(os.fstat(stream.fileno())) != signature or _signature(path.lstat()) != signature:
+			if _signature(os.fstat(stream.fileno())) != opened or _signature(path.lstat()) != signature:
 				raise IdentityError(f"Source changed during reconciliation scan: {rel}")
 		files[rel] = SourceObservation(signature, digest, _file_key(scope, before))
 	return files

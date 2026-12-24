@@ -19,7 +19,8 @@ refresh boundary. Pretty Notebook starts no filesystem watcher.
 
 - An edit at an indexed path retains its UUID. A unique creation-time and
   file-ID match within the same local notebook can identify a move even when
-  the contents changed. Filesystems or runtimes without creation time rely on
+  the contents changed or another file now occupies the old path. Filesystems
+  or runtimes without creation time rely on
   exact content or a reviewed mapping. Atomic saves by another editor can
   replace the file ID.
 - An unchanged source can move when its exact hash uniquely matches a missing
