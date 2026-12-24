@@ -5,10 +5,13 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, replace
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import stat
+from types import SimpleNamespace
 from uuid import uuid4
 
-from ._internal import identities, journal
+from ._internal import identities, journal, link_repair, links, routes
+from .models.components import Link
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,16 @@ class IdentityConflict:
 
 
 @dataclass(frozen=True)
+class RouteMapping:
+    note_id: str
+    source: str
+    destination: str
+    previous_route: str | None
+    proposed_route: str | None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
 class ReconciliationPlan:
     """Immutable, local snapshot. Use preview() for a JSON-compatible report."""
 
@@ -40,6 +53,9 @@ class ReconciliationPlan:
     _metadata_hash: str = field(repr=False)
     _sources: tuple[tuple[str, identities.SourceObservation], ...] = field(repr=False)
     _changes: tuple[journal.FileChange, ...] = field(repr=False)
+    replacements: tuple[link_repair.Replacement, ...] = field(default=(), repr=False)
+    diagnostics: tuple[link_repair.RepairDiagnostic, ...] = ()
+    route_mappings: tuple[RouteMapping, ...] = ()
 
     @property
     def changed_files(self):
@@ -55,6 +71,9 @@ class ReconciliationPlan:
                 for conflict in self.conflicts
             ],
             "changed_files": list(self.changed_files),
+            "replacements": [item.preview() for item in self.replacements],
+            "diagnostics": [asdict(item) for item in self.diagnostics],
+            "route_mappings": [asdict(item) for item in self.route_mappings],
             "dry_run": True,
         }
 
@@ -117,7 +136,10 @@ def _classify(root, index, sources, moves, new_paths):
         source = sources[path]
         restored = note.id not in absent
         action = "restore" if restored else "move"
-        existing[path] = replace(note, path=path, source_hash=source.digest, file_key=source.file_key)
+        aliases = note.aliases
+        if note.path != path:
+            aliases = tuple(dict.fromkeys((*aliases, PurePosixPath(note.path).stem)))
+        existing[path] = replace(note, path=path, source_hash=source.digest, file_key=source.file_key, aliases=aliases)
         actions.append(IdentityChange(action, note.id, path, note.path, evidence, note.source_hash == source.digest))
         del historical[note.id]
         available.remove(path)
@@ -191,13 +213,88 @@ def _read_index(root):
         raise identities.IdentityError("Invalid JSON in metadata.json; restore or repair the index.") from error
 
 
-def plan_reconciliation(root, *, moves=None, new_paths=()):
+def _route_mapping(action, config):
+    def route(path):
+        name = link_repair.target_path(path)
+        return routes.route_for(SimpleNamespace(name=name, source_path=path, slugname=Link(name).slugname), config).route
+
+    previous, proposed, errors = None, None, []
+    for name, path in (("previous", action.previous_path), ("proposed", action.path)):
+        try:
+            value = route(path)
+        except ValueError as error:
+            errors.append(str(error))
+        else:
+            if name == "previous":
+                previous = value
+            else:
+                proposed = value
+    return RouteMapping(action.note_id, action.previous_path, action.path, previous, proposed,
+        " ".join(errors) if errors else None)
+
+
+def _repair(root, index, updated, sources, moved):
+    if not moved:
+        return updated, (), (), ()
+
+    # Reconstruct old path context using the bytes found after the move. A
+    # newly written link can already use the new context, so defer links that
+    # resolve to different notes in both graphs when their source was edited.
+    current = {}
+    for path, observed in sources.items():
+        file = root / path
+        if identities._signature(file.lstat()) != observed.signature or _through_symlink(root, path):
+            raise identities.IdentityError(f"Source changed during link planning: {path}")
+        data = file.read_bytes()
+        if hashlib.sha256(data).hexdigest() != observed.digest:
+            raise identities.IdentityError(f"Source changed during link planning: {path}")
+        current[path] = data.decode("utf-8")
+
+    old_texts = {note.path: current.get(note.path, "") for note in index.notes}
+    previous = index.by_path()
+    tombstones = {note.id: note for note in index.tombstones}
+    relocated, edited, diagnostics = {}, set(), []
+    for old_path, candidates in _group(moved, lambda action: action.previous_path).items():
+        if old_path in current or len(candidates) != 1:
+            diagnostics.append(link_repair.RepairDiagnostic(old_path, None, old_path,
+                "unavailable-previous-context", tuple(action.path for action in candidates)))
+            continue
+        action = candidates[0]
+        relocated[old_path] = action.path
+        old_texts[old_path] = current[action.path]
+        if old_path not in previous:
+            previous[old_path] = tombstones[action.note_id]
+
+    before_index = replace(index, notes=tuple(previous.values()))
+    earlier = links.GraphIndex(old_texts, before_index)
+    later = links.GraphIndex(current, updated)
+    selected = []
+    for path, note in previous.items():
+        output = relocated.get(path, path)
+        if output in current:
+            selected.append(path)
+            if sources[output].digest != note.source_hash:
+                edited.add(path)
+
+    def assets(path):
+        return not _through_symlink(root, path) and (root / path).is_file()
+
+    rewritten, replacements, unresolved = link_repair.repair(earlier, later, relocated,
+        sorted(selected), edited=edited, assets=assets)
+    changes = tuple(journal.FileChange(path, current[path].encode("utf-8"), content,
+        stat.S_IMODE(sources[path].signature[2])) for path, content in sorted(rewritten.items()))
+    notes = tuple(replace(note, source_hash=hashlib.sha256(rewritten[note.path]).hexdigest(), file_key=None)
+        if note.path in rewritten else note for note in updated.notes)
+    return replace(updated, notes=notes), changes, replacements, (*diagnostics, *unresolved)
+
+
+def plan_reconciliation(root, *, moves=None, new_paths=(), config=None):
     """Preview reconciliation. Map reviewed source paths or id:UUIDs to current paths."""
     root = Path(root).expanduser().resolve()
-    return _plan(root, moves=moves, new_paths=new_paths)
+    return _plan(root, moves=moves, new_paths=new_paths, config=config)
 
 
-def _plan(root, *, moves=None, new_paths=(), cache=None):
+def _plan(root, *, moves=None, new_paths=(), cache=None, config=None):
     journal.ensure_clear(root)
     index, metadata = _read_index(root)
     if moves is not None and (not isinstance(moves, Mapping)
@@ -207,15 +304,21 @@ def _plan(root, *, moves=None, new_paths=(), cache=None):
     new_paths = {identities._relative_path(path) for path in new_paths}
     sources = identities.observe_sources(root, cache)
     updated, actions, conflicts = _classify(root, index, sources, moves, new_paths)
+    moved = tuple(action for action in actions if action.previous_path is not None and action.previous_path != action.path)
+    updated, changes, replacements, diagnostics = _repair(root, index, updated, sources, moved)
+    mappings = tuple(_route_mapping(action, config or {}) for action in moved)
     after = identities.index_bytes(updated) if updated != index or json.loads(metadata)["version"] == 1 else metadata
-    changes = (journal.FileChange(identities.METADATA, metadata, after),) if after != metadata else ()
+    if after != metadata:
+        changes += (journal.FileChange(identities.METADATA, metadata, after),)
     frozen_sources = tuple(sorted(sources.items()))
     metadata_hash = hashlib.sha256(metadata).hexdigest()
     token_payload = (str(root), metadata_hash,
         [(path, source.signature, source.digest, source.file_key) for path, source in frozen_sources],
-        sorted(moves.items()), sorted(new_paths))
+        sorted(moves.items()), sorted(new_paths), [asdict(mapping) for mapping in mappings],
+        [(change.path, journal._digest(change.after)) for change in changes if change.path != identities.METADATA])
     token = hashlib.sha256(json.dumps(token_payload, ensure_ascii=False).encode("utf-8")).hexdigest()
-    return ReconciliationPlan(root, index.notebook_id, token, actions, conflicts, metadata_hash, frozen_sources, changes)
+    return ReconciliationPlan(root, index.notebook_id, token, actions, conflicts, metadata_hash,
+        frozen_sources, changes, replacements, diagnostics, mappings)
 
 
 def apply_reconciliation(plan):
@@ -232,5 +335,16 @@ def apply_reconciliation(plan):
         operation_id = None
         if plan._changes:
             operation_id = journal.prepare(root, plan._changes, source=None, destination=None, kind="reconcile")
-            journal.recover(root, operation_id)
+            rewritten = {change.path: journal._digest(change.after) for change in plan._changes
+                if change.path != identities.METADATA}
+
+            def check_before_metadata():
+                actual = identities.observe_sources(root, expected)
+                if actual.keys() != expected.keys() or any(
+                    actual[path].digest != rewritten[path] if path in rewritten else actual[path] != source
+                    for path, source in expected.items()
+                ):
+                    raise identities.IdentityError("Sources changed during reconciliation; review the operation before recovery.")
+
+            journal.recover(root, operation_id, before_metadata=check_before_metadata)
     return {**plan.preview(), "dry_run": False, "operation_id": operation_id}

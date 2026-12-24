@@ -48,7 +48,7 @@ def test_reconcile_legacy_moves_copies_and_edits(tmp_path):
     installed = identities.load_index(root)
     moved = installed.by_path()["nested/new.md"]
     assert moved.id == index.by_path()["old.md"].id
-    assert (moved.title, moved.aliases, moved.route) == ("Display title", ("Old alias",), "/independent")
+    assert (moved.title, moved.aliases, moved.route) == ("Display title", ("Old alias", "old"), "/independent")
     assert installed.notebook_id == index.notebook_id
     assert installed.by_path()["copy.md"].id != installed.by_path()["copy-source.md"].id
     assert json.loads(metadata.read_bytes())["version"] == 2
@@ -152,3 +152,78 @@ def test_symlinks_are_excluded_from_reconciliation(tmp_path):
     apply_reconciliation(plan)
     assert identities.load_index(tmp_path).by_path()["new.md"].id == index.notes[0].id
     assert Path(target).read_text(encoding="utf-8") == "Original"
+
+
+def test_directory_move_repairs_links_in_one_graph_and_previews_routes(tmp_path):
+    root = tmp_path
+    original = initialize(root, {
+        "old/A.md": "From A to [[./B#Heading|keep label]]\r\nand [[../Root]]\r\n"
+                   "[relative](../Root.md#part \"keep title\")\r\n"
+                   "[ref]: ../Root.md#section\r\n",
+        "old/B.md": "# Heading",
+        "Root.md": "[[  old/A #heading\\|table label  ]]\r\n"
+                   "`[[old/B]]`\r\n```\r\n[[old/B]]\r\n```\r\n"
+                   "[exact](<old/B.md#Heading>)\r\n",
+    })
+    # Move the directory to a deeper level. Old relative links between its
+    # notes keep their target while those pointing outside change.
+    (root / "guides").mkdir()
+    (root / "old").rename(root / "guides/new")
+    plan = plan_reconciliation(root, config={"ROUTE_MODE": "hierarchical"})
+    assert len(plan.replacements) == 5
+    assert {(item.previous_route, item.proposed_route) for item in plan.route_mappings} == {
+        ("/old/a", "/guides/new/a"), ("/old/b", "/guides/new/b"),
+    }
+    result = apply_reconciliation(plan)
+    assert (root / "Root.md").read_bytes() == (
+        b"[[  guides/new/A #heading\\|table label  ]]\r\n"
+        b"`[[old/B]]`\r\n```\r\n[[old/B]]\r\n```\r\n"
+        b"[exact](<guides/new/B.md#Heading>)\r\n"
+    )
+    assert (root / "guides/new/A.md").read_bytes() == (
+        b"From A to [[./B#Heading|keep label]]\r\nand [[../../Root]]\r\n"
+        b"[relative](../../Root.md#part \"keep title\")\r\n"
+        b"[ref]: ../../Root.md#section\r\n"
+    )
+    current = identities.load_index(root)
+    assert current.by_path()["guides/new/A.md"].id == original.by_path()["old/A.md"].id
+    with identities.identity_operation(root, recovery=True):
+        journal.recover(root, result["operation_id"], action="rollback")
+    assert identities.load_index(root) == original
+    assert (root / "guides/new/A.md").is_file()
+    assert b"[[../Root]]" in (root / "guides/new/A.md").read_bytes()
+
+
+def test_edited_links_resolved_in_both_contexts_are_reported(tmp_path):
+    initialize(tmp_path, {
+        "old/note.md": "Before",
+        "old/target.md": "Old target",
+        "new/target.md": "New target",
+    })
+    (tmp_path / "old/note.md").rename(tmp_path / "new/note.md")
+    write(tmp_path, "new/note.md", "[[./target]]\n[link](target.md)\n")
+    plan = plan_reconciliation(tmp_path, moves={"old/note.md": "new/note.md"})
+    assert not plan.replacements
+    assert [item.state for item in plan.diagnostics] == ["edited-link-context"] * 2
+    apply_reconciliation(plan)
+    assert (tmp_path / "new/note.md").read_text(encoding="utf-8") == "[[./target]]\n[link](target.md)\n"
+
+
+def test_competing_editor_between_repairs_preserves_external_text(tmp_path, monkeypatch):
+    initialize(tmp_path, {"old.md": "Move", "link.md": "[[old]]", "unrelated.md": "Before"})
+    (tmp_path / "old.md").rename(tmp_path / "new.md")
+    plan = plan_reconciliation(tmp_path)
+    original_write = journal._write
+    def compete(root, change, before, after):
+        original_write(root, change, before, after)
+        if change["path"] == "link.md":
+            write(tmp_path, "unrelated.md", "External edit")
+    monkeypatch.setattr(journal, "_write", compete)
+    with pytest.raises(journal.JournalError, match="Sources changed"):
+        apply_reconciliation(plan)
+    operation, = journal.operations(tmp_path)
+    assert operation["state"] == "failed"
+    with identities.identity_operation(tmp_path, recovery=True):
+        journal.recover(tmp_path, operation["id"], action="rollback")
+    assert (tmp_path / "link.md").read_text(encoding="utf-8") == "[[old]]"
+    assert (tmp_path / "unrelated.md").read_text(encoding="utf-8") == "External edit"

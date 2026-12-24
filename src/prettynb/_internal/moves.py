@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
-import posixpath
 import stat
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
-from prettynb._internal import identities as _identities, journal as _journal, links as _links, storage as _storage
+from prettynb._internal import identities as _identities, journal as _journal, links as _links, link_repair as _repair, storage as _storage
 from prettynb.models.components import Link
 
 
@@ -48,15 +46,6 @@ def _destination(root, source, destination, rename):
 	return destination
 
 
-def _target(path):
-	return PurePosixPath(path).with_suffix("").as_posix()
-
-
-def _relative_target(target_path, source_path):
-	value = posixpath.relpath(_target(target_path), posixpath.dirname(source_path) or ".")
-	return value if value.startswith("../") else f"./{value}"
-
-
 def _plan(root, source, destination, rename):
 	_journal.ensure_clear(root)
 	metadata = _journal.read_exact(root, ".prettynb/metadata.json")
@@ -82,58 +71,25 @@ def _plan(root, source, destination, rename):
 	moved_identity = replace(known[old], path=new, aliases=tuple(dict.fromkeys((*known[old].aliases, PurePosixPath(old).stem))))
 	post_index = replace(index, notes=tuple(moved_identity if note.path == old else note for note in index.notes))
 	post_graph = _links.GraphIndex(post_texts, post_index)
-	replacements, updated = [], {}
-	for path, text in graph.texts.items():
-		output_path = new if path == old else path
-		edits = []
-		for target in _links.wiki_targets(text):
-			resolved = graph.resolve(target.target, source=path, fragment=target.fragment)
-			if resolved.state != "resolved" or not target.target:
-				continue
-			wanted = new if resolved.path == old else resolved.path
-			after = post_graph.resolve(target.target, source=output_path, fragment=target.fragment)
-			if resolved.path != old and after.path == wanted and after.state == "resolved":
-				continue
-			if target.target.startswith("id:"):
-				continue
-			if target.target.startswith(("./", "../")):
-				value = _relative_target(wanted, output_path)
-			else:
-				value = _target(wanted)
-				if target.target.startswith("/"):
-					value = "/" + value
-				else:
-					replacement = post_graph.resolve(value, source=output_path)
-					if replacement.state != "resolved" or replacement.path != wanted:
-						value = "/" + value
-			if target.target.lower().endswith(".md"):
-				value += PurePosixPath(wanted).suffix
-			if value == target.target:
-				continue
-			edits.append((target.target_start, target.target_end, value))
-			replacements.append({"file": path, "output_file": output_path, "line": target.line, "before": target.target, "after": value})
-		for left, right, value in reversed(edits):
-			text = text[:left] + value + text[right:]
-		updated[output_path] = text.encode("utf-8")
-	changed = {path: value for path, value in updated.items() if path == new or value != files[path]}
+	changed, replacements, diagnostics = _repair.repair(graph, post_graph, {old: new}, graph.texts)
+	changed.setdefault(new, files[old])
 	if any(path != new and path not in known for path in changed):
 		raise _identities.IdentityError("Initialize unindexed backlink notes explicitly before moving notes.")
 	for path, value in changed.items():
 		previous = moved_identity if path == new else known[path]
-		known[path] = replace(previous, source_hash=hashlib.sha256(value).hexdigest())
+		known[path] = replace(previous, source_hash=hashlib.sha256(value).hexdigest(), file_key=None)
 	del known[old]
 	new_index = replace(index, notes=tuple(known.values()))
-	_identities.IdentityIndex.from_dict(new_index.to_dict())
-	new_metadata = (json.dumps(new_index.to_dict(), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+	new_metadata = _identities.index_bytes(new_index)
 	mode = stat.S_IMODE((root / old).stat().st_mode)
 	changes = [_journal.FileChange(old, files[old], None, mode), _journal.FileChange(new, None, changed[new], mode)]
 	changes.extend(_journal.FileChange(path, files[path], value, stat.S_IMODE((root / path).stat().st_mode)) for path, value in sorted(changed.items()) if path != new)
 	changes.append(_journal.FileChange(".prettynb/metadata.json", metadata, new_metadata))
-	old_slug, new_slug = Link(_target(old)).slugname, Link(_target(new)).slugname
+	old_slug, new_slug = Link(_repair.target_path(old)).slugname, Link(_repair.target_path(new)).slugname
 	report = {"from": old, "to": new, "note_id": moved_identity.id,
-		"changed_files": [change.path for change in changes], "replacements": replacements,
+		"changed_files": [change.path for change in changes], "replacements": [item.preview() for item in replacements],
 		"url_aliases": [{"from": "/" + old_slug, "to": "/" + new_slug}] if old_slug and new_slug and old_slug != new_slug else [],
-		"diagnostics": list(graph.diagnostics())}
+		"diagnostics": [*graph.diagnostics(), *(asdict(item) for item in diagnostics)]}
 	return report, tuple(changes), files, metadata
 
 

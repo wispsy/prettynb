@@ -38,18 +38,17 @@ def _path(value):
 def _parent(root, relative, *, create=False):
 	current = Path(root)
 	for part in PurePosixPath(_path(relative)).parts[:-1]:
-		if current.is_symlink():
+		if current.is_symlink() or current.is_junction():
 			raise JournalError("Refusing a symlinked operation path.")
 		if not current.exists():
 			if not create:
 				return None
 			current.mkdir(mode=0o700)
-		entries = list(current.iterdir())
-		matches = [entry for entry in entries if entry.name.casefold() == part.casefold()]
-		if matches and (len(matches) != 1 or matches[0].name != part):
+		matches = [name for name in os.listdir(current) if name.casefold() == part.casefold()]
+		if matches and matches != [part]:
 			raise JournalError("Case-colliding destination directories require explicit repair.")
 		current = current / part
-		if current.is_symlink() or (current.exists() and not current.is_dir()):
+		if current.is_symlink() or current.is_junction() or (current.exists() and not current.is_dir()):
 			raise JournalError("Operation directories must be regular directories.")
 	if not current.exists() and create:
 		current.mkdir(mode=0o700)
@@ -62,7 +61,7 @@ def read_exact(root, relative):
 	if parent is None:
 		return None
 	name = PurePosixPath(relative).name
-	if not any(entry.name == name for entry in parent.iterdir()):
+	if name not in os.listdir(parent):
 		return None
 	path = parent / name
 	if path.is_symlink() or not path.is_file():
@@ -85,18 +84,23 @@ def _sync_directory(path):
 		os.close(fd)
 
 
-def _save(directory, data):
-	fd, name = tempfile.mkstemp(prefix=".journal-", suffix=".tmp", dir=directory)
+def _save(directory, data, name="journal.json"):
+	fd, temporary = tempfile.mkstemp(prefix=".journal-", suffix=".tmp", dir=directory)
 	try:
 		with os.fdopen(fd, "w", encoding="utf-8") as stream:
 			json.dump(data, stream, ensure_ascii=False, indent=2)
 			stream.write("\n")
 			stream.flush()
 			os.fsync(stream.fileno())
-		os.replace(name, directory / "journal.json")
+		os.replace(temporary, directory / name)
 		_sync_directory(directory)
 	finally:
-		Path(name).unlink(missing_ok=True)
+		Path(temporary).unlink(missing_ok=True)
+
+
+def _save_progress(directory, data):
+	keys = ("state", "cursor", "active")
+	_save(directory, {key: data[key] for key in keys}, "progress.json")
 
 
 def _directory(root, operation_id):
@@ -117,6 +121,14 @@ def _load(root, operation_id, *, verify_payload=True):
 		if (directory / "journal.json").is_symlink():
 			raise JournalError("Refusing a symlinked operation journal.")
 		data = json.loads((directory / "journal.json").read_text(encoding="utf-8"))
+		progress = directory / "progress.json"
+		if progress.is_symlink():
+			raise JournalError("Refusing a symlinked operation journal.")
+		if progress.exists():
+			value = json.loads(progress.read_text(encoding="utf-8"))
+			if not isinstance(value, dict) or set(value) != {"state", "cursor", "active"} or not isinstance(data, dict):
+				raise JournalError("Invalid operation progress; preserve its recovery files.")
+			data.update(value)
 	except (OSError, UnicodeError, json.JSONDecodeError) as error:
 		raise JournalError(f"Cannot read operation {operation_id}; preserve its recovery files.") from error
 	if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1 or data.get("id") != operation_id or data.get("state") not in {"prepared", "applying", "failed", "committed", "rolled_back"}:
@@ -167,7 +179,7 @@ def operations(root, *, limit=200):
 		return ()
 	reports = []
 	for directory in sorted(parent.iterdir()):
-		if directory.is_dir():
+		if directory.is_dir() and not directory.name.startswith(".preparing-"):
 			_, data = _load(root, directory.name, verify_payload=False)
 			reports.append({"id": data["id"], "state": data["state"], "from": data.get("from"), "to": data.get("to"),
 				"kind": data.get("kind", "move")})
@@ -180,7 +192,7 @@ def ensure_clear(root):
 		raise JournalError("Refusing symlinked operation state.")
 	if parent.exists():
 		for directory in parent.iterdir():
-			if directory.is_dir():
+			if directory.is_dir() and not directory.name.startswith(".preparing-"):
 				_, data = _load(root, directory.name, verify_payload=False)
 				if data["state"] not in {"committed", "rolled_back"}:
 					raise JournalError(f"Unfinished operation {data['id']}; use prettynb note recover before further writes.")
@@ -188,8 +200,9 @@ def ensure_clear(root):
 
 def prepare(root, changes, *, source, destination, kind="move"):
 	operation_id = str(uuid4())
-	directory = _directory(root, operation_id)
-	directory.mkdir(parents=True, mode=0o700)
+	destination_dir = _directory(root, operation_id)
+	destination_dir.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+	directory = Path(tempfile.mkdtemp(prefix=".preparing-", dir=destination_dir.parent))
 	data = {"version": 1, "id": operation_id, "state": "prepared", "cursor": 0, "active": None,
 		"from": source, "to": destination, "changes": []}
 	if kind != "move":
@@ -212,11 +225,11 @@ def prepare(root, changes, *, source, destination, kind="move"):
 		for side in ("before", "after"):
 			_sync_directory(directory / side)
 		_save(directory, data)
-		_sync_directory(directory.parent)
-	except BaseException:
-		if not (directory / "journal.json").exists():
+		os.rename(directory, destination_dir)
+		_sync_directory(destination_dir.parent)
+	finally:
+		if directory.exists():
 			shutil.rmtree(directory)
-		raise
 	return operation_id
 
 
@@ -239,7 +252,7 @@ def _write(root, change, before, after):
 		if read_exact(root, change["path"]) != before:
 			raise JournalError(f"External edit conflicts with recovery at {change['path']}.")
 		if before is None:
-			if any(entry.name.casefold() == path.name.casefold() for entry in parent.iterdir()):
+			if any(name.casefold() == path.name.casefold() for name in os.listdir(parent)):
 				raise JournalError(f"Destination collision at {change['path']}.")
 			os.link(name, path)
 		else:
@@ -269,10 +282,10 @@ def _steps(root, directory, data, action):
 	return steps if action == "resume" else list(reversed(steps))
 
 
-def recover(root, operation_id, *, action="resume", dry_run=False):
+def recover(root, operation_id, *, action="resume", dry_run=False, before_metadata=None):
 	if action not in {"resume", "rollback"}:
 		raise ValueError("Recovery action must be resume or rollback.")
-	directory, data = _load(root, operation_id)
+	directory, data = _load(root, operation_id, verify_payload=False)
 	if action == "resume" and data["state"] == "rolled_back":
 		raise JournalError("A rolled-back operation cannot be resumed; prepare a new move.")
 	if action == "rollback" and data["state"] == "rolled_back":
@@ -288,8 +301,10 @@ def recover(root, operation_id, *, action="resume", dry_run=False):
 	try:
 		for number, change, current, wanted in steps:
 			if action == "resume":
+				if before_metadata is not None and change["path"] == ".prettynb/metadata.json":
+					before_metadata()
 				data.update(state="applying", active=number)
-				_save(directory, data)
+				_save_progress(directory, data)
 			if current != wanted:
 				_write(root, change, current, wanted)
 			if action == "resume":
@@ -297,13 +312,13 @@ def recover(root, operation_id, *, action="resume", dry_run=False):
 			else:
 				# Reverse order means the remaining attempted changes form a prefix.
 				data.update(cursor=number, active=None)
-			_save(directory, data)
+			_save_progress(directory, data)
 		data.update(state="committed" if action == "resume" else "rolled_back", active=None)
-		_save(directory, data)
+		_save_progress(directory, data)
 	except Exception as error:
 		data["state"] = "failed"
 		try:
-			_save(directory, data)
+			_save_progress(directory, data)
 		except OSError:
 			pass
 		raise JournalError(f"Operation {operation_id} interrupted; use prettynb note recover. {error}") from error
