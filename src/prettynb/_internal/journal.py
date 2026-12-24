@@ -75,6 +75,9 @@ def _digest(value):
 
 
 def _sync_directory(path):
+	if os.name == "nt":
+		# Windows does not support opening directories with os.open().
+		return
 	fd = os.open(path, os.O_RDONLY)
 	try:
 		os.fsync(fd)
@@ -166,7 +169,8 @@ def operations(root, *, limit=200):
 	for directory in sorted(parent.iterdir()):
 		if directory.is_dir():
 			_, data = _load(root, directory.name, verify_payload=False)
-			reports.append({"id": data["id"], "state": data["state"], "from": data.get("from"), "to": data.get("to")})
+			reports.append({"id": data["id"], "state": data["state"], "from": data.get("from"), "to": data.get("to"),
+				"kind": data.get("kind", "move")})
 	return tuple(reports[:limit])
 
 
@@ -182,12 +186,14 @@ def ensure_clear(root):
 					raise JournalError(f"Unfinished operation {data['id']}; use prettynb note recover before further writes.")
 
 
-def prepare(root, changes, *, source, destination):
+def prepare(root, changes, *, source, destination, kind="move"):
 	operation_id = str(uuid4())
 	directory = _directory(root, operation_id)
 	directory.mkdir(parents=True, mode=0o700)
 	data = {"version": 1, "id": operation_id, "state": "prepared", "cursor": 0, "active": None,
 		"from": source, "to": destination, "changes": []}
+	if kind != "move":
+		data["kind"] = kind
 	try:
 		for side in ("before", "after"):
 			(directory / side).mkdir(mode=0o700)

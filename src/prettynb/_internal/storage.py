@@ -75,7 +75,7 @@ def iter_note_files(notebook) -> Iterator[Path]:
 		return sorted(
 			path
 			for path in directory.iterdir()
-			if not excluded(path) and path.is_file() and path.suffix.lower() == ".md"
+			if path.suffix.lower() == ".md" and not excluded(path) and not path.is_symlink() and path.is_file()
 		)
 
 	def child_directories(directory: Path) -> list[Path]:
@@ -85,6 +85,7 @@ def iter_note_files(notebook) -> Iterator[Path]:
 			if (
 				not excluded(path) and path.is_dir()
 				and not path.is_symlink()
+				and not path.is_junction()
 				and path.name not in notebook.SKIP_DIRECTORIES
 				and (include_hidden or not path.name.startswith("."))
 			)

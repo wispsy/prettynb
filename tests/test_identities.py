@@ -118,7 +118,7 @@ def test_duplicate_ids_and_corrupt_metadata_leave_markdown_readable(root):
 	assert Notebook(root).identity_status()["state"] == "invalid"
 
 
-@pytest.mark.parametrize("field,value", [("version", True), ("version", 2), ("API_TOKEN", "private-value")])
+@pytest.mark.parametrize("field,value", [("version", True), ("version", 3), ("API_TOKEN", "private-value")])
 def test_invalid_schema_is_recoverable_and_does_not_echo_values(root, field, value):
 	_identities.initialize_identities(root)
 	path = root / ".prettynb" / "metadata.json"
