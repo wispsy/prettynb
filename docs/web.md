@@ -423,8 +423,7 @@ integrity checks, supported Highlight themes, and deployment verification.
 The default selects local assets first; strict local mode requires no runtime
 script, style, or font requests to external services.
 
-See the [web coverage audit](web-coverage.md) for measured statement/branch
-coverage, residual paths, and the distinction between coverage and support.
+Historical engineering coverage measurements are available in the [0.19 source snapshot](https://github.com/wispsy/prettynb/blob/255f8c0edc2735ef2ff3a86cb8ee5de846ff8942/docs/web-coverage.md). Coverage measures executed code, not security or feature support.
 
 ## Roles and script credentials
 
