@@ -308,3 +308,24 @@ def test_reconcile_over_3000_notes_and_rehash_only_changed_sources(tmp_path, mon
     nb.refresh()
     assert rehashed == ["note-3203.md"]
     assert [action["action"] for action in nb.reconciliation_report["actions"]] == ["edit"]
+
+
+def test_unique_file_keys_reconcile_swaps_with_no_missing_paths(tmp_path, monkeypatch):
+    monkeypatch.setattr(identities, "_file_key", lambda scope, info: f"{info.st_ino:064x}")
+    index = initialize(tmp_path, {
+        "A.md": "Content A",
+        "B.md": "Content B",
+        "references.md": "[[A|first]] [[B|second]]",
+    })
+    staging = (tmp_path / "A.md").rename(tmp_path / "staging")
+    (tmp_path / "B.md").rename(tmp_path / "A.md")
+    staging.rename(tmp_path / "B.md")
+    plan = plan_reconciliation(tmp_path)
+    assert {(action.previous_path, action.path) for action in plan.actions} == {
+        ("A.md", "B.md"), ("B.md", "A.md"),
+    }
+    apply_reconciliation(plan)
+    current = identities.load_index(tmp_path).by_path()
+    assert current["A.md"].id == index.by_path()["B.md"].id
+    assert current["B.md"].id == index.by_path()["A.md"].id
+    assert (tmp_path / "references.md").read_text(encoding="utf-8") == "[[B|first]] [[A|second]]"

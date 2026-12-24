@@ -115,21 +115,33 @@ def _through_symlink(root, path):
 
 def _classify(root, index, sources, moves, new_paths, replace_ids):
     live = index.by_path()
-    existing = {path: note for path, note in live.items() if path in sources}
-    absent = {note.id: note for path, note in live.items() if path not in sources}
-    available = set(sources) - set(existing)
-    historical = {**absent, **{note.id: note for note in index.tombstones}}
-    history_by_path = _group(historical.values(), lambda note: note.path)
-    known_hashes = _group((*index.notes, *index.tombstones), lambda note: note.source_hash)
+    records = (*index.notes, *index.tombstones)
+    known_hashes = _group(records, lambda note: note.source_hash)
     source_hashes = _group(sources, lambda path: sources[path].digest)
     keys = _group(sources, lambda path: sources[path].file_key)
-    known_keys = _group((*index.notes, *index.tombstones), lambda note: note.file_key)
+    known_keys = _group(records, lambda note: note.file_key)
     conflicts = [IdentityConflict("case-collision", paths) for paths in _case_collisions(sources)]
     blocked = {path for conflict in conflicts for path in conflict.paths}
+    strong = {}
+    for note in records:
+        matches = keys[note.file_key]
+        if (len(matches) == 1 and len(known_keys[note.file_key]) == 1
+                and matches[0] not in blocked and matches[0] not in new_paths):
+            strong[note.id] = matches[0]
+    # A current path can contain a different file after an external swap or
+    # when a new note was created at the old path. Give observed file identity
+    # priority over path continuity when the former live file moved elsewhere.
+    departures = {path for path, note in live.items() if note.id in strong and strong[note.id] != path}
+    arrivals = {strong[live[path].id] for path in departures}
+    existing = {path: note for path, note in live.items()
+        if path in sources and path not in departures and path not in arrivals}
+    absent = {note.id: note for path, note in live.items() if path not in existing}
+    available = set(sources) - set(existing) - blocked
+    historical = {**absent, **{note.id: note for note in index.tombstones}}
+    history_by_path = _group(historical.values(), lambda note: note.path)
     symlinked = {note.id for note in absent.values() if _through_symlink(root, note.path)}
     conflicts.extend(IdentityConflict("symlink", (absent[note_id].path,), (note_id,))
         for note_id in sorted(symlinked))
-    available -= blocked
     actions = []
     displaced = []
     for path, note_id in sorted(replace_ids.items()):
@@ -165,10 +177,9 @@ def _classify(root, index, sources, moves, new_paths, replace_ids):
         raise identities.IdentityError("Explicit new paths must be available, unindexed Markdown files.")
 
     for note in tuple(historical.values()):
-        matches = keys[note.file_key]
-        if (len(matches) == 1 and len(known_keys[note.file_key]) == 1
-                and matches[0] in available and matches[0] not in new_paths):
-            attach(note, matches[0], "file-key")
+        path = strong.get(note.id)
+        if path in available:
+            attach(note, path, "file-key")
 
     # Restore the same exact path before considering evidence across paths.
     restored_paths = _group(historical.values(), lambda note: (note.path, note.source_hash))
@@ -192,7 +203,7 @@ def _classify(root, index, sources, moves, new_paths, replace_ids):
     for path, note in live.items():
         if path in replace_ids:
             continue
-        if path in sources:
+        if note.id not in absent:
             source = sources[path]
             existing[path] = replace(note, source_hash=source.digest, file_key=source.file_key)
             if note.source_hash != source.digest:
@@ -269,7 +280,7 @@ def _repair(root, index, updated, sources, moved, conflicts):
     tombstones = {note.id: note for note in index.tombstones}
     relocated, edited = {}, set()
     for old_path, candidates in _group(moved, lambda action: action.previous_path).items():
-        if old_path in current or len(candidates) != 1:
+        if len(candidates) != 1 or (old_path in current and candidates[0].action == "restore"):
             diagnostics.append(link_repair.RepairDiagnostic(old_path, None, old_path,
                 "unavailable-previous-context", tuple(action.path for action in candidates)))
             continue
