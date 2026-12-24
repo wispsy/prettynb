@@ -18,7 +18,7 @@ from unittest.mock import patch
 from backpack_store import AsyncSQLite
 from prettynb_web.api import catalog, public_index
 from prettynb_web.api.process_lock import ProcessLock
-from prettynb_web.api.public_navigation import PublicNavigation
+from prettynb_web.api import public_navigation
 
 
 class MeasuredLock(ProcessLock):
@@ -93,6 +93,7 @@ async def run(root, size, workers, writes):
         revisions = [catalog.publication_etag(await seed._note(name(ordinal))) for ordinal in range(writes)]
         indexes = [public_index.PublicIndex(store) for store in stores]
         stat = Path.stat
+        lstat = Path.lstat
         fetch = AsyncSQLite.fetch_all
         parse = public_index._VisibleText.feed
 
@@ -100,6 +101,11 @@ async def run(root, size, workers, writes):
             if path.parent == seed.blobs and path.suffix == ".html":
                 counts["blob_stats"] += 1
             return stat(path, *args, **kwargs)
+
+        def count_lstat(path, *args, **kwargs):
+            if path.parent == seed.blobs and path.suffix == ".html":
+                counts["blob_stats"] += 1
+            return lstat(path, *args, **kwargs)
 
         async def count_rows(connection, sql, *args, **kwargs):
             rows = await fetch(connection, sql, *args, **kwargs)
@@ -114,7 +120,10 @@ async def run(root, size, workers, writes):
         async def read(index):
             started = perf_counter()
             documents = await index.snapshot()
-            navigation = await asyncio.to_thread(PublicNavigation, documents)
+            if hasattr(public_navigation, "navigation_for"):
+                navigation = await public_navigation.navigation_for(index, documents)
+            else:
+                navigation = await asyncio.to_thread(public_navigation.PublicNavigation, documents)
             assert navigation.directory()["total"] and len(documents) == size
             return perf_counter() - started
 
@@ -134,7 +143,8 @@ async def run(root, size, workers, writes):
             return result
 
         phase([])
-        with patch.object(Path, "stat", count_stat), patch.object(AsyncSQLite, "fetch_all", count_rows), \
+        with patch.object(Path, "stat", count_stat), patch.object(Path, "lstat", count_lstat), \
+                patch.object(AsyncSQLite, "fetch_all", count_rows), \
                 patch.object(public_index._VisibleText, "feed", count_parse):
             results = {"cold": phase([await read(indexes[0])])}
             results["second_worker"] = phase([await read(indexes[1])])
@@ -181,9 +191,15 @@ def main():
     parser.add_argument("--size", type=int, default=3352)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--writes", type=int, default=40)
+    parser.add_argument("--constrain", action="store_true", help="Limit Linux runs to two CPUs and 1 GiB of address space.")
     options = parser.parse_args()
     if not 2 <= options.workers <= 4 or not 2 <= options.writes <= options.size <= 5000:
         parser.error("use 2–4 workers and 2 <= writes <= size <= 5000")
+    if options.constrain:
+        if not hasattr(os, "sched_getaffinity") or len(available := sorted(os.sched_getaffinity(0))) < 2:
+            parser.error("--constrain requires Linux and at least two available CPUs")
+        os.sched_setaffinity(0, available[:2])
+        resource.setrlimit(resource.RLIMIT_AS, (1024**3, 1024**3))
     with tempfile.TemporaryDirectory(prefix="prettynb-index-") as directory:
         result = asyncio.run(run(Path(directory), options.size, options.workers, options.writes))
     print(json.dumps(result, indent=2))
