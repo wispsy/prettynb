@@ -123,7 +123,10 @@ def _markdown_targets(text, masked):
 
 
 def _relative_path(address, source):
-    path = posixpath.normpath(posixpath.join(posixpath.dirname(source), unquote(address)))
+    decoded = unquote(address)
+    if any(char in decoded for char in ":\\\x00") or decoded.startswith("/"):
+        return None
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(source), decoded))
     return path if path not in {".", ".."} and not path.startswith(("../", "/")) else None
 
 
@@ -147,7 +150,11 @@ def repair(before, after, relocations, sources, *, edited=(), assets=None):
                     diagnostics.append(RepairDiagnostic(output, link.line, target, "ambiguous", previous.candidates))
                 continue
             wanted = relocations.get(previous.path, previous.path)
-            if wanted not in after.texts or (current.path == wanted and previous.path == wanted):
+            if wanted not in after.texts:
+                continue
+            if current.path == wanted and previous.path == wanted:
+                if previous.note_id is not None and current.note_id != previous.note_id:
+                    diagnostics.append(RepairDiagnostic(output, link.line, target, "reused-target-path", (wanted,)))
                 continue
             if source in edited and current.state == "resolved" and current.path != wanted:
                 diagnostics.append(RepairDiagnostic(output, link.line, target, "edited-link-context", (wanted, current.path)))

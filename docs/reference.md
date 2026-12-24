@@ -9,12 +9,13 @@ below are generated from the package itself when the documentation is built.
 ## Notebook
 
 Import the notebook with `from prettynb import Notebook`. Opening an existing path
-does not initialize settings or identity metadata. The `open` entry point can
-also be used as `Notebook.open(path)`; `nb.open()` reloads an existing instance.
+leaves an uninitialized notebook without identity state. `Notebook.open(path)`
+and `nb.open()` reconcile an existing catalog by default. Pass `reconcile=False`
+for a read-only open.
 
 ```{eval-rst}
 .. autoclass:: prettynb.Notebook
-   :members: get, reload, generate_note, get_tagged, search, navigation_index, traversal, resolve_link, graph_index, rename_note, move_note, initialize_identities, identity_status, publication_routes, prepare_publication, execute_publication, post_favicon
+   :members: get, reload, generate_note, get_tagged, search, navigation_index, traversal, resolve_link, graph_index, rename_note, move_note, initialize_identities, identity_status, plan_reconciliation, apply_reconciliation, publication_routes, prepare_publication, execute_publication, post_favicon
 ```
 
 ## Note

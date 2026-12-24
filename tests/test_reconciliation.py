@@ -11,7 +11,7 @@ from prettynb.reconciliation import apply_reconciliation, plan_reconciliation
 def write(root, path, text):
     file = root / path
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(text, encoding="utf-8")
+    file.write_text(text, encoding="utf-8", newline="")
     return file
 
 
@@ -227,3 +227,105 @@ def test_competing_editor_between_repairs_preserves_external_text(tmp_path, monk
         journal.recover(tmp_path, operation["id"], action="rollback")
     assert (tmp_path / "link.md").read_text(encoding="utf-8") == "[[old]]"
     assert (tmp_path / "unrelated.md").read_text(encoding="utf-8") == "External edit"
+
+
+def test_refresh_and_explicit_reassignment_preserve_drafts(tmp_path, monkeypatch):
+    from prettynb import Notebook
+
+    monkeypatch.setattr(identities, "_file_key", lambda *args: None)
+    index = initialize(tmp_path, {"before.md": "Original", "draft.md": "Saved"})
+    (tmp_path / "before.md").rename(tmp_path / "after.md")
+    write(tmp_path, "after.md", "Externally edited")
+    notebook = Notebook(tmp_path)
+    before_id = index.by_path()["before.md"].id
+    provisional = notebook.notes["after"].note_id
+    assert provisional != before_id
+    draft = notebook.notes["draft"]
+    draft.md_out = "Staged only"
+    plan = notebook.plan_reconciliation(moves={"id:" + before_id: "after.md"},
+        replace_ids={"after.md": provisional})
+    assert {action.action for action in plan.actions} == {"restore", "displace"}
+    notebook.apply_reconciliation(plan)
+    assert notebook.notes["after"].note_id == before_id
+    assert notebook.notes["draft"] is draft and draft.md_out == "Staged only"
+    assert identities.load_index(tmp_path).tombstones[0].id == provisional
+
+
+def test_cli_preview_token_requires_same_snapshot(tmp_path):
+    from cli_runner import CliRunner
+    from prettynb.cli import cli
+
+    index = initialize(tmp_path, {"old.md": "Original"})
+    metadata = (tmp_path / identities.METADATA).read_bytes()
+    (tmp_path / "old.md").rename(tmp_path / "new.md")
+    runner = CliRunner()
+    command = ["--notebook", str(tmp_path), "identity", "reconcile"]
+    preview = runner.invoke(cli, command)
+    assert preview.exit_code == 0, preview.output
+    report = json.loads(preview.output)
+    assert report["dry_run"]
+    assert (tmp_path / identities.METADATA).read_bytes() == metadata
+    write(tmp_path, "other.md", "Later addition")
+    stale = runner.invoke(cli, [*command, "--apply", "--expect", report["token"]])
+    assert stale.exit_code != 0 and "token changed" in stale.output
+    applied = runner.invoke(cli, [*command, "--apply"])
+    assert applied.exit_code == 0, applied.output
+    assert identities.load_index(tmp_path).by_path()["new.md"].id == index.notes[0].id
+
+
+def test_reconcile_over_3000_notes_and_rehash_only_changed_sources(tmp_path, monkeypatch):
+    from prettynb import Notebook
+
+    count = 3204
+    base = tmp_path / "old"
+    for number in range(count):
+        write(base, f"group-{number // 100:02d}/note-{number:04d}.md", f"Unique body {number}\n")
+    write(tmp_path, "index.md", "[[old/group-00/note-0000]]\n[[old/group-32/note-3203]]\n")
+    identities.initialize_identities(tmp_path)
+    nb = Notebook(tmp_path, settings={"NOTE_NESTED": "all"})
+    old_ids = {note.source_path: note.note_id for note in nb.notes.values()}
+    (tmp_path / "new").mkdir()
+    base.rename(tmp_path / "new/organized")
+    nb.refresh()
+    assert len(nb.notes) == count + 1
+    assert len(nb.reconciliation_report["actions"]) == count
+    assert len(nb.reconciliation_report["replacements"]) == 2
+    assert all(
+        note.note_id == old_ids[note.source_path.replace("new/organized/", "old/", 1)]
+        for note in nb.notes.values()
+    )
+    assert (tmp_path / "index.md").read_text(encoding="utf-8").startswith("[[new/organized/")
+    nb.refresh()  # Observe the inode created by the journal's atomic replacement.
+    original_digest = identities.hashlib.file_digest
+    rehashed = []
+    def count_hashes(stream, algorithm):
+        rehashed.append(Path(stream.name).name)
+        return original_digest(stream, algorithm)
+    monkeypatch.setattr(identities.hashlib, "file_digest", count_hashes)
+    nb.refresh()
+    assert rehashed == []
+    write(tmp_path, "new/organized/group-32/note-3203.md", "External edit")
+    nb.refresh()
+    assert rehashed == ["note-3203.md"]
+    assert [action["action"] for action in nb.reconciliation_report["actions"]] == ["edit"]
+
+
+def test_unique_file_keys_reconcile_swaps_with_no_missing_paths(tmp_path, monkeypatch):
+    monkeypatch.setattr(identities, "_file_key", lambda scope, info: f"{info.st_ino:064x}")
+    index = initialize(tmp_path, {
+        "A.md": "Content A",
+        "B.md": "Content B",
+        "references.md": "[[A|first]] [[B|second]]",
+    })
+    staging = (tmp_path / "A.md").rename(tmp_path / "staging")
+    (tmp_path / "B.md").rename(tmp_path / "A.md")
+    staging.rename(tmp_path / "B.md")
+    plan = plan_reconciliation(tmp_path)
+    assert {(action.previous_path, action.path) for action in plan.actions} == {
+        ("A.md", "B.md"), ("B.md", "A.md"),
+    }
+    apply_reconciliation(plan)
+    current = identities.load_index(tmp_path).by_path()
+    assert current["A.md"].id == index.by_path()["B.md"].id
+    assert current["B.md"].id == index.by_path()["A.md"].id
+    assert (tmp_path / "references.md").read_text(encoding="utf-8") == "[[B|first]] [[A|second]]"

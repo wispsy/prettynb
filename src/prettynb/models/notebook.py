@@ -9,6 +9,7 @@ from pathlib import Path
 from prettynb._internal import http
 
 from prettynb.settings import load_settings
+from prettynb import reconciliation as _reconciliation
 from prettynb._internal import storage as _storage, rendering as _rendering, search as _search, publishing as _publishing, identities as _identities, links as _links, moves as _moves, journal as _journal, routes as _routes, navigation as _navigation, discovery
 
 from .note import Note
@@ -32,8 +33,8 @@ class Notebook:
 	PUBLICATION_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 	REQUEST_TIMEOUT = (5, 30)
 
-	def __init__(self, path=None, settings=None, *, profile=None, settings_file=None, api_token=None):
-		"""Read a notebook without prompts or initialization writes."""
+	def __init__(self, path=None, settings=None, *, profile=None, settings_file=None, api_token=None, reconcile=True):
+		"""Open a notebook and reconcile its existing catalog unless opted out."""
 		loaded = load_settings(path, settings, profile=profile, settings_file=settings_file, api_token=api_token)
 		self.NOTE_PATH = str(loaded.root)
 		self.settings = loaded.settings
@@ -53,6 +54,10 @@ class Notebook:
 		self._identity_index = None
 		self._identity_paths = {}
 		self.identity_error = None
+		self._reconcile_on_open = reconcile
+		self._source_observations = {}
+		self.reconciliation_report = None
+		self.reconciliation_error = None
 		self.notes = {}
 		self.open_md()
 
@@ -75,6 +80,62 @@ class Notebook:
 	def identity_status(self, *, limit=200):
 		"""Inspect missing/corrupt identity state and external moves without writing."""
 		return _identities.identity_status(self.NOTE_PATH, limit=limit)
+
+	def plan_reconciliation(self, *, moves=None, new_paths=(), replace_ids=None):
+		"""Preview a checked local reconciliation, including link and route proposals."""
+		return _reconciliation._plan(Path(self.NOTE_PATH), moves=moves, new_paths=new_paths,
+			replace_ids=replace_ids, cache=self._source_observations, config=self.config)
+
+	def apply_reconciliation(self, plan):
+		"""Apply a plan for this notebook, preserving unrelated staged edits."""
+		if not isinstance(plan, _reconciliation.ReconciliationPlan) or plan.root != Path(self.NOTE_PATH):
+			raise ValueError("Expected a reconciliation plan for this notebook root.")
+		if self._pending_reconciliation_paths(plan):
+			raise _identities.IdentityError("Save or discard staged edits touched by the reconciliation plan.")
+		report = _reconciliation.apply_reconciliation(plan)
+		preserved = {note.name: note for note in self.unsaved_notes}
+		self.open_md(discard_unsaved=True, reconcile=False)
+		self.notes.update(preserved)
+		self._source_observations = dict(plan._sources)
+		self.reconciliation_report = report
+		return report
+
+	def _pending_reconciliation_paths(self, plan):
+		touched = set(plan.changed_files)
+		for action in plan.actions:
+			if action.action in {"move", "restore", "remove", "displace"}:
+				touched.update((action.previous_path, action.path))
+		return {note.source_path for note in self.unsaved_notes if note.source_path in touched}
+
+	def _reconcile_current(self, *, write_path=None, check_notebook=True, exclude_pending=False):
+		root = Path(self.NOTE_PATH)
+		index = _identities.load_index(root)
+		if check_notebook and self.notebook_id is not None and (index is None or self.notebook_id != index.notebook_id):
+			raise _identities.IdentityError("Notebook identity changed; reopen before writing.")
+		if index is None:
+			self._set_identity_index(None)
+			self.reconciliation_report = None
+			self.reconciliation_error = None
+			return
+		try:
+			plan = self.plan_reconciliation()
+		except _journal.JournalError as error:
+			raise _identities.IdentityError(str(error)) from error
+		pending = set() if exclude_pending else self._pending_reconciliation_paths(plan)
+		if pending:
+			self.reconciliation_report = {**plan.preview(), "deferred_paths": sorted(pending)}
+		else:
+			self.reconciliation_report = (_reconciliation.apply_reconciliation(plan) if plan.changed_files
+				else {**plan.preview(), "dry_run": False, "operation_id": None})
+			index = _identities.load_index(root)
+		self._source_observations = dict(plan._sources)
+		self._set_identity_index(index)
+		self.reconciliation_error = None
+		if write_path is not None:
+			if write_path in pending:
+				raise _identities.IdentityError(f"Review the reconciliation plan before saving edits at {write_path}.")
+			if any(write_path.casefold() == path.casefold() for conflict in plan.conflicts for path in conflict.paths):
+				raise _identities.IdentityError(f"Resolve the identity reconciliation conflict at {write_path} before saving.")
 
 	@property
 	def query(self):
@@ -112,6 +173,8 @@ class Notebook:
 
 	def recover_move(self, operation_id, *, action="resume", dry_run=False):
 		return _moves.recover_move(self, operation_id, action=action, dry_run=dry_run)
+
+	recover_reconciliation = recover_move
 
 	def export_identities(self):
 		"""Return a portable, independent identity manifest with unchanged UUIDs."""
@@ -202,7 +265,7 @@ class Notebook:
 		target[note.name] = note
 		return note
 
-	def open_md(self, *, discard_unsaved=False)->dict:
+	def open_md(self, *, discard_unsaved=False, reconcile=None)->dict:
 		""" open all .md files from the self.NOTE_PATH path
 			into memory as e.g. {"my note name": Note}
 			-> available at nb.notes
@@ -218,6 +281,7 @@ class Notebook:
 
 		root = Path(self.NOTE_PATH).expanduser().resolve()
 		loaded_notes = {}
+		previous_notes = {note.source_path: note for note in self.notes.values()}
 		previous = self._identity_index, self._identity_paths, self.identity_error
 		try:
 			try:
@@ -225,20 +289,34 @@ class Notebook:
 			except _identities.IdentityError as error:
 				self._set_identity_index(None)
 				self.identity_error = str(error)
+			self.reconciliation_error = None
+			if (self._reconcile_on_open if reconcile is None else reconcile) and self.notebook_id is not None:
+				try:
+					self._reconcile_current(check_notebook=False, exclude_pending=discard_unsaved)
+				except (OSError, _identities.IdentityError, _journal.JournalError) as error:
+					self.reconciliation_error = str(error)
 			for path in self._iter_note_files():
-				relative_path = path.relative_to(root)
-				self.open_note(relative_path.as_posix(), notes=loaded_notes)
+				relative_path = path.relative_to(root).as_posix()
+				cached = previous_notes.get(relative_path)
+				if cached is not None and cached.md_out is None and cached._source_signature == Note._stat_signature(path.lstat()):
+					loaded_notes[cached.name] = cached
+				else:
+					self.open_note(relative_path, notes=loaded_notes)
 		except BaseException:
 			self._identity_index, self._identity_paths, self.identity_error = previous
 			raise
 
 		self.notes = dict(sorted(loaded_notes.items()))
+		for note in self.notes.values():
+			note._identity_record = self._identity_paths.get(note.source_path)
 
 		return self.notes
 
-	def reload(self, *, discard_unsaved=False):
+	def reload(self, *, discard_unsaved=False, reconcile=None):
 		"""Reload from disk; pending edits require explicit discard authorization."""
-		self.open_md(discard_unsaved=discard_unsaved)
+		self.open_md(discard_unsaved=discard_unsaved, reconcile=reconcile)
+
+	refresh = open_md
 
 	def _require_clean_notes(self, operation):
 		"""Refuse operations that cannot safely consume staged note content."""

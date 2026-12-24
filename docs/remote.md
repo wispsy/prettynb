@@ -63,3 +63,28 @@ Deleted-state inventory and moves require a server advertising `catalog_states`
 and `checked_moves`. Updating the CLI package does not update a deployed server.
 See [checked publishing](checked-publishing.md) for the protocol and recovery
 rules, and [publication routes](routes.md) before changing existing URLs.
+
+## Route migration after a local move
+
+Local reconciliation reports `previous_route` and `proposed_route` using the
+notebook's route settings. They are local proposals and may be identical for
+flat URLs. Review any existing path-specific route overrides before applying a
+remote move. Local moves and tombstones leave remote ownership, visibility,
+and revisions intact.
+
+For a hierarchical migration from `/drafts/a` to `/reference/guides/a`, preview
+the server operation and take the publication `identity` from its JSON result.
+That server UUID is separate from the local note UUID.
+
+```sh
+prettynb --notebook ./notes remote move /drafts/a /reference/guides/a --json
+prettynb --notebook ./notes remote move /drafts/a /reference/guides/a \
+  --expected-id REVIEWED_PUBLICATION_UUID --apply
+```
+
+In Python, use `nb.remote.plan_move(old_route, new_route,
+expected_identity=publication_uuid)` and `nb.remote.execute(plan)`. The checked
+move verifies the publication identity and its revision, retains history and
+the old URL redirect, and preserves visibility. Review each mapping against
+the current remote catalog before applying it. A route collision needs a
+separate decision about ownership.

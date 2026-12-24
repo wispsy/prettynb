@@ -1,95 +1,129 @@
-# Stable identities (0.10)
+# Stable notebook identities
 
-`prettynb init PATH` now explicitly creates a version-1 `.prettynb/metadata.json` index
-alongside settings. It assigns one notebook UUID and a distinct UUID to each
-Markdown note, including nested/hidden notes outside reserved state directories.
-Identical contents never share an identity. Source hashes help diagnose external
-moves; they are not identity or authorization proofs.
+`prettynb init PATH` assigns one notebook UUID and a distinct UUID to each
+Markdown note. Catalog discovery includes nested and hidden Markdown outside
+reserved state directories, independently of the notebook's display filters.
+The filesystem determines which notes exist and where. The catalog preserves
+UUIDs, the last verified source hash, and optional title, aliases, and route
+metadata. The source path, display title, and publication route can change
+independently of a UUID.
 
-Opening or discovering a notebook never creates, updates, or repairs the index.
-Missing metadata leaves original Markdown fully usable. Invalid metadata produces
-`nb.identity_error` and an `invalid` identity status while ordinary reads remain
-available. Identity-changing operations and saves with invalid identity state
-fail clearly rather than silently inventing replacements.
+Opening or refreshing an initialized notebook reconciles its catalog. Ordinary
+Markdown remains usable before initialization and when a catalog cannot be read.
+`Notebook(..., reconcile=False)` opens an initialized notebook read-only.
+`nb.refresh(reconcile=False)` refreshes its loaded notes without applying
+changes. For long-running sessions, call `nb.refresh()` at the application’s
+refresh boundary. Pretty Notebook starts no filesystem watcher.
+
+## Evidence and conflicts
+
+- An edit at an indexed path retains its UUID. A unique creation-time and
+  file-ID match within the same local notebook can identify a move even when
+  the contents changed or another file now occupies the old path. Filesystems
+  or runtimes without creation time rely on
+  exact content or a reviewed mapping. Atomic saves by another editor can
+  replace the file ID.
+- An unchanged source can move when its exact hash uniquely matches a missing
+  identity and a current file. When the original still exists, a copy gets a
+  new UUID. Distinct same-content sources can move independently when their
+  local file evidence is distinct.
+- Missing notes become tombstones. Returning exact content to its previous
+  path restores its UUID when the match is unique. A unique off-path match
+  can also restore a tombstone. An unrelated replacement gets its own UUID.
+  Tombstones retain the old record and do not participate in live lookup.
+- Ambiguous content or case collisions leave candidate paths available for
+  discovery and out of automatic identity assignment. Review the candidates
+  and choose a mapping, or explicitly declare a new independent file.
+  Unrelated notes remain editable and movable. Symlinks and junctions are
+  excluded from source discovery and are refused for checked writes.
+- The reconciler never uses filename resemblance as evidence. On a warm
+  notebook it reuses hashes for paths with unchanged filesystem signatures.
+  Confirmed moves are repaired together using the
+  [before-and-after link graph](links.md#external-moves).
+
+## Preview and apply
+
+```bash
+prettynb --notebook ~/notes identity status --json
+prettynb --notebook ~/notes identity reconcile
+prettynb --notebook ~/notes identity reconcile --apply --expect TOKEN_FROM_PREVIEW
+```
+
+The default batch command writes nothing. Its JSON includes the plan token,
+actions, conflicts, changed files, exact link replacements, and proposed
+publication route mappings. New UUIDs in a preview remain provisional until
+apply. `--expect` binds apply to a reviewed source and catalog snapshot.
+Applying a batch with conflicts commits its safe changes and retains the
+unresolved candidates in the report.
+
+A manifest can resolve several reviewed paths in one batch. These fields
+are optional.
+
+```json
+{
+  "moves": {"old/draft.md": "writing/revised.md"},
+  "new_paths": ["writing/independent-copy.md"],
+  "replace_ids": {}
+}
+```
+
+Use `--manifest decisions.json` for both preview and apply. A move source can
+also be written as `id:UUID` to select a tombstone when several records share a
+historical path. If an edited external move was first observed as a removal
+and an addition, a reviewed mapping can name the existing destination UUID in
+`replace_ids`. The displaced record becomes a tombstone. This choice is
+explicit and rejects a destination whose identity has changed.
+
+The earlier `identity reconcile OLD NEW --dry-run` syntax previews a batch
+with that mapping. Omitting `--dry-run` in the two-path form retains its
+explicit apply behavior.
+
+## Python API
 
 ```python
 from prettynb import Notebook
 
-nb = Notebook("~/notes")
-nb.initialize_identities(dry_run=True)
-nb.initialize_identities()
-print(nb.notebook_id)
-print(nb.get("example", fuzzy=False).note_id)
-manifest = nb.export_identities()  # independent versioned object; UUIDs unchanged
+nb = Notebook.open("~/notes", reconcile=False)
+plan = nb.plan_reconciliation(moves={"old/draft.md": "writing/revised.md"})
+print(plan.preview())
+result = nb.apply_reconciliation(plan)
+print(result["operation_id"])
 ```
 
-The JSON index contains `version`, `notebook_id`, and a `notes` array. Each record
-has `id`, a notebook-relative POSIX Markdown `path`, the last verified exact-byte
-`source_hash`, and optional `title`, `aliases`, and `route` metadata. UUIDs and
-paths are unique, and credentials/unknown fields are rejected. Titles, paths,
-and routes do not define identity. `note.identity` exposes the loaded record;
-the legacy `note.aliases` source-section property remains compatible.
+`prettynb.reconciliation.plan_reconciliation(root, *, moves=None, new_paths=(),
+replace_ids=None, config=None)` and `apply_reconciliation(plan)` expose the
+same operation without loading a `Notebook`. Pass notebook configuration
+to preview its configured routes. The immutable plan binds its root, the
+catalog bytes, and observed Markdown sources. A stale plan raises an error
+and needs a fresh preview. A no-op returns `operation_id: null`.
 
-Successful supported saves preserve IDs, update the source hash, and register new
-notes only when identity state already exists. Plain notebooks without metadata
-remain plain until explicit initialization. Exporting/copying the index preserves
-its IDs; full notebook/archive export is a separate feature. Metadata can contain
-private note paths or titles, so review it before sharing.
+After an automatic refresh, `nb.reconciliation_report` holds the latest
+report. `nb.reconciliation_error` describes a failed automatic reconciliation.
+An explicit apply preserves unrelated staged edits. Save or discard staged
+edits in any source the reconciliation would change before applying.
 
-## Clone and fork
+## Migration, recovery, and forks
 
-Copying a notebook with its metadata creates a clone of the same notebook and
-notes. Relative paths make the identity index independent of the local root.
-Treat clones as copies of the same logical notebook; independent publication
-ownership and conflict-aware synchronization remain later features.
-
-To create an independent notebook identity namespace deliberately:
+Version-1 catalogs load directly. The first reconciliation writes version 2
+through the operation journal, retaining the notebook UUID, all note UUIDs,
+and their metadata. The pre-migration catalog bytes are in the journal.
+Version 2 adds tombstones and optional local file evidence. Catalog exports
+preserve UUIDs and can contain private paths and display titles.
 
 ```bash
-prettynb --notebook ~/copied-notes identity fork --dry-run
-prettynb --notebook ~/copied-notes identity fork
+prettynb --notebook ~/notes note operations
+prettynb --notebook ~/notes note recover OPERATION_ID --action resume --dry-run
+prettynb --notebook ~/notes note recover OPERATION_ID --action resume
 ```
 
-Forking assigns a new notebook UUID and new note UUIDs, keeps Markdown and
-title/alias/route metadata, and retains the exact previous index in a private
-`metadata-before-fork-*.json` backup. The command reports the backup path. A dry
-run writes nothing; its proposed UUIDs are provisional. UUIDs never grant access
-or change credentials.
+Link writes are checked and individually atomic. The catalog is committed last.
+Use `nb.recover_reconciliation(operation_id, action="resume")` or
+`action="rollback"` from Python. Rollback restores changed source text and the
+catalog snapshot. For an external move, the before-state reflects where files
+were when reconciliation started. See [interrupted operations](links.md#interrupted-operations)
+for lock and competing-editor recovery.
 
-## External moves and recovery
-
-```bash
-prettynb --notebook ~/notes identity status --json
-prettynb --notebook ~/notes identity reconcile old.md directory/new.md --dry-run
-prettynb --notebook ~/notes identity reconcile old.md directory/new.md
-```
-
-Status reports missing indexed paths, unindexed files, and content-based rename
-suggestions. Identical copied content or multiple missing candidates are marked
-ambiguous. No match is applied automatically, even when only one candidate
-matches. Reconciliation requires an explicit missing source and an existing,
-unindexed destination; it preserves the selected UUID. A changed destination
-body is reported by `content_matches: false` and still requires that explicit
-choice. Case-only external renames work through the same exact-path mechanism.
-
-Reconciliation updates identity metadata only. Use the [checked move commands](links.md#rename-and-move)
-to move source files and repair backlinks together. Rerunning initialization preserves identities,
-refreshes hashes, and assigns IDs to genuine new copies; it refuses unresolved
-missing paths so an external move cannot quietly become a new note identity.
-
-Writes use an exclusive operation lock and atomic metadata replacement. They
-validate the index and recheck its original bytes before replacing it. Failed
-replacements preserve the previous index and clean up normal locks/temporary
-files. A note-file save and its index update are separate writes: if index
-updating fails after Markdown was saved, the Markdown remains on disk, pending
-text stays available on the original object, and the index can be repaired and
-refreshed with explicit initialization. The CLI retains failed editor text as a
-private draft. Review the current source before retrying a save.
-
-Keep corrupt indexes and fork backups while repairing state. Restore a verified
-index or repair its schema/UUID/path entries explicitly; deleting it and
-initializing again intentionally loses the old identities. An interrupted
-process can leave `.prettynb/metadata.lock`: remove that lock only after confirming
-no identity operation is running, inspect status, then retry. Notebook Git
-commands exclude locks, partial files, credentials, and drafts; the portable
-metadata index is eligible for an intentional notebook commit.
+Copying a notebook with metadata clones its logical identity. File evidence
+is scoped to the original local root. Use `identity fork --dry-run` to preview
+an independent namespace, then `identity fork` to assign new notebook and note
+UUIDs and retain the exact prior index as a private backup.

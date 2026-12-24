@@ -113,24 +113,43 @@ def _through_symlink(root, path):
     return False
 
 
-def _classify(root, index, sources, moves, new_paths):
+def _classify(root, index, sources, moves, new_paths, replace_ids):
     live = index.by_path()
-    existing = {path: note for path, note in live.items() if path in sources}
-    absent = {note.id: note for path, note in live.items() if path not in sources}
-    available = set(sources) - set(existing)
-    historical = {**absent, **{note.id: note for note in index.tombstones}}
-    history_by_path = _group(historical.values(), lambda note: note.path)
-    known_hashes = _group((*index.notes, *index.tombstones), lambda note: note.source_hash)
+    records = (*index.notes, *index.tombstones)
+    known_hashes = _group(records, lambda note: note.source_hash)
     source_hashes = _group(sources, lambda path: sources[path].digest)
     keys = _group(sources, lambda path: sources[path].file_key)
-    known_keys = _group((*index.notes, *index.tombstones), lambda note: note.file_key)
+    known_keys = _group(records, lambda note: note.file_key)
     conflicts = [IdentityConflict("case-collision", paths) for paths in _case_collisions(sources)]
     blocked = {path for conflict in conflicts for path in conflict.paths}
+    strong = {}
+    for note in records:
+        matches = keys[note.file_key]
+        if (len(matches) == 1 and len(known_keys[note.file_key]) == 1
+                and matches[0] not in blocked and matches[0] not in new_paths):
+            strong[note.id] = matches[0]
+    # A current path can contain a different file after an external swap or
+    # when a new note was created at the old path. Give observed file identity
+    # priority over path continuity when the former live file moved elsewhere.
+    departures = {path for path, note in live.items() if note.id in strong and strong[note.id] != path}
+    arrivals = {strong[live[path].id] for path in departures}
+    existing = {path: note for path, note in live.items()
+        if path in sources and path not in departures and path not in arrivals}
+    absent = {note.id: note for path, note in live.items() if path not in existing}
+    available = set(sources) - set(existing) - blocked
+    historical = {**absent, **{note.id: note for note in index.tombstones}}
+    history_by_path = _group(historical.values(), lambda note: note.path)
     symlinked = {note.id for note in absent.values() if _through_symlink(root, note.path)}
     conflicts.extend(IdentityConflict("symlink", (absent[note_id].path,), (note_id,))
         for note_id in sorted(symlinked))
-    available -= blocked
     actions = []
+    displaced = []
+    for path, note_id in sorted(replace_ids.items()):
+        if path in blocked or path not in moves.values() or path not in existing or existing[path].id != note_id:
+            raise identities.IdentityError(f"Reviewed destination identity does not match the indexed note at {path}.")
+        displaced.append(existing.pop(path))
+        available.add(path)
+        actions.append(IdentityChange("displace", note_id, path, evidence="explicit"))
 
     def attach(note, path, evidence):
         source = sources[path]
@@ -158,10 +177,9 @@ def _classify(root, index, sources, moves, new_paths):
         raise identities.IdentityError("Explicit new paths must be available, unindexed Markdown files.")
 
     for note in tuple(historical.values()):
-        matches = keys[note.file_key]
-        if (len(matches) == 1 and len(known_keys[note.file_key]) == 1
-                and matches[0] in available and matches[0] not in new_paths):
-            attach(note, matches[0], "file-key")
+        path = strong.get(note.id)
+        if path in available:
+            attach(note, path, "file-key")
 
     # Restore the same exact path before considering evidence across paths.
     restored_paths = _group(historical.values(), lambda note: (note.path, note.source_hash))
@@ -183,7 +201,9 @@ def _classify(root, index, sources, moves, new_paths):
             available.difference_update(matches)
 
     for path, note in live.items():
-        if path in sources:
+        if path in replace_ids:
+            continue
+        if note.id not in absent:
             source = sources[path]
             existing[path] = replace(note, source_hash=source.digest, file_key=source.file_key)
             if note.source_hash != source.digest:
@@ -199,7 +219,7 @@ def _classify(root, index, sources, moves, new_paths):
         actions.append(IdentityChange(action, note.id, path))
 
     updated = replace(index, notes=tuple(existing[path] for path in sorted(existing)),
-        tombstones=tuple(sorted(historical.values(), key=lambda note: (note.path, note.id))))
+        tombstones=tuple(sorted((*historical.values(), *displaced), key=lambda note: (note.path, note.id))))
     return updated, tuple(sorted(actions, key=lambda action: (action.path, action.action))), tuple(conflicts)
 
 
@@ -233,14 +253,14 @@ def _route_mapping(action, config):
         " ".join(errors) if errors else None)
 
 
-def _repair(root, index, updated, sources, moved):
+def _repair(root, index, updated, sources, moved, conflicts):
     if not moved:
         return updated, (), (), ()
 
     # Reconstruct old path context using the bytes found after the move. A
     # newly written link can already use the new context, so defer links that
     # resolve to different notes in both graphs when their source was edited.
-    current = {}
+    current, unreadable, diagnostics = {}, set(), []
     for path, observed in sources.items():
         file = root / path
         if identities._signature(file.lstat()) != observed.signature or _through_symlink(root, path):
@@ -248,14 +268,19 @@ def _repair(root, index, updated, sources, moved):
         data = file.read_bytes()
         if hashlib.sha256(data).hexdigest() != observed.digest:
             raise identities.IdentityError(f"Source changed during link planning: {path}")
-        current[path] = data.decode("utf-8")
+        try:
+            current[path] = data.decode("utf-8")
+        except UnicodeDecodeError:
+            current[path] = ""
+            unreadable.add(path)
+            diagnostics.append(link_repair.RepairDiagnostic(path, None, path, "invalid-source-encoding", ()))
 
     old_texts = {note.path: current.get(note.path, "") for note in index.notes}
     previous = index.by_path()
     tombstones = {note.id: note for note in index.tombstones}
-    relocated, edited, diagnostics = {}, set(), []
+    relocated, edited = {}, set()
     for old_path, candidates in _group(moved, lambda action: action.previous_path).items():
-        if old_path in current or len(candidates) != 1:
+        if len(candidates) != 1 or (old_path in current and candidates[0].action == "restore"):
             diagnostics.append(link_repair.RepairDiagnostic(old_path, None, old_path,
                 "unavailable-previous-context", tuple(action.path for action in candidates)))
             continue
@@ -269,15 +294,17 @@ def _repair(root, index, updated, sources, moved):
     earlier = links.GraphIndex(old_texts, before_index)
     later = links.GraphIndex(current, updated)
     selected = []
+    blocked = {path for conflict in conflicts if conflict.reason == "case-collision" for path in conflict.paths}
     for path, note in previous.items():
         output = relocated.get(path, path)
-        if output in current:
+        if output in current and output not in unreadable and output not in blocked:
             selected.append(path)
             if sources[output].digest != note.source_hash:
                 edited.add(path)
 
     def assets(path):
-        return not _through_symlink(root, path) and (root / path).is_file()
+        return (not identities._SKIP_DIRECTORIES.intersection(path.split("/"))
+            and not _through_symlink(root, path) and (root / path).is_file())
 
     rewritten, replacements, unresolved = link_repair.repair(earlier, later, relocated,
         sorted(selected), edited=edited, assets=assets)
@@ -288,24 +315,30 @@ def _repair(root, index, updated, sources, moved):
     return replace(updated, notes=notes), changes, replacements, (*diagnostics, *unresolved)
 
 
-def plan_reconciliation(root, *, moves=None, new_paths=(), config=None):
+def plan_reconciliation(root, *, moves=None, new_paths=(), replace_ids=None, config=None):
     """Preview reconciliation. Map reviewed source paths or id:UUIDs to current paths."""
     root = Path(root).expanduser().resolve()
-    return _plan(root, moves=moves, new_paths=new_paths, config=config)
+    return _plan(root, moves=moves, new_paths=new_paths, replace_ids=replace_ids, config=config)
 
 
-def _plan(root, *, moves=None, new_paths=(), cache=None, config=None):
+def _plan(root, *, moves=None, new_paths=(), replace_ids=None, cache=None, config=None):
     journal.ensure_clear(root)
     index, metadata = _read_index(root)
     if moves is not None and (not isinstance(moves, Mapping)
             or any(not isinstance(key, str) or not isinstance(value, str) for key, value in moves.items())):
         raise identities.IdentityError("Moves must map previous paths or id:UUID selectors to current paths.")
+    if not isinstance(new_paths, (list, tuple, set, frozenset)):
+        raise identities.IdentityError("new_paths must be a collection of notebook-relative Markdown paths.")
     moves = dict(moves or {})
     new_paths = {identities._relative_path(path) for path in new_paths}
+    if replace_ids is not None and not isinstance(replace_ids, Mapping):
+        raise identities.IdentityError("replace_ids must map current destination paths to their reviewed UUIDs.")
+    replace_ids = {identities._relative_path(path): identities._uuid(note_id)
+        for path, note_id in (replace_ids or {}).items()}
     sources = identities.observe_sources(root, cache)
-    updated, actions, conflicts = _classify(root, index, sources, moves, new_paths)
+    updated, actions, conflicts = _classify(root, index, sources, moves, new_paths, replace_ids)
     moved = tuple(action for action in actions if action.previous_path is not None and action.previous_path != action.path)
-    updated, changes, replacements, diagnostics = _repair(root, index, updated, sources, moved)
+    updated, changes, replacements, diagnostics = _repair(root, index, updated, sources, moved, conflicts)
     mappings = tuple(_route_mapping(action, config or {}) for action in moved)
     after = identities.index_bytes(updated) if updated != index or json.loads(metadata)["version"] == 1 else metadata
     if after != metadata:
@@ -314,7 +347,7 @@ def _plan(root, *, moves=None, new_paths=(), cache=None, config=None):
     metadata_hash = hashlib.sha256(metadata).hexdigest()
     token_payload = (str(root), metadata_hash,
         [(path, source.signature, source.digest, source.file_key) for path, source in frozen_sources],
-        sorted(moves.items()), sorted(new_paths), [asdict(mapping) for mapping in mappings],
+        sorted(moves.items()), sorted(new_paths), sorted(replace_ids.items()), [asdict(mapping) for mapping in mappings],
         [(change.path, journal._digest(change.after)) for change in changes if change.path != identities.METADATA])
     token = hashlib.sha256(json.dumps(token_payload, ensure_ascii=False).encode("utf-8")).hexdigest()
     return ReconciliationPlan(root, index.notebook_id, token, actions, conflicts, metadata_hash,
