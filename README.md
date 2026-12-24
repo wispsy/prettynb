@@ -68,7 +68,7 @@ Large notebooks share publication graph work, reuse dependency-checked rendered
 pages, and report planning progress. See [publication performance](https://github.com/wispsy/prettynb/blob/main/docs/publication-performance.md)
 for directory selection, discovery exclusions and measured scale results.
 
-[Documentation](https://github.com/wispsy/prettynb/blob/main/docs/index.md) · [Tutorial](https://github.com/wispsy/prettynb/blob/main/docs/tutorials.md) · [API and CLI](https://github.com/wispsy/prettynb/blob/main/docs/reference.md) · [0.14.0 release notes](https://github.com/wispsy/prettynb/blob/main/docs/release-0.14.0.md) · [Versions](https://github.com/wispsy/prettynb/blob/main/docs/versions.md) · [Roadmap](https://github.com/wispsy/prettynb/blob/main/docs/roadmap.md)
+[Documentation](https://github.com/wispsy/prettynb/blob/main/docs/index.md) · [Tutorial](https://github.com/wispsy/prettynb/blob/main/docs/tutorials.md) · [API and CLI](https://github.com/wispsy/prettynb/blob/main/docs/reference.md) · [Versions](https://github.com/wispsy/prettynb/blob/main/docs/versions.md) · [Roadmap](https://github.com/wispsy/prettynb/blob/main/ROADMAP.md)
 
 ```mermaid
 graph BT

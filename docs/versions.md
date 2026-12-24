@@ -3,18 +3,19 @@
 Pretty Notebook requires Python 3.14 or newer. The core distribution,
 Python package and executable use `prettynb`. The optional publisher
 is installed with `prettynb-web` or the core package's `[web]` extra.
-The [0.18 notes](release-0.18.0.md) cover the credential cutover and runtime dependency closure.
-The [0.17 notes](release-0.17.0.md) describe the storage and rendering cutover.
-The [0.16 notes](release-0.16.0.md) cover input validation and metadata.
-The [0.15 notes](release-0.15.0.md) record the CLI and web runtime transition.
+## Releases
 
-The [0.14 notes](release-0.14.0.md) describe publication recovery, typed properties
-and current queries. The [0.13 baseline](release-0.13.0.md) records the namespace
-cutover.
+| Core | User-facing changes |
+| --- | --- |
+| 0.19 | Checked identity reconciliation and resumable, atomic publishing sessions; Web 0.5 shares incremental index data across workers. See [upgrade Web 0.5](upgrade-web-0.5.md) and [publishing sessions](publishing-sessions.md). |
+| 0.18 | Credential cutover and first-party runtime dependency closure; see [web deployment](web.md#upgrade-existing-credentials-to-web-04). |
+| 0.17 | Storage and rendering cutover. |
+| 0.16 | Input validation and metadata. |
+| 0.15 | CLI and web runtime transition. |
+| 0.14 | Publication recovery, typed properties, and queries. |
+| 0.13 | Canonical package namespace; see [package migration](package-migration.md). |
 
-The [0.12 notes](release-0.12.0.md) and earlier release notes describe their
-original artifacts and support contracts. [Dependency migration](dependency-migration.md)
-records the established upstream stack. Optional and later features remain deferred.
+Historical release documentation is available in the [source snapshot before documentation consolidation](https://github.com/wispsy/prettynb/tree/255f8c0edc2735ef2ff3a86cb8ee5de846ff8942/docs). For the appropriate documentation for an installed version, select its release tag rather than treating main as a historical reference.
 
 The repository Markdown is the canonical documentation. The documentation
 build reads that source and the current package for API signatures and CLI help.
@@ -33,6 +34,4 @@ Sphinx/MyST build tools remain documentation-only. The development checkout and
 CI use Python 3.14; historical release support is recorded above.
 See [building the documentation](building.md) for a clean local build.
 
-The Read the Docs configuration is prepared, but hosted activation, a custom
-domain and documentation publication require separate authorization. Repository
-links remain the published documentation entry points until that work is complete.
+The live documentation is available at [Read the Docs](https://prettynb.readthedocs.io/).

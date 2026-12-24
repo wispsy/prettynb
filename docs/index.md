@@ -27,6 +27,7 @@ identities
 links
 routes
 checked-publishing
+publishing-sessions
 remote
 publication-performance
 markdown
@@ -43,10 +44,10 @@ prettynb_commands
 
 web
 vps-deployment
+upgrade-web-0.5
 diagnostics
 backups
 container-deployment
-web-coverage
 server-state
 storage-extraction
 assets
@@ -59,26 +60,11 @@ public-navigation
 
 ```{toctree}
 :maxdepth: 1
-:caption: Releases and development
+:caption: Development and reference
 
-release-0.18.0
-release-0.17.0
-release-0.16.0
-release-0.15.0
-release-0.14.0
-release-0.14.0-readiness
-release-0.13.0
-release-0.12.0
-release-0.11.0
-release-0.11.0-readiness
-release-0.10.0
-release-0.10.0-readiness
-release-0.9.0
-release-0.9.0rc1
-release-0.9.0-readiness
 pnano
 building
 ```
 
-The [delivery roadmap](https://github.com/wispsy/prettynb/blob/main/docs/roadmap.md)
+The [delivery roadmap](https://github.com/wispsy/prettynb/blob/main/ROADMAP.md)
 remains in the repository and its linked issue queue.
