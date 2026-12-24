@@ -10,8 +10,12 @@ from .catalog import CATALOG_SCHEMA, RELEASED_ROUTES_SCHEMA
 from .permissions import PERMISSION_SCHEMA
 from .notebooks import OWNERSHIP_SCHEMA
 from .operation_logs import OPERATIONS_SCHEMA
+from .public_index import PUBLIC_INDEX_SCHEMA
 
-from prettynb._internal.web_state import CURRENT_VERSION, BASE_COLUMNS, CATALOG_COLUMNS, MIGRATION_NAMES, PERMISSION_COLUMNS
+from prettynb._internal.web_state import (
+    CURRENT_VERSION, BASE_COLUMNS, CATALOG_COLUMNS, MIGRATION_NAMES,
+    PERMISSION_COLUMNS, PUBLIC_INDEX_COLUMNS,
+)
 BASE_SCHEMA = (
     '''CREATE TABLE IF NOT EXISTS "user" (
         "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -26,7 +30,7 @@ BASE_SCHEMA = (
         "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )''',
 )
-MIGRATIONS = {1: (MIGRATION_NAMES[1], BASE_SCHEMA), 2: (MIGRATION_NAMES[2], CATALOG_SCHEMA), 3: (MIGRATION_NAMES[3], PERMISSION_SCHEMA), 4: (MIGRATION_NAMES[4], OWNERSHIP_SCHEMA), 5: (MIGRATION_NAMES[5], OPERATIONS_SCHEMA), 6: (MIGRATION_NAMES[6], RELEASED_ROUTES_SCHEMA)}
+MIGRATIONS = {1: (MIGRATION_NAMES[1], BASE_SCHEMA), 2: (MIGRATION_NAMES[2], CATALOG_SCHEMA), 3: (MIGRATION_NAMES[3], PERMISSION_SCHEMA), 4: (MIGRATION_NAMES[4], OWNERSHIP_SCHEMA), 5: (MIGRATION_NAMES[5], OPERATIONS_SCHEMA), 6: (MIGRATION_NAMES[6], RELEASED_ROUTES_SCHEMA), 7: (MIGRATION_NAMES[7], PUBLIC_INDEX_SCHEMA)}
 HISTORY_SCHEMA = '''CREATE TABLE IF NOT EXISTS prettynb_schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -70,6 +74,8 @@ async def _apply_migration(connection, version):
         await _validate_operations(connection)
     if version >= 6:
         await _validate_released_routes(connection)
+    if version >= 7:
+        await _validate_public_index(connection)
 
 
 async def _validate_catalog(connection):
@@ -106,6 +112,15 @@ async def _validate_released_routes(connection):
         raise RuntimeError("Invalid released route schema; restore a verified backup.")
 
 
+async def _validate_public_index(connection):
+    for table, required in PUBLIC_INDEX_COLUMNS.items():
+        rows = await connection.fetch_all(f"PRAGMA table_info({table})")
+        if required != {row["name"] for row in rows}:
+            raise RuntimeError("Invalid public index schema; restore a verified backup.")
+    if not await connection.fetch_all("SELECT 1 FROM prettynb_public_generation WHERE slot=1"):
+        raise RuntimeError("Missing public catalog generation; restore a verified backup.")
+
+
 async def migrate(connection, filename):
     """Upgrade before serving requests under the shared host-level writer lock."""
     tables = {row["name"] for row in await connection.fetch_all("SELECT name FROM sqlite_master WHERE type = 'table'")}
@@ -131,6 +146,7 @@ async def migrate(connection, filename):
         await _validate_ownership(connection)
         await _validate_operations(connection)
         await _validate_released_routes(connection)
+        await _validate_public_index(connection)
         return {"version": version, "backup_path": None, "backup_sha256": None}
 
     backup_path = backup_hash = None

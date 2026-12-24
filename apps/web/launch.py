@@ -61,6 +61,30 @@ def reset_password(*, database: Path, username: str):
     print("Password reset. Previous sessions and scoped credentials have been revoked.")
 
 
+@app.program(name="rebuild-public-index")
+@option("--database", required=True, help="Path to an existing site SQLite database.")
+@option("--pages", required=True, help="Path to the site's persistent pages directory.")
+def rebuild_public_index(*, database: Path, pages: Path):
+    """Verify current public blobs and regenerate the bounded index on a stopped site."""
+    from backpack_store import AsyncSQLite, StorageError
+    from prettynb_web.api.catalog import PublicationStore
+    from prettynb_web.api.public_index import PublicIndex
+
+    if database.is_symlink() or not database.is_file() or pages.is_symlink() or not pages.is_dir():
+        raise CommandError("Select an existing site database and pages directory without symlinks.")
+
+    async def rebuild():
+        async with await AsyncSQLite.open(database) as connection:
+            store = PublicationStore(pages, connection)
+            return await PublicIndex(store).snapshot(rebuild=True)
+
+    try:
+        documents = asyncio.run(rebuild())
+    except (OSError, ValueError, RuntimeError, StorageError) as error:
+        raise CommandError("Public index rebuild failed. Verify the selected site, schema and retained blobs.") from error
+    print(f"Verified and rebuilt {len(documents)} public publications.")
+
+
 @app.program(name=None)
 @option("--port", help="Listen on this loopback TCP port.")
 @option("--workers", help="Run one to four workers sharing the configured SQLite database.")

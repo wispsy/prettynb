@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+import stat
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
@@ -12,9 +13,11 @@ from .catalog import _read_blob, blob_path
 
 MAX_DOCUMENTS = 5_000
 MAX_INDEX_BYTES = 16 * 1024 * 1024
+MAX_DERIVATIVE_BYTES = 48 * 1024 * 1024
 FIELDS = ("any", "title", "content", "tag")
 MAX_HEADINGS = 100
 MAX_LINKS = 200
+AUDIT_BATCH = 16
 
 
 class IndexCapacityError(RuntimeError):
@@ -116,66 +119,215 @@ class PublicDocument:
     links: tuple[str, ...] = ()
 
 
-def _fingerprint(store, rows):
-    signature = []
-    for row in rows:
-        path = blob_path(store.blobs, row["body_hash"])
-        if path.is_symlink():
-            raise RuntimeError("Publication blobs must be regular files.")
-        stamp = path.stat()
-        signature.append((row["id"], row["current_revision"], row["canonical_route"],
-                          row["title"], row["aliases"], row["body_hash"],
-                          stamp.st_ino, stamp.st_size, stamp.st_mtime_ns))
-    return tuple(signature)
+PUBLIC_INDEX_SCHEMA = (
+    """CREATE TABLE prettynb_public_generation (
+        slot INTEGER PRIMARY KEY CHECK (slot=1),
+        generation INTEGER NOT NULL
+    )""",
+    "INSERT INTO prettynb_public_generation VALUES (1, 1)",
+    """CREATE TABLE prettynb_public_changes (
+        note_id TEXT PRIMARY KEY,
+        generation INTEGER NOT NULL
+    )""",
+    """INSERT INTO prettynb_public_changes
+        SELECT id, 1 FROM prettynb_notes WHERE visibility='public'""",
+    "CREATE INDEX prettynb_public_changes_generation ON prettynb_public_changes(generation)",
+    """CREATE TABLE prettynb_public_derivatives (
+        note_id TEXT PRIMARY KEY REFERENCES prettynb_notes(id) ON DELETE CASCADE,
+        body_hash TEXT NOT NULL,
+        stamp TEXT NOT NULL,
+        data TEXT NOT NULL
+    )""",
+    *(
+        f"""CREATE TRIGGER prettynb_public_{event.split()[0].lower()}{suffix}
+        AFTER {event} ON {table} WHEN {condition}
+        BEGIN
+            UPDATE prettynb_public_generation SET generation=generation+1;
+            INSERT INTO prettynb_public_changes (note_id, generation)
+            SELECT {identity}, generation FROM prettynb_public_generation WHERE slot=1
+            ON CONFLICT(note_id) DO UPDATE SET generation=excluded.generation;
+        END"""
+        for event, suffix, table, condition, identity in (
+            ("INSERT", "", "prettynb_notes", "new.visibility='public'", "new.id"),
+            ("UPDATE OF current_revision, canonical_route, aliases, title, visibility",
+             "", "prettynb_notes", "old.visibility='public' OR new.visibility='public'", "new.id"),
+            ("DELETE", "", "prettynb_notes", "old.visibility='public'", "old.id"),
+            ("UPDATE OF body_hash", "_body", "prettynb_revisions",
+             """new.body_hash<>old.body_hash AND EXISTS (
+                 SELECT 1 FROM prettynb_notes WHERE id=new.note_id
+                 AND current_revision=new.revision AND visibility='public')""",
+             "new.note_id"),
+        )
+    ),
+)
 
 
-def _derive(store, rows):
-    documents = []
-    size = 0
+def prepare_derivative(body):
+    parser = _VisibleText()
+    parser.feed(body)
+    parser.close()
+    text = re.sub(r"\s+", " ", "".join(parser.parts)).strip()
+    tags = sorted({tag.casefold() for tag in Tag.collect_tags("".join(parser.tag_parts))})
+    headings = [(heading.level, heading.title, heading.anchor) for heading in parser.headings]
+    return json.dumps([text, tags, headings, parser.links], ensure_ascii=False, separators=(",", ":"))
+
+
+async def save_derivative(connection, note_id, digest, stamp, derivative):
+    await connection.execute(
+        """INSERT INTO prettynb_public_derivatives VALUES (?, ?, ?, ?)
+        ON CONFLICT(note_id) DO UPDATE SET body_hash=excluded.body_hash,
+            stamp=excluded.stamp, data=excluded.data""",
+        [note_id, digest, json.dumps(stamp), derivative],
+    )
+
+
+def _blob_stamp(store, digest):
+    path = blob_path(store.blobs, digest)
+    stamp = path.lstat()
+    if not stat.S_ISREG(stamp.st_mode):
+        raise RuntimeError("Publication blobs must be regular files.")
+    return stamp.st_dev, stamp.st_ino, stamp.st_size, stamp.st_mtime_ns, stamp.st_ctime_ns
+
+
+def _audit(store, expected):
+    for digest, stamp in expected:
+        if _blob_stamp(store, digest) != stamp:
+            _read_blob(store.blobs, digest)
+
+
+def _entries(store, rows, cached, size, *, rebuild):
+    entries, updates = {}, []
+    size -= sum(cached[row["note_id"]][3] for row in rows if row["note_id"] in cached)
     for row in rows:
-        parser = _VisibleText()
-        parser.feed(_read_blob(store.blobs, row["body_hash"]))
-        parser.close()
-        text = re.sub(r"\s+", " ", "".join(parser.parts)).strip()
-        tags = tuple(sorted({tag.casefold() for tag in Tag.collect_tags("".join(parser.tag_parts))}))
-        size += len(text.encode("utf-8")) + len(row["title"].encode("utf-8"))
-        size += sum(len(link.encode("utf-8")) for link in parser.links)
-        size += sum(len((heading.anchor or "").encode("utf-8")) for heading in parser.headings)
-        if size > MAX_INDEX_BYTES:
-            raise IndexCapacityError("Public index exceeds the 16 MiB visible-text limit.")
-        documents.append(PublicDocument(row["canonical_route"], row["title"], text,
-                                        tags, tuple(json.loads(row["aliases"])),
-                                        tuple(parser.headings), tuple(parser.links)))
-    return tuple(documents)
+        identity = row["note_id"]
+        digest = row["body_hash"]
+        previous = cached.get(identity)
+        if digest is None:
+            entries[identity] = None
+            continue
+        route, title, aliases = row["canonical_route"], row["title"], tuple(json.loads(row["aliases"]))
+        if previous and previous[0] == digest and not rebuild:
+            _, stamp, document, _ = previous
+            if (route, title, aliases) == (document.route, document.title, document.aliases):
+                entries[identity] = previous
+                size += previous[3]
+                PublicIndex._check_size(0, size)
+                continue
+            text, tags, headings, links = document.text, document.tags, document.headings, document.links
+        else:
+            stamp = _blob_stamp(store, digest)
+            data = row["data"]
+            if rebuild or data is None:
+                data = prepare_derivative(_read_blob(store.blobs, digest))
+                updates.append((identity, digest, stamp, data))
+            elif tuple(json.loads(row["stamp"])) != stamp:
+                _read_blob(store.blobs, digest)
+                updates.append((identity, digest, stamp, data))
+            text, tags, headings, links = json.loads(data)
+            tags, links = tuple(tags), tuple(links)
+            headings = tuple(PublicHeading(*heading) for heading in headings)
+        entry_size = len(text.encode("utf-8")) + len(title.encode("utf-8"))
+        entry_size += sum(len(link.encode("utf-8")) for link in links)
+        entry_size += sum(len((heading.anchor or "").encode("utf-8")) for heading in headings)
+        size += entry_size
+        PublicIndex._check_size(0, size)
+        entries[identity] = (digest, stamp, PublicDocument(route, title, text, tags, aliases, headings, links), entry_size)
+    return entries, updates
 
 
 class PublicIndex:
-    """Visibility is applied before deriving snippets, counts or navigation.
-
-    This query boundary must be extended with grants before supporting private
-    readers. Only committed current public revisions participate in 0.10.
-    """
+    """Use one committed generation for every anonymous view."""
 
     def __init__(self, store):
         self.store = store
         self.signature = None
         self.documents = ()
+        self.entries = {}
+        self.audit_entries = ()
+        self.audit_cursor = 0
+        self.size = 0
+        self.lock = asyncio.Lock()
+        self.navigation_cache = None
 
-    async def snapshot(self):
-        async with self.store.lock:
-            rows = await self.store.database.fetch_all(
-                "SELECT n.id, n.canonical_route, n.aliases, n.title, n.current_revision, r.body_hash "
-                "FROM prettynb_notes n JOIN prettynb_revisions r "
-                "ON n.id=r.note_id AND n.current_revision=r.revision "
-                "WHERE n.visibility='public' ORDER BY n.canonical_route LIMIT ?",
-                [MAX_DOCUMENTS + 1],
+    async def _generation(self):
+        row, = await self.store.database.fetch_all(
+            "SELECT generation FROM prettynb_public_generation WHERE slot=1")
+        return row["generation"]
+
+    async def _changes(self, since, *, rebuild):
+        rows = await self.store.database.fetch_all(
+            """WITH changes AS (
+                SELECT c.note_id, n.canonical_route, n.title, n.aliases, r.body_hash, d.stamp, d.data,
+                    coalesce(length(CAST(d.data AS BLOB)), 0) AS bytes
+                FROM prettynb_public_changes c
+                LEFT JOIN prettynb_notes n ON c.note_id=n.id AND n.visibility='public'
+                LEFT JOIN prettynb_revisions r ON n.id=r.note_id AND n.current_revision=r.revision
+                LEFT JOIN prettynb_public_derivatives d ON n.id=d.note_id AND r.body_hash=d.body_hash AND NOT ?
+                WHERE c.generation>? AND (?<>0 OR n.id IS NOT NULL)
+                LIMIT ?
+            ), measured AS (
+                SELECT *, sum(bytes) OVER (ORDER BY note_id) AS transferred FROM changes
             )
-            if len(rows) > MAX_DOCUMENTS:
-                raise IndexCapacityError("Public index exceeds the 5,000-publication limit.")
-            signature = await asyncio.to_thread(_fingerprint, self.store, rows)
-            if signature != self.signature:
-                documents = await asyncio.to_thread(_derive, self.store, rows)
-                self.documents, self.signature = documents, signature
+            SELECT g.generation, note_id, canonical_route, title, aliases, body_hash, stamp,
+                CASE WHEN transferred<=? THEN data END AS data, transferred
+            FROM prettynb_public_generation g LEFT JOIN measured ON true WHERE g.slot=1""",
+            [rebuild, since, since, MAX_DOCUMENTS + 1, MAX_DERIVATIVE_BYTES],
+        )
+        return rows[0]["generation"], [row for row in rows if row["note_id"] is not None]
+
+    async def _save(self, updates):
+        # Fill missing derivatives in bounded statements. A concurrent writer
+        # may have replaced a head while its previous body was being parsed.
+        for start in range(0, len(updates), 32):
+            await self.store.database.execute(
+                """INSERT INTO prettynb_public_derivatives (note_id, body_hash, stamp, data)
+                SELECT n.id, r.body_hash, json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]')
+                FROM json_each(?) j JOIN prettynb_notes n ON n.id=json_extract(j.value, '$[0]')
+                JOIN prettynb_revisions r ON n.id=r.note_id AND n.current_revision=r.revision
+                WHERE n.visibility='public' AND r.body_hash=json_extract(j.value, '$[1]')
+                ON CONFLICT(note_id) DO UPDATE SET body_hash=excluded.body_hash,
+                    stamp=excluded.stamp, data=excluded.data""",
+                [json.dumps(updates[start:start + 32], ensure_ascii=False)],
+            )
+
+    @staticmethod
+    def _check_size(count, size):
+        if count > MAX_DOCUMENTS:
+            raise IndexCapacityError("Public index exceeds the 5,000-publication limit.")
+        if size > MAX_INDEX_BYTES:
+            raise IndexCapacityError("Public index exceeds the 16 MiB visible-text limit.")
+
+    async def snapshot(self, *, rebuild=False):
+        async with self.lock:
+            if not rebuild and await self._generation() == self.signature:
+                self._check_size(len(self.documents), self.size)
+                stop = self.audit_cursor + AUDIT_BATCH
+                await asyncio.to_thread(_audit, self.store, self.audit_entries[self.audit_cursor:stop])
+                self.audit_cursor = stop if stop < len(self.audit_entries) else 0
+                return self.documents
+            since = (self.signature or 0) if not rebuild else 0
+            generation, rows = await self._changes(since, rebuild=rebuild)
+            if since and len(rows) > MAX_DOCUMENTS:
+                since = 0
+                generation, rows = await self._changes(since, rebuild=rebuild)
+            self._check_size(len(rows), 0)
+            if any(row["transferred"] > MAX_DERIVATIVE_BYTES for row in rows):
+                raise IndexCapacityError("Public index exceeds the 48 MiB derivative limit.")
+            cached = self.entries if since else {}
+            changes, updates = await asyncio.to_thread(
+                _entries, self.store, rows, cached, self.size if since else 0, rebuild=rebuild)
+            entries = dict(cached)
+            for identity, entry in changes.items():
+                if entry is None:
+                    entries.pop(identity, None)
+                else:
+                    entries[identity] = entry
+            size = sum(entry[3] for entry in entries.values())
+            self._check_size(len(entries), size)
+            await self._save(updates)
+            self.signature, self.entries, self.size = generation, entries, size
+            self.documents = tuple(sorted((entry[2] for entry in entries.values()), key=lambda doc: doc.route))
+            self.audit_entries = tuple(dict((entry[0], entry[1]) for entry in entries.values()).items())
             return self.documents
 
 
